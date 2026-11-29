@@ -1,0 +1,79 @@
+{#
+  Video player for a SimiSI page: the short cut plays muted and looped in the
+  hero with burned-in captions and a "Sound on" toggle; a link opens the full
+  video, with sound, in a centered dialog. Replace SLUG, the labels and the
+  prefix "sv" if the page already uses those ids. Put the <style> in the
+  page's head block, the <figure>/<p> in the hero, and the <dialog> + <script>
+  in the scripts block.
+
+  Already in use: landing.html (hero-video / hv-*), founder/intro.html
+  (ft-video / ft-v*), marketing/transition_package.html (tp-video / tp-v*).
+#}
+
+<style>
+  .sv-video { position: relative; margin: 0; border-radius: 16px; overflow: hidden; background: #0D1B3E; aspect-ratio: 16 / 9;
+              border: 3px solid rgba(227,184,90,.55); box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+  .sv-video video { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .sv-sound { position: absolute; right: 12px; top: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
+              border-radius: 999px; border: 0; background: rgba(13,27,62,.82); color: #fff; font: 600 13px/1 inherit; cursor: pointer; }
+  .sv-sound:hover, .sv-sound:focus-visible { background: #0D1B3E; outline: 2px solid #E3B85A; outline-offset: 2px; }
+  .sv-sound[aria-pressed="false"] .sv-wave { opacity: .35; }
+  .sv-vfull { margin: 12px 0 0; }
+  .sv-vlink { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer;
+              border-bottom: 2px solid #E3B85A; }
+  /* Centered with inset + margin:auto; the close button stays inside the frame. */
+  .sv-vmodal { position: fixed; inset: 0; margin: auto; height: fit-content; padding: 0; border: 0; border-radius: 14px;
+               width: min(1100px, 94vw); background: #000; overflow: hidden; }
+  .sv-vmodal::backdrop { background: rgba(5,10,25,.78); }
+  .sv-vmodal video { display: block; width: 100%; height: auto; max-height: 86vh; }
+  .sv-vclose { position: absolute; top: 10px; right: 10px; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: 0;
+               background: rgba(255,255,255,.92); color: #0D1B3E; font-size: 24px; line-height: 1; cursor: pointer;
+               box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  .sv-vclose:focus-visible { outline: 3px solid #E3B85A; outline-offset: 2px; }
+</style>
+
+<figure class="sv-video">
+  <video id="svVideo" muted loop playsinline preload="metadata"
+         poster="{{ url_for('static', filename='media/simisi_SLUG_60s.jpg') }}"
+         aria-label="A short overview of TODO, with captions">
+    <source src="{{ url_for('static', filename='media/simisi_SLUG_60s.mp4') }}" type="video/mp4">
+  </video>
+  <button type="button" class="sv-sound" id="svSound" aria-pressed="false">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path class="sv-wave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+    <span>Sound on</span>
+  </button>
+</figure>
+<p class="sv-vfull"><button type="button" class="sv-vlink" id="svFullBtn">&#9654; Watch the full walkthrough (N&nbsp;min)</button></p>
+
+<dialog class="sv-vmodal" id="svFullModal" aria-label="TODO full walkthrough">
+  <button type="button" class="sv-vclose" id="svFullClose" aria-label="Close">&times;</button>
+  <video id="svFull" controls playsinline preload="none" poster="{{ url_for('static', filename='media/simisi_SLUG_full.jpg') }}">
+    <source src="{{ url_for('static', filename='media/simisi_SLUG_full.mp4') }}" type="video/mp4">
+  </video>
+</dialog>
+<script>
+(function () {
+  var v = document.getElementById('svVideo'), snd = document.getElementById('svSound');
+  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (v) {
+    // Reduced motion: no autoplay, show controls instead.
+    if (still) { v.controls = true; } else { v.play().catch(function () { v.controls = true; }); }
+    snd.addEventListener('click', function () {
+      v.muted = !v.muted;
+      if (!v.muted) { v.currentTime = 0; v.play().catch(function () {}); }
+      snd.setAttribute('aria-pressed', String(!v.muted));
+      snd.querySelector('span').textContent = v.muted ? 'Sound on' : 'Sound off';
+    });
+  }
+  var dlg = document.getElementById('svFullModal'), fv = document.getElementById('svFull'), btn = document.getElementById('svFullBtn');
+  if (dlg && btn && typeof dlg.showModal === 'function') {
+    btn.addEventListener('click', function () { if (v) v.pause(); dlg.showModal(); fv.currentTime = 0; fv.play().catch(function () {}); });
+    var close = function () { fv.pause(); if (dlg.open) dlg.close(); if (v && !still) v.play().catch(function () {}); };
+    document.getElementById('svFullClose').addEventListener('click', close);
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) close(); });
+    dlg.addEventListener('cancel', function () { fv.pause(); });
+  } else if (btn) {
+    btn.addEventListener('click', function () { window.open(fv.querySelector('source').src, '_blank'); });
+  }
+})();
+</script>

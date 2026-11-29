@@ -1,0 +1,495 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+  :root { --navy:#1A3557; --deep:#0D1B3E; --gold:#C9952A; --gold2:#E3B85A; --teal:#2E7D8C; --ink:#0F172A; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; width:1920px; height:1080px; overflow:hidden; font-family: Inter, 'Segoe UI', system-ui, sans-serif; }
+  #stage { position:absolute; inset:0; overflow:hidden;
+           background: radial-gradient(1200px 700px at 12% 8%, #E9EEF8 0%, rgba(233,238,248,0) 60%),
+                       radial-gradient(1000px 700px at 92% 95%, #F6EBD3 0%, rgba(246,235,211,0) 60%), #F4F6FA; }
+  /* browser frame */
+  #frame { position:absolute; left:150px; top:58px; width:1620px; height:957px; border-radius:16px; background:#fff;
+           box-shadow: 0 30px 80px rgba(13,27,62,.22), 0 6px 18px rgba(13,27,62,.12); overflow:hidden; }
+  #chrome { height:46px; background:#EEF1F6; display:flex; align-items:center; gap:10px; padding:0 18px; border-bottom:1px solid #E1E6EE; }
+  .dot { width:12px; height:12px; border-radius:50%; }
+  #url { margin-left:18px; flex:1; max-width:760px; height:28px; border-radius:14px; background:#fff; color:#475569;
+         font-size:14px; display:flex; align-items:center; padding:0 14px; gap:8px; border:1px solid #E1E6EE; }
+  #view { position:absolute; left:0; top:46px; width:1620px; height:911px; overflow:hidden; background:#fff; }
+  .layer { position:absolute; left:0; top:0; transform-origin:0 0; will-change: transform, opacity; }
+  .layer img { display:block; }
+  #fx { position:absolute; left:0; top:46px; width:1620px; height:911px; pointer-events:none; }
+  .ring { position:absolute; border:4px solid var(--gold); border-radius:12px;
+          box-shadow: 0 0 0 6px rgba(201,149,42,.18), 0 0 30px rgba(201,149,42,.45); }
+  #cursor { position:absolute; width:34px; height:34px; left:0; top:0; z-index:20; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+  .ripple { position:absolute; border-radius:50%; border:3px solid var(--gold); }
+  /* overlays */
+  .ov { position:absolute; inset:0; opacity:0; }
+  .navybg { background: radial-gradient(1400px 900px at 50% 40%, #213F69 0%, #0D1B3E 70%); }
+  #chip { position:absolute; left:150px; top:14px; height:36px; padding:0 18px; border-radius:18px; background:var(--deep); color:#fff;
+          font-weight:700; font-size:18px; display:flex; align-items:center; gap:10px; opacity:0; z-index:30; }
+  #chip b { color: var(--gold2); }
+  #ost { position:absolute; right:150px; top:14px; height:36px; padding:0 18px; border-radius:18px; background:var(--gold); color:var(--deep);
+         font-weight:800; font-size:18px; display:flex; align-items:center; opacity:0; z-index:30; }
+  #caption { position:absolute; left:50%; bottom:34px; transform:translateX(-50%); width:max-content; max-width:1560px; padding:12px 26px; border-radius:14px;
+             background:rgba(13,27,62,.86); color:#fff; font-size:38px; line-height:1.28; font-weight:600; text-align:center; z-index:40;
+             letter-spacing:.1px; opacity:0; }
+  #mascot { position:absolute; width:150px; z-index:35; opacity:0; transform-origin:50% 100%; }
+  #mascot svg { width:100%; height:auto; display:block; }
+  #bubble { position:absolute; background:#fff; color:var(--deep); border-radius:16px; padding:10px 16px; font-weight:700; font-size:20px;
+            box-shadow:0 10px 30px rgba(13,27,62,.18); z-index:36; opacity:0; white-space:nowrap; }
+  /* hook */
+  .resume-card { position:absolute; left:760px; top:150px; width:400px; height:540px; background:#fff; border-radius:10px; padding:34px 30px;
+                 box-shadow:0 30px 60px rgba(0,0,0,.35); }
+  .resume-card .ln { height:10px; background:#D8DEE9; border-radius:5px; margin:10px 0; }
+  .tile { position:absolute; width:200px; height:64px; border-radius:12px; color:#fff; font-weight:700; font-size:19px;
+          display:flex; align-items:center; justify-content:center; text-align:center; padding:0 10px;
+          background: linear-gradient(135deg, rgba(46,125,140,.95), rgba(26,53,87,.95)); border:1px solid rgba(255,255,255,.18);
+          box-shadow: 0 0 24px rgba(46,125,140,.55); }
+  .lyr { position:absolute; left:560px; width:800px; height:92px; border-radius:16px; color:#fff; font-weight:800; font-size:30px;
+         display:flex; align-items:center; padding:0 34px; gap:20px; box-shadow:0 12px 30px rgba(0,0,0,.25); }
+  .lyr small { font-weight:500; font-size:20px; opacity:.85; margin-left:auto; }
+  .logo-lock { position:absolute; left:50%; top:46%; transform:translate(-50%,-50%); display:flex; align-items:center; gap:30px; }
+  .logo-word { font-size:150px; font-weight:800; letter-spacing:-3px; color:#fff; }
+  .logo-word span { color: var(--gold2); }
+  .logo-url { position:absolute; left:50%; top:66%; transform:translateX(-50%); color:#fff; font-size:46px; font-weight:700;
+              padding:14px 34px; border-radius:40px; border:2px solid rgba(227,184,90,.8); white-space:nowrap; }
+  /* benefits */
+  .ben { position:absolute; left:50%; top:44%; transform:translate(-50%,-50%); text-align:center; color:#fff; width:1400px; }
+  .ben .icon { width:150px; height:150px; margin:0 auto 34px; border-radius:40px; background:rgba(227,184,90,.14);
+               border:2px solid rgba(227,184,90,.6); display:flex; align-items:center; justify-content:center; }
+  .ben h2 { font-size:92px; font-weight:800; margin:0; letter-spacing:-2px; }
+  .ben-dots { position:absolute; left:50%; top:74%; transform:translateX(-50%); display:flex; gap:16px; }
+  .ben-dots i { width:14px; height:14px; border-radius:50%; background:rgba(255,255,255,.25); }
+  .ben-dots i.on { background: var(--gold2); }
+  /* network */
+  .node { position:absolute; transform:translate(-50%,-50%); background:#fff; border-radius:40px; padding:12px 20px; font-weight:700;
+          font-size:21px; color:var(--deep); box-shadow:0 10px 26px rgba(0,0,0,.25); white-space:nowrap; }
+  .node small { display:block; font-weight:500; font-size:15px; color:#64748B; }
+  .hub { background: var(--gold); color: var(--deep); font-size:26px; padding:20px 30px; }
+  /* approval */
+  .appr { position:absolute; left:50%; top:46%; width:820px; transform:translate(-50%,-50%); background:#fff; border-radius:22px; padding:34px 40px;
+          box-shadow:0 40px 90px rgba(0,0,0,.4); }
+  .appr h3 { margin:0 0 6px; font-size:32px; color:var(--deep); }
+  .appr p { margin:0 0 18px; color:#475569; font-size:21px; }
+  .appr .who { display:flex; gap:12px; margin-bottom:22px; flex-wrap:wrap; }
+  .appr .who span { background:#EEF4F6; color:var(--teal); font-weight:700; padding:8px 14px; border-radius:20px; font-size:18px; }
+  .appr .btns { display:flex; gap:14px; justify-content:flex-end; }
+  .appr .btn { padding:14px 26px; border-radius:12px; font-weight:800; font-size:21px; }
+  .appr .ok { background: var(--deep); color:#fff; }
+  .appr .ed { border:2px solid #CBD5E1; color: var(--deep); }
+  /* recap */
+  .thumb { position:absolute; width:520px; border-radius:14px; overflow:hidden; box-shadow:0 24px 50px rgba(0,0,0,.4); background:#fff; }
+  .thumb img { width:100%; display:block; }
+  .check { position:absolute; left:1240px; display:flex; align-items:center; gap:18px; color:#fff; font-size:40px; font-weight:700; }
+  .check i { width:46px; height:46px; border-radius:50%; border:3px solid rgba(255,255,255,.4); display:flex; align-items:center; justify-content:center;
+             font-style:normal; font-size:28px; color:var(--deep); }
+  .check.on i { background:var(--gold2); border-color:var(--gold2); }
+  .confetti { position:absolute; width:12px; height:18px; border-radius:3px; }
+  .phone { position:absolute; width:360px; height:740px; border-radius:46px; background:#111; padding:14px; box-shadow:0 30px 70px rgba(0,0,0,.45); }
+  .phone .scr { width:100%; height:100%; border-radius:34px; overflow:hidden; background:#fff; }
+  .phone img { width:100%; display:block; }
+  .fileicon { position:absolute; width:120px; height:150px; background:#fff; border-radius:10px; box-shadow:0 18px 40px rgba(0,0,0,.25);
+              border-top-right-radius:34px; padding:18px 14px; z-index:25; opacity:0; }
+  .fileicon b { display:block; background:#E5484D; color:#fff; font-size:16px; text-align:center; border-radius:6px; padding:3px 0; margin-top:70px; }
+  .xchip { position:absolute; background:#fff; border:2px solid var(--teal); color:var(--teal); font-weight:800; font-size:22px;
+           padding:10px 18px; border-radius:24px; box-shadow:0 10px 24px rgba(13,27,62,.15); opacity:0; z-index:24; white-space:nowrap; }
+</style></head>
+<body>
+<div id="stage">
+  <div id="frame">
+    <div id="chrome"><span class="dot" style="background:#FF5F57"></span><span class="dot" style="background:#FEBC2E"></span>
+      <span class="dot" style="background:#28C840"></span>
+      <div id="url"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span id="urltext">simisi.io</span></div>
+    </div>
+    <div id="view"><div class="layer" id="LA"><img id="IA"></div><div class="layer" id="LB"><img id="IB"></div></div>
+    <div id="fx"></div>
+  </div>
+  <div id="chip"></div>
+  <div id="ost"></div>
+  <div class="ov navybg" id="ov-hook"></div>
+  <div class="ov navybg" id="ov-ben"></div>
+  <div class="ov navybg" id="ov-net"></div>
+  <div class="ov" id="ov-appr" style="background:rgba(13,27,62,.62)"></div>
+  <div class="ov navybg" id="ov-recap"></div>
+  <div class="ov navybg" id="ov-hook_close"></div>
+  <div class="ov navybg" id="ov-title"></div>
+  <div class="ov navybg" id="ov-ladder"></div>
+  <div class="ov navybg" id="ov-counter"></div>
+  <div class="ov navybg" id="ov-cards"></div>
+  <div class="ov" id="ov-roster" style="background:rgba(13,27,62,.55)"></div>
+  <div class="ov" id="ov-phone"></div>
+  <div class="ov" id="ov-fx"></div>
+  <div class="ov navybg" id="ov-hook_open"></div>
+  <div id="mascot"></div>
+  <div id="bubble"></div>
+  <div id="caption"></div>
+</div>
+<script>
+'use strict';
+let TL = null;
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ease = x => x < 0.5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2;          // easeInOutCubic
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const prog = (t, a, b) => clamp((t - a) / Math.max(1e-6, (b - a)), 0, 1);
+const lerp = (a, b, k) => a + (b - a) * k;
+const fade = (t, a, b, d) => Math.min(prog(t, a, a + d), 1 - prog(t, b - d, b));   // 0..1..0 over [a,b]
+
+const VW = 1620, VH = 911;
+const CURSOR_SVG = '<svg viewBox="0 0 24 24" width="34" height="34"><path d="M4 2 L4 20 L9 15.5 L12.5 22.5 L15.5 21 L12 14 L19 14 Z" fill="#fff" stroke="#0D1B3E" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+function kf(keys, t, fields) {   // interpolate keyframes [{t, ...}] with easing
+  if (!keys || !keys.length) return null;
+  if (t <= keys[0].t) return keys[0];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t <= b.t) {
+      const k = ease(prog(t, a.t, b.t)); const o = {};
+      fields.forEach(f => { o[f] = lerp(a[f] === undefined ? 0 : a[f], b[f] === undefined ? a[f] : b[f], k); });
+      return Object.assign({}, a, o);
+    }
+  }
+  return keys[keys.length - 1];
+}
+
+function camFor(seg, t) {
+  const W = seg.w, H = seg.h;
+  const c = kf(seg.cam, t, ['cx', 'cy', 'z']) || {cx: W / 2, cy: VH / (VW / W) / 2, z: 1};
+  const S = (VW / W) * c.z;
+  let tx = VW / 2 - c.cx * S, ty = VH / 2 - c.cy * S;
+  tx = clamp(tx, VW - W * S, 0); ty = clamp(ty, Math.min(0, VH - H * S), 0);
+  return {S, tx, ty};
+}
+const toView = (cam, x, y) => [cam.tx + x * cam.S, cam.ty + y * cam.S];
+
+function segAt(t) {
+  let cur = null, prev = null;
+  for (const s of TL.segs) { if (t >= s.t0) { prev = cur; cur = s; } }
+  return {cur, prev};
+}
+
+function renderFrame(t) {
+  // ---- screen segments with crossfade
+  const {cur, prev} = segAt(t);
+  const A = $('LA'), B = $('LB');
+  if (cur) {
+    const xf = prev ? prog(t, cur.t0, cur.t0 + (cur.xf || 0.45)) : 1;
+    setLayer(B, $('IB'), cur, t, xf);
+    if (prev && xf < 1) setLayer(A, $('IA'), prev, t, 1); else A.style.opacity = 0;
+    $('urltext').textContent = cur.url || 'simisi.io';
+  }
+  // ---- effects in the view (rings, cursor, ripples, chips) follow the camera
+  const fx = $('fx'); let html = '';
+  if (cur) {
+    const cam = camFor(cur, t);
+    (cur.rings || []).forEach(r => {
+      const o = fade(t, r.t0, r.t1, 0.3); if (o <= 0) return;
+      const [x, y] = toView(cam, r.x - 8, r.y - 8);
+      const pulse = 1 + 0.03 * Math.sin((t - r.t0) * 6);
+      html += `<div class="ring" style="opacity:${o};left:${x}px;top:${y}px;width:${(r.w + 16) * cam.S * pulse}px;height:${(r.h + 16) * cam.S * pulse}px"></div>`;
+    });
+    (cur.chips || []).forEach(c => {
+      const o = fade(t, c.t0, c.t1, 0.35); if (o <= 0) return;
+      const k = easeOut(prog(t, c.t0, c.t0 + 0.6));
+      const [x0, y0] = toView(cam, c.fx, c.fy), [x1, y1] = toView(cam, c.x, c.y);
+      html += `<div class="xchip" style="opacity:${o};left:${lerp(x0, x1, k)}px;top:${lerp(y0, y1, k)}px;transform:scale(${0.6 + 0.4 * k})">${c.text}</div>`;
+    });
+    if (cur.file) {
+      const f = cur.file, o = fade(t, f.t0, f.t1, 0.25);
+      if (o > 0) {
+        const k = ease(prog(t, f.t0, f.t0 + 1.0)); const [x1, y1] = toView(cam, f.x, f.y);
+        html += `<div class="fileicon" style="opacity:${o};left:${lerp(-160, x1 - 60, k)}px;top:${lerp(y1 + 120, y1 - 75, k)}px;transform:rotate(${lerp(-14, 0, k)}deg)"><b>${f.label || 'PDF'}</b></div>`;
+      }
+    }
+    const cu = kf(cur.cursor, t, ['x', 'y']);
+    if (cur.cursor && cur.cursor.length) {
+      const o = fade(t, cur.cursor[0].t - 0.2, cur.cursor[cur.cursor.length - 1].t + (cur.cursorHold || 0.8), 0.25);
+      if (o > 0) {
+        const [x, y] = toView(cam, cu.x, cu.y);
+        let press = 1;
+        cur.cursor.filter(k => k.click).forEach(k => {
+          const p = prog(t, k.t, k.t + 0.55);
+          if (t >= k.t && t <= k.t + 0.55) {
+            html += `<div class="ripple" style="left:${x - 40 * p}px;top:${y - 40 * p}px;width:${80 * p}px;height:${80 * p}px;opacity:${1 - p}"></div>`;
+            press = 1 - 0.18 * Math.sin(Math.PI * clamp((t - k.t) / 0.25, 0, 1));
+          }
+        });
+        html += `<div id="cursor" style="opacity:${o};left:${x - 6}px;top:${y - 4}px;transform:scale(${press})">${CURSOR_SVG}</div>`;
+      }
+    }
+  }
+  fx.innerHTML = html;
+  // ---- frame entry / exit
+  const fr = TL.frameVis ? kf(TL.frameVis, t, ['o', 's']) : {o: 1, s: 1};
+  $('frame').style.opacity = fr.o; $('frame').style.transform = `scale(${fr.s})`;
+  // ---- chip (step counter) and OST pill
+  pill($('chip'), TL.chips, t); pill($('ost'), TL.osts, t);
+  // ---- overlays
+  ['hook_open', 'title', 'counter', 'cards', 'hook', 'ben', 'net', 'appr', 'recap', 'ladder', 'roster', 'hook_close', 'phone', 'fx'].forEach(n => { const o = TL.ov[n]; renderOv(n, o, t); });
+  // ---- mascot + bubble
+  renderMascot(t);
+  // ---- captions
+  let cap = null; for (const c of TL.caps) { if (t >= c.t0 && t < c.t1) { cap = c; break; } }
+  const ce = $('caption');
+  if (TL.capSize && !ce.dataset.sized) { ce.style.fontSize = TL.capSize + 'px'; ce.style.maxWidth = '1720px';
+    ce.style.padding = '16px 34px'; ce.style.bottom = (TL.capBottom || 34) + 'px'; ce.style.lineHeight = '1.18'; ce.dataset.sized = '1'; }
+  if (cap) { ce.textContent = cap.text; ce.style.opacity = Math.min(1, prog(t, cap.t0, cap.t0 + 0.12) * 1); }
+  else ce.style.opacity = 0;
+}
+
+function setLayer(L, img, seg, t, op) {
+  if (img.getAttribute('src') !== seg.src) { img.setAttribute('src', seg.src); }
+  img.style.width = seg.w + 'px'; img.style.height = seg.h + 'px';
+  const cam = camFor(seg, t);
+  L.style.transform = `translate(${cam.tx}px, ${cam.ty}px) scale(${cam.S})`;
+  L.style.opacity = op;
+}
+
+function pill(el, list, t) {
+  let it = null; for (const c of (list || [])) { if (t >= c.t0 && t < c.t1) { it = c; break; } }
+  if (!it) { el.style.opacity = 0; return; }
+  el.innerHTML = it.html; el.style.opacity = fade(t, it.t0, it.t1, 0.3);
+  el.style.transform = `translateY(${(1 - easeOut(prog(t, it.t0, it.t0 + 0.4))) * -12}px)`;
+}
+
+function renderMascot(t) {
+  const m = $('mascot'), b = $('bubble');
+  if (!m.innerHTML) m.innerHTML = TL.mascotSvg;
+  let it = null; for (const c of (TL.mascot || [])) { if (t >= c.t0 && t < c.t1) { it = c; break; } }
+  if (!it) { m.style.opacity = 0; b.style.opacity = 0; return; }
+  const o = fade(t, it.t0, it.t1, 0.35), lt = t - it.t0;
+  const bob = Math.sin(lt * 3.2) * 6, k = easeOut(prog(t, it.t0, it.t0 + 0.6));
+  const rot = it.wave ? Math.sin(lt * 7) * 8 : (it.lean || 0);
+  m.style.opacity = o; m.style.width = (it.size || 150) + 'px';
+  m.style.left = it.x + 'px'; m.style.top = (it.y + bob + (1 - k) * 40) + 'px';
+  m.style.transform = `rotate(${rot}deg) scaleX(${it.flip ? -1 : 1})`;
+  if (it.say) { b.textContent = it.say; b.style.opacity = o * prog(t, it.t0 + 0.3, it.t0 + 0.7);
+    b.style.left = (it.bx !== undefined ? it.bx : it.x + (it.size || 150) * 0.9) + 'px'; b.style.top = (it.by !== undefined ? it.by : it.y - 10) + 'px'; }
+  else b.style.opacity = 0;
+}
+
+function renderOv(name, spec, t) {
+  const el = $('ov-' + name);
+  if (!spec) { el.style.opacity = 0; return; }
+  const o = fade(t, spec.t0, spec.t1, spec.fade || 0.5);
+  el.style.opacity = o;
+  if (o <= 0) { if (el.innerHTML) el.innerHTML = ''; return; }
+  const lt = t - spec.t0;
+  el.innerHTML = OV[(name === 'hook_close' || name === 'hook_open') ? 'hook' : name](lt, spec, t);
+}
+
+const ICONS = {
+  eye: '<svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="#E3B85A" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  tag: '<svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="#E3B85A" stroke-width="1.8"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
+  list: '<svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="#E3B85A" stroke-width="1.8"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>',
+  bot: '<svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="#E3B85A" stroke-width="1.8"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 17h6"/></svg>',
+  split: '<svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="#E3B85A" stroke-width="1.8"><path d="M6 3v12M18 9v12"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 15a9 9 0 0 0 9-9"/></svg>',
+};
+const LAYERS = [['Active', '#0D1B3E', 'Time for money'], ['Leveraged', '#2C4C7A', 'One to many'], ['Productized', '#1F8A8A', 'Built once'],
+                ['Recurring', '#5BB5A9', 'Systems that scale'], ['Wealth Deployment', '#C9952A', 'Income put to work']];
+const SKILLS = ['Program leadership', 'Supply chain', 'KPI design', 'Vendor management', 'Lean / Six Sigma', 'Stakeholders',
+                'Rollouts', 'Data analytics', 'Budgeting', 'Carrier integrations', 'Risk', 'PMP'];
+
+const RUNGS = [['Claimed pain', 'You believe the problem exists'], ['Confirmed pain', 'Customers say it in their own words'],
+               ['Agreed proof of concept', 'A test with criteria set in advance'], ['Shown benefit', 'The test worked'],
+               ['Paid', 'A customer pays']];
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const OV = {
+  counter(lt, s) {   // job-cuts counter, the tech slice, then a calendar invite
+    let h = '';
+    const k = easeOut(prog(lt, 0.3, s.countFor || 3.2));
+    const fadeNum = 1 - prog(lt, s.inviteAt - 0.6, s.inviteAt);
+    if (fadeNum > 0 && !s.blank) {   // blank: the page draws live BLS figures over this
+      h += `<div style="position:absolute;left:50%;top:300px;transform:translateX(-50%);text-align:center;opacity:${fadeNum}">
+        <div style="font-size:170px;font-weight:800;color:#fff;letter-spacing:-4px;font-variant-numeric:tabular-nums">${fmt(s.total * k)}</div>
+        <div style="font-size:36px;color:#E3B85A;font-weight:700;margin-top:6px">job cuts announced, Jan–Oct 2026</div></div>`;
+      const tk = easeOut(prog(lt, s.techAt, s.techAt + 1.4));
+      if (tk > 0) {
+        h += `<div style="position:absolute;left:50%;top:640px;transform:translateX(-50%);width:1100px;height:30px;border-radius:15px;background:rgba(255,255,255,.12);opacity:${fadeNum}">
+          <div style="width:${100 * s.tech / s.total * tk}%;height:100%;border-radius:15px;background:#2E7D8C;box-shadow:0 0 30px rgba(46,125,140,.9)"></div></div>
+          <div style="position:absolute;left:50%;top:690px;transform:translateX(-50%);font-size:40px;font-weight:800;color:#5BC0CF;opacity:${tk * fadeNum}">Tech: ${fmt(s.tech * tk)}</div>`;
+      }
+      h += `<div style="position:absolute;left:0;right:0;bottom:150px;text-align:center;color:rgba(255,255,255,.55);font-size:20px;opacity:${fadeNum}">Source: Challenger, Gray &amp; Christmas, October 2026 report</div>`;
+    }
+    const ik = easeOut(prog(lt, s.inviteAt, s.inviteAt + 0.8));
+    if (ik > 0) {
+      h += `<div style="position:absolute;left:50%;top:250px;width:760px;transform:translateX(-50%) scale(${0.94 + 0.06 * ik});opacity:${ik};background:#fff;border-radius:18px;
+              box-shadow:0 40px 90px rgba(0,0,0,.45);overflow:hidden">
+        <div style="background:#2E7D8C;color:#fff;padding:18px 28px;font-size:22px;font-weight:700">Calendar invite</div>
+        <div style="padding:30px 28px 34px"><div style="font-size:46px;font-weight:800;color:#0D1B3E">Workforce update</div>
+        <div style="font-size:24px;color:#475569;margin-top:12px">Tomorrow · 9:00–9:15 AM · HR conference room</div>
+        <div style="display:flex;gap:12px;margin-top:26px"><span style="padding:12px 22px;border-radius:10px;background:#0D1B3E;color:#fff;font-weight:700;font-size:20px">Send</span>
+        <span style="padding:12px 22px;border-radius:10px;border:2px solid #CBD5E1;color:#0D1B3E;font-weight:700;font-size:20px">Save draft</span></div></div></div>`;
+    }
+    return h;
+  },
+  cards(lt, s) {   // what a standard package covers, and the missing card
+    let h = '';
+    const names = ['Severance', 'Benefits extension', 'Outplacement'];
+    names.forEach((n, i) => {
+      const k = easeOut(prog(lt, 0.3 + i * 0.45, 0.9 + i * 0.45)), chk = lt > 1.2 + i * 0.45;
+      h += `<div style="position:absolute;left:${230 + i * 380}px;top:300px;width:340px;height:300px;border-radius:22px;background:#fff;opacity:${k};
+              transform:translateY(${(1 - k) * 40}px);box-shadow:0 30px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px">
+        <div style="width:80px;height:80px;border-radius:50%;background:${chk ? '#C9952A' : '#E2E8F0'};color:#fff;font-size:46px;display:flex;align-items:center;justify-content:center">${chk ? '✓' : ''}</div>
+        <div style="font-size:32px;font-weight:800;color:#0D1B3E;text-align:center">${n}</div></div>`;
+    });
+    const ek = easeOut(prog(lt, s.emptyAt, s.emptyAt + 0.7)), full = prog(lt, s.fillAt, s.fillAt + 0.8);
+    if (ek > 0) {
+      h += `<div style="position:absolute;left:1370px;top:300px;width:340px;height:300px;border-radius:22px;opacity:${ek};
+              border:4px dashed rgba(227,184,90,${0.9 - 0.9 * full});background:rgba(255,255,255,${0.06 + 0.94 * full});transform:translateX(${(1 - ek) * 60}px);
+              display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;box-shadow:${full > 0 ? '0 30px 60px rgba(0,0,0,.35)' : 'none'}">
+        ${full > 0 ? `<div style="width:120px;opacity:${full}">${TL.mascotSvg}</div><div style="font-size:30px;font-weight:800;color:#0D1B3E;opacity:${full};text-align:center">SimiSI<br>Transition Package</div>`
+                   : `<div style="font-size:30px;font-weight:700;color:#E3B85A;text-align:center;padding:0 20px">What about everything they know?</div>`}</div>`;
+    }
+    return h;
+  },
+  roster(lt, s) {   // a roster CSV filling in
+    const rows = s.rows; let body = '';
+    rows.forEach((r, i) => {
+      const k = prog(lt, 0.5 + i * 0.18, 0.8 + i * 0.18);
+      body += `<tr style="opacity:${k}"><td>${r[0]}</td><td style="color:#0F7B72;font-weight:600">${r[1]}</td><td>${r[2]}</td></tr>`;
+    });
+    const k = easeOut(prog(lt, 0, 0.6));
+    return `<div style="position:absolute;left:50%;top:150px;width:1100px;transform:translateX(-50%) scale(${0.95 + 0.05 * k});opacity:${k};background:#fff;border-radius:18px;
+              box-shadow:0 40px 90px rgba(0,0,0,.45);overflow:hidden;font-size:24px;color:#0D1B3E">
+      <div style="background:#EEF1F6;padding:16px 26px;font-weight:700;color:#475569">northwind_roster.csv</div>
+      <table style="width:100%;border-collapse:collapse"><thead><tr style="background:#F8FAFC;font-weight:800;text-align:left">
+      <th style="padding:14px 26px">name</th><th style="padding:14px 26px">personal email</th><th style="padding:14px 26px">package</th></tr></thead>
+      <tbody>${body.replace(/<td/g, '<td style="padding:12px 26px;border-top:1px solid #E2E8F0"')}</tbody></table></div>`;
+  },
+  title(lt, s) {   // typed lines on navy
+    let h = '';
+    s.lines.forEach((L, i) => {
+      if (lt < L.t) return;
+      const n = Math.floor(clamp((lt - L.t) / (L.dur || 1.4), 0, 1) * L.text.length);
+      const o = L.out !== undefined ? 1 - prog(lt, L.out, L.out + 0.5) : 1;
+      if (o <= 0) return;
+      const caret = n < L.text.length ? '<span style="opacity:.8">|</span>' : '';
+      h += `<div style="position:absolute;left:50%;top:${L.y}px;transform:translateX(-50%);width:1500px;text-align:center;opacity:${o};
+        color:${L.color || '#fff'};font-size:${L.size || 64}px;font-weight:${L.weight || 800};letter-spacing:-1px;line-height:1.15">${L.text.slice(0, n)}${caret}</div>`;
+    });
+    if (s.mascotAt !== undefined && lt > s.mascotAt) {
+      const k = easeOut(prog(lt, s.mascotAt, s.mascotAt + 0.7));
+      h += `<div style="position:absolute;left:${lerp(1920, 1580, k)}px;top:640px;width:180px;transform:rotate(${Math.sin((lt) * 7) * 8}deg)">${TL.mascotSvg}</div>`;
+    }
+    return h;
+  },
+  ladder(lt, s) {   // the five-rung evidence ladder lighting up
+    let h = `<div style="position:absolute;left:50%;top:110px;transform:translateX(-50%);color:#E3B85A;font-size:30px;font-weight:800;letter-spacing:2px">THE EVIDENCE LADDER</div>`;
+    RUNGS.forEach((R, i) => {
+      const t = (s.at || [])[i] !== undefined ? s.at[i] : 0.4 + i * 0.7;
+      const k = easeOut(prog(lt, t, t + 0.6)), on = lt > t + 0.2;
+      const col = i === 4 ? '#C9952A' : '#2E7D8C';
+      h += `<div class="lyr" style="top:${790 - i * 140}px;left:460px;width:1000px;height:108px;background:${on ? col : 'rgba(255,255,255,.07)'};
+        border:2px solid ${on ? col : 'rgba(255,255,255,.18)'};opacity:${0.35 + 0.65 * k};transform:translateX(${(1 - k) * -30}px)">
+        <span style="width:58px;height:58px;border-radius:50%;background:${on ? '#fff' : 'rgba(255,255,255,.15)'};color:${col};display:flex;align-items:center;justify-content:center;font-size:28px">${i + 1}</span>
+        ${R[0]}<small>${R[1]}</small></div>`;
+    });
+    return h;
+  },
+  hook(lt, s) {
+    let h = '';
+    const B = s.beats;   // {tiles, layers, logo} local times
+    // resume card
+    const rc = 1 - prog(lt, B.tiles, B.tiles + 0.8);
+    if (rc > 0) {
+      let lines = ''; for (let i = 0; i < 18; i++) lines += `<div class="ln" style="width:${[92,70,84,60,88,76,95,66,80,58,90,72,86,64,78,94,62,82][i]}%;${i===0?'height:22px;background:#1A3557;width:60%':''}${i===1?';background:#C9952A;width:40%':''}"></div>`;
+      h += `<div class="resume-card" style="opacity:${prog(lt, 0.2, 1.0) * rc};transform:scale(${0.92 + 0.08 * easeOut(prog(lt, 0.2, 1.2)) + 0.15 * (1 - rc)}) rotate(${-2 * rc}deg)">${lines}</div>`;
+    }
+    // skill tiles: scatter grid, then fly into the five layers
+    const tp = prog(lt, B.tiles, B.tiles + 1.0), lp = ease(prog(lt, B.layers, B.layers + 1.4));
+    if (tp > 0 && lp < 1) {
+      SKILLS.forEach((sk, i) => {
+        const gx = 330 + (i % 4) * 330, gy = 250 + Math.floor(i / 4) * 150;
+        const li = i % 5, lx = 760 + (i % 3 - 1) * 120, ly = 240 + (4 - li) * 108;
+        const k = easeOut(prog(lt, B.tiles + i * 0.05, B.tiles + 0.7 + i * 0.05));
+        const x = lerp(960, gx, k), y = lerp(420, gy, k);
+        h += `<div class="tile" style="opacity:${k * (1 - lp)};left:${lerp(x, lx, lp)}px;top:${lerp(y, ly, lp)}px;transform:scale(${1 - 0.3 * lp})">${sk}</div>`;
+      });
+    }
+    // five layers stack (bottom to top)
+    if (lp > 0 && lt < B.logo + 0.6) {
+      const lo = 1 - prog(lt, B.logo - 0.2, B.logo + 0.5);
+      LAYERS.forEach((L, i) => {
+        const k = easeOut(prog(lt, B.layers + 0.6 + i * 0.22, B.layers + 1.3 + i * 0.22));
+        h += `<div class="lyr" style="background:${L[1]};top:${700 - i * 112}px;opacity:${k * lo};transform:translateY(${(1 - k) * 30}px) scale(${0.96 + 0.04 * k})">L${i + 1} &nbsp;${L[0]}<small>${L[2]}</small></div>`;
+      });
+    }
+    // logo lockup
+    const lk = easeOut(prog(lt, B.logo, B.logo + 0.9));
+    if (lk > 0) {
+      h += `<div class="logo-lock" style="opacity:${lk};transform:translate(-50%,-50%) scale(${0.9 + 0.1 * lk})"><div style="width:190px">${TL.mascotSvg}</div><div class="logo-word">Simi<span>SI</span></div></div>`;
+      h += `<div class="logo-url" style="opacity:${prog(lt, B.logo + 0.5, B.logo + 1.2)}">${s.url || 'simisi.io'}</div>`;
+    }
+    return h;
+  },
+  ben(lt, s) {
+    let idx = 0; s.beats.forEach((b, i) => { if (lt >= b.t) idx = i; });
+    const b = s.beats[idx], k = easeOut(prog(lt, b.t, b.t + 0.55));
+    const nxt = s.beats[idx + 1]; const out = nxt ? prog(lt, nxt.t - 0.3, nxt.t) : 0;
+    let dots = ''; s.beats.forEach((_, i) => { dots += `<i class="${i <= idx ? 'on' : ''}"></i>`; });
+    return `<div class="ben" style="opacity:${k * (1 - out)};transform:translate(-50%,-50%) translateY(${(1 - k) * 40 - out * 30}px)">
+      <div class="icon">${ICONS[b.icon]}</div><h2>${b.text}</h2></div><div class="ben-dots">${dots}</div>`;
+  },
+  net(lt, s) {
+    const cx = 960, cy = 470; let h = '<svg width="1920" height="1080" style="position:absolute;inset:0">';
+    const nodes = s.nodes;
+    nodes.forEach((n, i) => {
+      const k = easeOut(prog(lt, 0.4 + i * 0.12, 1.0 + i * 0.12));
+      const x = lerp(cx, n.x, k), y = lerp(cy, n.y, k);
+      const hot = n.path && lt > s.pathAt;
+      h += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${hot ? '#E3B85A' : 'rgba(255,255,255,.28)'}" stroke-width="${hot ? 5 : 2}" stroke-dasharray="${hot ? '0' : '6 8'}"/>`;
+    });
+    h += '</svg>';
+    h += `<div class="node hub" style="left:${cx}px;top:${cy}px;opacity:${prog(lt, 0, 0.5)}">Logistics Program Leadership</div>`;
+    nodes.forEach((n, i) => {
+      const k = easeOut(prog(lt, 0.4 + i * 0.12, 1.0 + i * 0.12));
+      const hot = n.path && lt > s.pathAt;
+      h += `<div class="node" style="left:${lerp(cx, n.x, k)}px;top:${lerp(cy, n.y, k)}px;opacity:${k};${hot ? 'box-shadow:0 0 0 5px #E3B85A, 0 10px 26px rgba(0,0,0,.25)' : ''}">${n.name}<small>${n.tag}</small></div>`;
+    });
+    return h;
+  },
+  appr(lt, s) {
+    const k = easeOut(prog(lt, 0.1, 0.7)), clicked = lt > s.clickAt;
+    return `<div class="appr" style="transform:translate(-50%,-50%) scale(${0.92 + 0.08 * k});opacity:${k}">
+      <h3>Agent wants to send an intro request</h3>
+      <p>Warm Intro Agent drafted a short note to 3 contacts who know operations leaders at Lakeside Retail Group.</p>
+      <div class="who"><span>Priya Nair</span><span>Elena Brooks</span><span>Hannah Kim</span></div>
+      <div class="btns"><span class="btn ed">Edit</span><span class="btn ok" style="${clicked ? 'background:#0F7B72' : ''}">${clicked ? '&#10003; Approved' : 'Approve'}</span></div></div>`;
+  },
+  recap(lt, s) {
+    let h = '';
+    s.thumbs.forEach((src, i) => {
+      const k = easeOut(prog(lt, 0.2 + i * 0.35, 0.9 + i * 0.35));
+      const x = 170 + (i % 2) * 300, y = 120 + i * 150;
+      h += `<div class="thumb" style="left:${x}px;top:${y}px;opacity:${k};transform:rotate(${(i % 2 ? 3 : -3)}deg) translateX(${(1 - k) * -80}px)"><img src="${src}"></div>`;
+    });
+    s.checks.forEach((c, i) => {
+      const on = lt > 0.6 + i * 0.5, k = easeOut(prog(lt, 0.3 + i * 0.5, 0.8 + i * 0.5));
+      h += `<div class="check ${on ? 'on' : ''}" style="top:${250 + i * 110}px;opacity:${k}"><i>${on ? '&#10003;' : ''}</i>${c}</div>`;
+    });
+    return h;
+  },
+  phone(lt, s) {
+    const k = easeOut(prog(lt, 0, 0.8)), sc = s.scroll ? lerp(0, s.scroll, ease(prog(lt, 1.0, s.t1 - s.t0 - 0.5))) : 0;
+    return `<div class="phone" style="left:${lerp(1920, 1330, k)}px;top:190px;transform:rotate(${lerp(8, 0, k)}deg)"><div class="scr"><img src="${s.src}" style="transform:translateY(${-sc}px)"></div></div>`;
+  },
+  fx(lt, s) {   // gold confetti burst
+    let h = ''; const n = 70;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + i, v = 380 + (i * 37) % 360, g = 900;
+      const x = s.x + Math.cos(a) * v * lt, y = s.y + Math.sin(a) * v * lt * 0.8 + 0.5 * g * lt * lt - 200 * lt;
+      const col = ['#C9952A', '#E3B85A', '#2E7D8C', '#1A3557', '#F2D59B'][i % 5];
+      h += `<div class="confetti" style="left:${x}px;top:${y}px;background:${col};transform:rotate(${i * 47 + lt * 400}deg);opacity:${1 - prog(lt, 1.4, 2.2)}"></div>`;
+    }
+    return h;
+  },
+};
+
+window.setTL = tl => { TL = tl; };
+window.renderFrame = renderFrame;
+window.imgsReady = () => Promise.all([...new Set(TL.segs.map(s => s.src).concat(TL.preload || []))].map(src => new Promise(r => {
+  const im = new Image(); im.onload = im.onerror = () => r(); im.src = src; })));
+</script>
+</body></html>

@@ -1,0 +1,16 @@
+{
+  "voice_id": "hpp4J3VqNfWAUOO0d1Us",
+  "voice_name": "Bella",
+  "model_id": "eleven_multilingual_v2",
+  "say": {"simisi.io/TODO": "Simmy S.I. dot I.O. slash TODO", "simisi.io": "Simmy S.I. dot I.O.", "SimiSI": "Simmy S.I.",
+          "24-month": "twenty-four month"},
+  "full": [
+    {"scene": 1, "id": "s1a", "text": "First line of scene one."},
+    {"scene": 1, "id": "s1b", "text": "Second line of scene one."},
+    {"scene": 2, "id": "s2a", "text": "First line of scene two."}
+  ],
+  "short": [
+    {"scene": 1, "id": "r1", "text": "The one-sentence promise."},
+    {"scene": 9, "id": "r5", "text": "Call to action at simisi.io/TODO."}
+  ]
+}
