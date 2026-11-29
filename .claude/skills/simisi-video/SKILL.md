@@ -17,6 +17,7 @@ Produced so far (their working folders are in `.ds_tmp/`; use them as worked exa
 | onboarding | home (`landing.html`) | `.ds_tmp/video` | `build.py` |
 | founder | `/founder` (`founder/intro.html`) | `.ds_tmp/fvideo` | `fbuild.py` |
 | transition | `/transition-package` (`marketing/transition_package.html`) | `.ds_tmp/tvideo` | `tbuild.py` |
+| partner | `/partners` (`partners/apply.html`) | `.ds_tmp/partner` | `build.py` (seed `world.py`; the first video made with this skill) |
 
 The engine in this skill's `engine/` folder is the latest of those, plus a built-in music-intro card and a color-range fix.
 

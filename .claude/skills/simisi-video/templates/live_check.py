@@ -1,6 +1,6 @@
 """After deploy: check the videos on the live page in a real browser.
 
-    python live_check.py <slug> <page path>      e.g. python live_check.py founder /founder
+    python live_check.py <slug> <page path>      e.g. python live_check.py founder founder
 
 Prints the hero video state, each media file's HTTP status and size (compare
 with app/static/media), then opens the full video and reports that it plays
@@ -22,6 +22,8 @@ ap.add_argument('slug')
 ap.add_argument('path')
 ap.add_argument('--ids', default='svVideo,svFullBtn,svFull,svFullModal,svFullClose')
 a = ap.parse_args()
+# Git Bash rewrites a leading-slash argument into a Windows path; accept 'founder' or '/founder'.
+a.path = '/' + a.path.lstrip('/')
 hero, btn, full, modal, close = a.ids.split(',')
 
 for suffix in ('60s.mp4', 'full.mp4', '60s.jpg', 'full.jpg'):

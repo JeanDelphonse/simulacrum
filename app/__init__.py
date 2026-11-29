@@ -343,7 +343,7 @@ def create_app(config_name=None):
         if _req.path.startswith(_public_prefixes):
             return
         if _req.path in ('/login', '/register', '/verify-sent', '/forgot-password',
-                         '/partners/apply', '/') or _req.path.startswith('/reset-password/'):
+                         '/partners', '/partners/apply', '/') or _req.path.startswith('/reset-password/'):
             return
         # Machine-requested files served from the web root rather than /static/.
         # A browser asks for these on its own, so redirecting them to onboarding

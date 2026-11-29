@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{# Transition Package page for employers. Copy is verbatim from the approved mockup
+{# Transition Package page for employers, in the /founder page's theme (css/marketing.css). Copy is verbatim from the approved mockup
    (docs/simisi_transition_package_page.html, following PRD-SIM-TRANS-001). Both
    launch modes live here; transition_package_mode (Admin) picks one:
      design_partner — "Now enrolling design partners" badge, "Become a design
@@ -15,15 +15,15 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/marketing.css') }}">
 <style>
   .tp .tp-video { position: relative; margin: 0; border-radius: 16px; overflow: hidden; background: #0D1B3E; aspect-ratio: 16 / 9;
-                  border: 3px solid rgba(227,184,90,.55); box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+                  border: 3px solid #E7D9B0; box-shadow: 0 24px 60px rgba(13,27,62,.18); }
   .tp .tp-video video { display: block; width: 100%; height: 100%; object-fit: cover; }
   .tp .tp-sound { position: absolute; right: 12px; top: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
                   border-radius: 999px; border: 0; background: rgba(13,27,62,.82); color: #fff; font: 600 13px/1 inherit; cursor: pointer; }
   .tp .tp-sound:hover, .tp .tp-sound:focus-visible { background: #0D1B3E; outline: 2px solid #E3B85A; outline-offset: 2px; }
   .tp .tp-sound[aria-pressed="false"] .tp-wave { opacity: .35; }
   .tp .tp-vfull { margin: 12px 0 0; }
-  .tp .tp-vnote { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.75); max-width: 36em; }
-  .tp .tp-vlink { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: #fff; cursor: pointer;
+  .tp .tp-vnote { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); max-width: 36em; }
+  .tp .tp-vlink { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer;
                   border-bottom: 2px solid #E3B85A; }
   .tp-vmodal { position: fixed; inset: 0; margin: auto; height: fit-content; padding: 0; border: 0; border-radius: 14px;
                width: min(1100px, 94vw); background: #000; overflow: hidden; }
@@ -57,7 +57,7 @@
 </div></nav>
 
 <!-- HERO -->
-<header class="dark"><div class="wrap hero"><div class="grid">
+<header><div class="wrap hero"><div class="grid">
   <div>
     <span class="badge"><i></i> For employers{% if dp %} · Now enrolling design partners{% endif %}</span>
     <h1>When roles end, give every person <em>a plan and the help to act on it.</em></h1>
@@ -115,7 +115,7 @@
 </div></section>
 
 <!-- FIVE LAYERS -->
-<section class="dark"><div class="wrap">
+<section class="tint"><div class="wrap">
   <div class="eyebrow">Beyond the next job</div>
   <h2 class="big">Five ways a career can earn.</h2>
   <p class="lead">Each employee's simulation maps all five layers, so a layoff can become a new role, a consulting practice or something they own.</p>
@@ -129,7 +129,7 @@
 </div></section>
 
 <!-- HOW -->
-<section class="tint" id="how"><div class="wrap">
+<section id="how"><div class="wrap">
   <div class="eyebrow">How it works</div>
   <h2 class="big">Live in a day. Useful from day one.</h2>
   <div class="steps">
@@ -142,7 +142,7 @@
 </div></section>
 
 <!-- HR CONSOLE -->
-<section><div class="wrap console">
+<section class="tint"><div class="wrap console">
   <div>
     <div class="eyebrow">For HR</div>
     <h2 class="big">One console. No spreadsheets.</h2>
@@ -171,7 +171,7 @@
 </div></section>
 
 <!-- PRIVACY -->
-<section class="dark" id="privacy"><div class="wrap">
+<section id="privacy"><div class="wrap">
   <div class="eyebrow">Privacy by design</div>
   <h2 class="big">You see whether it works. Only they see their plan.</h2>
   <p class="lead">The employee owns their SimiSI account, before, during and after the package. That makes it easier to trust, and easier to use.</p>
@@ -249,7 +249,7 @@
 </div></section>
 
 <!-- INQUIRY FORM -->
-<section class="dark" id="inquiry"><div class="wrap formgrid">
+<section id="inquiry"><div class="wrap formgrid">
   <div>
     {% if dp %}
     <div class="eyebrow">Design partners</div>

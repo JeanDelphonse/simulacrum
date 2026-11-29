@@ -112,9 +112,12 @@ def main():
 
         # ── sign in to apply ────────────────────────────────────────────────
         login(None)
-        html = client.get('/partners/apply').get_data(as_text=True)
+        html = client.get('/partners').get_data(as_text=True)
         check('signed out: the page asks to sign in, no form', 'Sign in to apply' in html and 'id="applyForm"' not in html
-              and 'next=/partners/apply' in html)
+              and 'next=/partners' in html)
+        res = client.get('/partners/apply?x=1')
+        check('old /partners/apply address redirects permanently to /partners (query kept)',
+              res.status_code == 301 and res.headers['Location'].endswith('/partners?x=1'))
         check('apply copy no longer promises automated payouts',
               'Automated payouts' not in html and 'get paid automatically' not in html and 'through Stripe' in html)
         check('partner page: benefits, how it works, consent, FAQ and the apply section',
@@ -127,11 +130,11 @@ def main():
         for f in moved:
             os.rename(f, f + '.testbak')
         try:
-            nohtml = client.get('/partners/apply').get_data(as_text=True)
+            nohtml = client.get('/partners').get_data(as_text=True)
         finally:
             for f in moved:
                 os.rename(f + '.testbak', f)
-        check('…no video player until both cuts are in static/media', 'id="ppVideo"' not in nohtml and 'class="pp-art"' in nohtml)
+        check('…no video player until both cuts are in static/media', 'id="ppVideo"' not in nohtml and 'pp-art"' in nohtml)
         made = []
         for c in ('60s', 'full'):
             f = os.path.join(media, 'simisi_partner_%s.mp4' % c)
@@ -139,7 +142,7 @@ def main():
                 open(f, 'wb').close()
                 made.append(f)
         try:
-            vhtml = client.get('/partners/apply').get_data(as_text=True)
+            vhtml = client.get('/partners').get_data(as_text=True)
         finally:
             for f in made:
                 os.remove(f)
@@ -151,13 +154,13 @@ def main():
         check('…and stores nothing', ReferralPartner.query.count() == 0)
 
         login(rosa)
-        html = client.get('/partners/apply').get_data(as_text=True)
+        html = client.get('/partners').get_data(as_text=True)
         check('signed in: the form, prefilled from the account', 'id="applyForm"' in html
               and 'value="rosa@delgadocareer.example"' in html)
         res = client.post('/api/partners/apply', json=form)
         p = ReferralPartner.query.filter_by(email='rosa@delgadocareer.example').first()
         check('signed in: application saved and linked to the account', res.status_code == 201 and p.user_id == rosa.id)
-        html = client.get('/partners/apply').get_data(as_text=True)
+        html = client.get('/partners').get_data(as_text=True)
         check('…the page now shows "in review" instead of the form',
               'Your application is in review' in html and 'id="applyForm"' not in html)
         check('…a second application is refused', client.post('/api/partners/apply', json=form).status_code == 409)
@@ -303,6 +306,41 @@ def main():
         res = client.post('/api/admin/partners/%s/payout' % p.id)
         check('an account Stripe has disabled is refused', res.status_code == 400 and 'not ready' in res.get_json()['error'])
 
+        # ── commission rates from admin ─────────────────────────────────────
+        html = client.get('/admin/partners').get_data(as_text=True)
+        check('admin: default commission rate field, prefilled with the current default (20%)',
+              'id="defaultRateInput"' in html and 'value="20"' in html)
+        check('admin: a partner with their own rate shows "custom" and a Use default button',
+              'id="rate-reset-%s"' % p.id in html)
+        res = client.put('/api/admin/partners/default-commission-rate', json={'rate': 0.25})
+        db.session.expire_all()
+        check('admin: set the default to 25%', res.status_code == 200
+              and PlatformSetting.get('partner_commission_rate') == '0.25')
+        check('…the public /partners page shows 25%', 'earn 25% on every Simulation' in client.get('/partners').get_data(as_text=True))
+        for bad in (0, 1.5, -0.1, 'abc', None):
+            if client.put('/api/admin/partners/default-commission-rate', json={'rate': bad}).status_code != 400:
+                check('admin: invalid default %r refused' % (bad,), False)
+                break
+        else:
+            check('admin: invalid defaults refused (0, >100%, negative, text, missing)', True)
+        check('…and left unchanged', PlatformSetting.get('partner_commission_rate') == '0.25')
+        check('…custom-rate partner keeps their own rate', round(ReferralPartner.query.get(p.id).effective_commission_rate(), 4) == 0.3)
+        res = client.put('/api/admin/partners/%s/commission-rate' % p.id, json={'rate': None})
+        db.session.expire_all()
+        check('admin: "Use default" clears the partner own rate -> follows the default',
+              res.status_code == 200 and res.get_json()['uses_default']
+              and ReferralPartner.query.get(p.id).commission_rate_override is None
+              and ReferralPartner.query.get(p.id).effective_commission_rate() == 0.25)
+        res = client.put('/api/admin/partners/%s/commission-rate' % p.id, json={'rate': 0.35})
+        check('admin: per-partner rate still settable', res.status_code == 200
+              and abs(res.get_json()['effective_commission_rate'] - 0.35) < 1e-9)
+        check('admin: a past commission keeps its recorded rate',
+              all(abs(float(c.commission_rate) - 0.3) < 1e-9 for c in Commission.query.filter_by(partner_id=p.id).all()))
+        login(rosa)
+        check('rate endpoints are admin-only', client.put('/api/admin/partners/default-commission-rate',
+                                                          json={'rate': 0.5}).status_code in (401, 403)
+              and PlatformSetting.get('partner_commission_rate') == '0.25')
+        login(admin)
         html = client.get('/admin/partners').get_data(as_text=True)
         check('admin page loads; Pay Out confirmation names a Stripe transfer',
               'Send a Stripe transfer of all pending commissions to' in html)

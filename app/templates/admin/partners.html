@@ -6,6 +6,28 @@
   {{ admin_subnav('partners') }}
   <h1>Referral Partner Program</h1>
 
+  {# Commission rates: the program default here; a partner's own rate in the table's Rate column. #}
+  <section class="admin-section" id="commissionSettings">
+    <h2>Commission rate</h2>
+    <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:.6rem;">
+      <label style="display:flex;flex-direction:column;gap:4px;font-size:.85rem;font-weight:600;">Default commission rate
+        <span style="display:flex;align-items:center;gap:6px;">
+          <input type="number" id="defaultRateInput" class="input-text" style="width:110px" min="0.5" max="100" step="0.5"
+                 value="{{ '%g'|format((default_rate * 100)|round(2)) }}" aria-describedby="defaultRateHint">
+          <span>%</span>
+        </span>
+      </label>
+      <button class="btn btn-primary btn-sm" id="defaultRateSave" onclick="saveDefaultRate()">Save</button>
+      <span id="defaultRateMsg" role="status" style="font-size:.85rem;color:var(--mute);"></span>
+    </div>
+    <p id="defaultRateHint" style="font-size:.85rem;color:var(--mute);margin:.6rem 0 0;max-width:70ch;">
+      Applies to every partner without their own rate, and it's the percentage shown on the public
+      <a href="{{ url_for('pages.partner_apply_page') }}" target="_blank" class="link">/partners</a> page.
+      To give one partner a different rate, use <b>Edit</b> in the Rate column below.
+      Commissions already recorded keep the rate they were created with.
+    </p>
+  </section>
+
   <section class="admin-section">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:1rem;">
       <h2>All Partners</h2>
@@ -57,7 +79,11 @@
           <td style="font-family:monospace;">{{ p.referral_code or '—' }}</td>
           <td>
             <span id="rate-display-{{ p.id }}">{{ (p.effective_commission_rate() * 100)|round(1) }}%</span>
+            <small id="rate-kind-{{ p.id }}" style="display:block;color:var(--mute);font-size:.72rem;">{{ 'custom' if p.commission_rate_override is not none else 'default' }}</small>
             <button class="btn btn-ghost btn-xs" onclick="editRate('{{ p.id }}', {{ p.effective_commission_rate() }})">Edit</button>
+            {% if p.commission_rate_override is not none %}
+            <button class="btn btn-ghost btn-xs" id="rate-reset-{{ p.id }}" onclick="resetRate('{{ p.id }}')">Use default</button>
+            {% endif %}
           </td>
           <td>${{ '%.2f'|format(p.total_earned()) }}</td>
           <td>${{ '%.2f'|format(p.pending_payout()) }}</td>
@@ -126,6 +152,29 @@ async function rejectWithReason(id) {
   }
 }
 
+async function saveDefaultRate() {
+  const el = document.getElementById('defaultRateInput'), msg = document.getElementById('defaultRateMsg');
+  const pct = parseFloat(el.value);
+  if (isNaN(pct) || pct <= 0 || pct > 100) { msg.textContent = 'Enter a percentage between 0 and 100.'; msg.style.color = '#B42318'; return; }
+  if (!confirm('Set the default commission rate to ' + pct + '%? It applies to every partner without their own rate and shows on the /partners page.')) return;
+  const r = await fetch(ROOT + '/api/admin/partners/default-commission-rate', {
+    method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ rate: pct / 100 }),
+  });
+  const d = await r.json().catch(function () { return {}; });
+  if (r.ok) { window.location.reload(); return; }
+  msg.textContent = d.error || 'Could not save.'; msg.style.color = '#B42318';
+}
+
+async function resetRate(id) {
+  if (!confirm('Return this partner to the default commission rate?')) return;
+  const r = await fetch(ROOT + `/api/admin/partners/${id}/commission-rate`, {
+    method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ rate: null }),
+  });
+  if (r.ok) { window.location.reload(); return; }
+  const d = await r.json().catch(function () { return {}; });
+  alert(d.error || 'Action failed');
+}
+
 async function editRate(id, currentRate) {
   const input = prompt(`Set commission rate for this partner (e.g. 0.25 for 25%):\nCurrent: ${(currentRate * 100).toFixed(1)}%`);
   if (input === null || input.trim() === '') return;
@@ -139,6 +188,7 @@ async function editRate(id, currentRate) {
   if (r.ok) {
     const d = await r.json();
     document.getElementById('rate-display-' + id).textContent = (d.effective_commission_rate * 100).toFixed(1) + '%';
+    const kind = document.getElementById('rate-kind-' + id); if (kind) kind.textContent = 'custom';
   } else {
     const d = await r.json();
     alert(d.error || 'Failed to update rate');

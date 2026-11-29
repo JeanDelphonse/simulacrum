@@ -1237,7 +1237,12 @@ def admin_partners_view():
         min_payout = float(PlatformSetting.get('min_payout_threshold', '25.00'))
     except (TypeError, ValueError):
         min_payout = 25.0
-    return render_template('admin/partners.html', partners=partners, min_payout=min_payout)
+    try:
+        default_rate = float(PlatformSetting.get('partner_commission_rate', '0.20'))
+    except (TypeError, ValueError):
+        default_rate = 0.20
+    return render_template('admin/partners.html', partners=partners, min_payout=min_payout,
+                           default_rate=default_rate)
 
 
 @pages_bp.route('/admin/corporate')
@@ -1370,6 +1375,13 @@ def admin_revoke_token(target_uid, provider):
 # ---------------------------------------------------------------------------
 
 @pages_bp.route('/partners/apply')
+def partner_apply_legacy():
+    """Old address of the partner page: links in emails and posts keep working."""
+    qs = request.query_string.decode('utf-8', 'ignore')
+    return redirect(url_for('pages.partner_apply_page') + ('?' + qs if qs else ''), code=301)
+
+
+@pages_bp.route('/partners')
 def partner_apply_page():
     from app.models.platform_settings import PlatformSetting
     from app.models.partner import ReferralPartner

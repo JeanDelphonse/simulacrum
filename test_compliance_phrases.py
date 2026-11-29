@@ -155,7 +155,7 @@ def main():
                                status=BioPage.STATUS_PUBLISHED, theme='light', published_at=now - timedelta(days=2)))
         db.session.commit()
         client = app.test_client()
-        anon = ['/', '/login', '/register', '/careers', '/blog', '/partners/apply', '/samples/maya', '/samples/marcus',
+        anon = ['/', '/login', '/register', '/careers', '/blog', '/partners', '/samples/maya', '/samples/marcus',
                 '/explore', '/help/simi', '/transition-package', '/u/patdoe']
         member = ['/dashboard', '/simulations/%s' % sim.id, '/simulations/%s/gcc' % sim.id,
                   '/simulations/%s/setup' % sim.id, '/simulations/%s/income' % sim.id, '/guide',

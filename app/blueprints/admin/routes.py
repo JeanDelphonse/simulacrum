@@ -862,20 +862,49 @@ def reject_partner(partner_id):
 def set_partner_commission_rate(partner_id):
     from app.models.partner import ReferralPartner
     partner = ReferralPartner.query.get_or_404(partner_id)
-    data = request.get_json()
+    data = request.get_json(silent=True)
     if data is None or 'rate' not in data:
         return jsonify({'error': 'rate is required (decimal, e.g. 0.25 for 25%)'}), 400
-    try:
-        rate = float(data['rate'])
-        if not (0 < rate <= 1):
-            raise ValueError
-    except (ValueError, TypeError):
-        return jsonify({'error': 'rate must be a decimal between 0 and 1'}), 400
+    if data['rate'] in (None, ''):
+        rate = None                          # back to the program default
+    else:
+        rate = _commission_rate(data['rate'])
+        if rate is None:
+            return jsonify({'error': 'rate must be a decimal between 0 and 1'}), 400
     partner.commission_rate_override = rate
     AuditLog.log('partner_commission_rate_set', user_id=current_user.id, resource_id=partner_id,
-                 metadata={'rate': rate})
+                 metadata={'rate': rate, 'uses_default': rate is None})
     db.session.commit()
-    return jsonify({'id': partner_id, 'effective_commission_rate': partner.effective_commission_rate()}), 200
+    return jsonify({'id': partner_id, 'effective_commission_rate': partner.effective_commission_rate(),
+                    'uses_default': rate is None}), 200
+
+
+def _commission_rate(value):
+    """A commission rate as a decimal in (0, 1], or None if invalid."""
+    try:
+        rate = round(float(value), 4)
+    except (TypeError, ValueError):
+        return None
+    return rate if 0 < rate <= 1 else None
+
+
+@admin_bp.route('/partners/default-commission-rate', methods=['PUT'])
+@login_required
+@admin_required
+def set_default_commission_rate():
+    """The program's default rate: every partner without their own rate, and
+    the percentage on the public /partners page. Commissions already recorded
+    keep the rate they were created with."""
+    data = request.get_json(silent=True) or {}
+    rate = _commission_rate(data.get('rate'))
+    if rate is None:
+        return jsonify({'error': 'rate must be a decimal between 0 and 1 (e.g. 0.25 for 25%)'}), 400
+    old = PlatformSetting.get('partner_commission_rate', '0.20')
+    PlatformSetting.set('partner_commission_rate', str(rate), updated_by=current_user.id)
+    AuditLog.log('partner_default_commission_rate_set', user_id=current_user.id,
+                 metadata={'old_rate': old, 'new_rate': rate})
+    db.session.commit()
+    return jsonify({'rate': rate}), 200
 
 
 @admin_bp.route('/partners/<partner_id>/suspend', methods=['POST'])

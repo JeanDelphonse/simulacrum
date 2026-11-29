@@ -125,7 +125,7 @@
 })();
 async function loadDashboard() {
   const res = await fetch(ROOT + '/api/partners/dashboard');
-  if (!res.ok) { window.location.href = ROOT + '/partners/apply'; return; }
+  if (!res.ok) { window.location.href = ROOT + '/partners'; return; }
   const data = await res.json();
   document.getElementById('totalEarned').textContent = '$' + data.earnings_summary.total_earned.toFixed(2);
   document.getElementById('pendingPayout').textContent = '$' + data.earnings_summary.pending_payout.toFixed(2);

@@ -306,7 +306,7 @@ def main():
         db.session.commit()
     smap = client.get('/sitemap.xml').get_data(as_text=True)
     for path in ('/', '/login', '/register', '/samples/maya', '/samples/marcus', '/legal/terms',
-                 '/legal/privacy', '/transition-package', '/partners/apply', '/blog', '/careers',
+                 '/legal/privacy', '/transition-package', '/partners', '/blog', '/careers',
                  '/help/simi', '/explore'):
         check('static public page listed: {}'.format(path), '<loc>%s%s</loc>' % (ORIGIN, path) in smap)
     roles = [j['slug'] for j in careers_service.list_jobs()]
