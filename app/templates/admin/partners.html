@@ -67,7 +67,7 @@
               <button class="btn btn-ghost btn-sm" onclick="rejectWithReason('{{ p.id }}')">Reject</button>
             {% elif p.status == 'active' %}
               <button class="btn btn-ghost btn-sm" onclick="partnerAction('{{ p.id }}', 'suspend')">Suspend</button>
-              {% if p.pending_payout() >= 25 and p.stripe_connect_id %}
+              {% if p.pending_payout() >= min_payout and p.payouts_enabled %}
               <button class="btn btn-secondary btn-sm" onclick="partnerAction('{{ p.id }}', 'payout')">Pay Out</button>
               {% endif %}
             {% elif p.status == 'suspended' %}
@@ -99,7 +99,7 @@ function filterPartners(status) {
 }
 
 async function partnerAction(id, action) {
-  const labels = { approve: 'Approve', suspend: 'Suspend', payout: 'Trigger payout for' };
+  const labels = { approve: 'Approve', suspend: 'Suspend', payout: 'Send a Stripe transfer of all pending commissions to' };
   if (!confirm(`${labels[action]} this partner?`)) return;
   const r = await fetch(ROOT + `/api/admin/partners/${id}/${action}`, { method: 'POST' });
   if (r.ok) {

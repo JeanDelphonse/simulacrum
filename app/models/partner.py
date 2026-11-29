@@ -25,6 +25,8 @@ class ReferralPartner(db.Model):
     website_url = db.Column(db.String(500), nullable=True)
     practice_description = db.Column(db.String(300), nullable=True)
     stripe_connect_id = db.Column(db.String(100), nullable=True)
+    # Stripe Express account can receive transfers (services/partner_payout_service.py)
+    payouts_enabled = db.Column(db.Boolean, nullable=False, default=False)
     commission_rate_override = db.Column(db.Numeric(5, 4), nullable=True)  # overrides platform default
     application_source = db.Column(db.String(20), nullable=False, default='public')  # 'public' | 'in_app'
     simulations_at_apply = db.Column(db.Integer, nullable=True)
@@ -89,6 +91,7 @@ class ReferralPartner(db.Model):
             'referral_code': self.referral_code,
             'website_url': self.website_url,
             'stripe_connect_id': self.stripe_connect_id,
+            'payouts_enabled': bool(self.payouts_enabled),
             'commission_rate_override': float(self.commission_rate_override) if self.commission_rate_override else None,
             'effective_commission_rate': self.effective_commission_rate(),
             'application_source': self.application_source,

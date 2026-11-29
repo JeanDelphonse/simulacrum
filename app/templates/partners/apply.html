@@ -1,82 +1,267 @@
 {% extends 'base.html' %}
+{# Referral Partner Program page: what partners get, how it works, consent, FAQ
+   and the application. Every claim matches the code: commissions on every paid
+   Simulation by an attributed client (first within 30 days of sign-up,
+   blueprints/partners/routes.py maybe_log_commission), payouts through Stripe
+   Connect (services/partner_payout_service.py), plan access only by client
+   grant (AdvisorAccess). Applying requires a signed-in account. The video
+   player appears once simisi_partner_60s/full.mp4 are in static/media
+   (docs/marketing/SimiSI Partner Program Video Script.md). #}
+{% block full_title %}Referral Partner Program for Coaches and Advisors | SimiSI{% endblock %}
 {% block title %}Become a Partner{% endblock %}
+{% block head %}
+<meta name="description" content="Coaches and advisors: refer clients to SimiSI, earn {{ commission_rate }}% on every Simulation they buy, and coach from the plans they choose to share with you. Payouts through Stripe.">
+<link rel="canonical" href="https://simisi.io/partners/apply">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/marketing.css') }}">
+<style>
+  .tp .pp-video { position: relative; margin: 0; border-radius: 16px; overflow: hidden; background: #0D1B3E; aspect-ratio: 16 / 9;
+                  border: 3px solid rgba(227,184,90,.55); box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+  .tp .pp-video video { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .tp .pp-sound { position: absolute; right: 12px; top: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
+                  border-radius: 999px; border: 0; background: rgba(13,27,62,.82); color: #fff; font: 600 13px/1 inherit; cursor: pointer; }
+  .tp .pp-sound:hover, .tp .pp-sound:focus-visible { background: #0D1B3E; outline: 2px solid #E3B85A; outline-offset: 2px; }
+  .tp .pp-sound[aria-pressed="false"] .pp-wave { opacity: .35; }
+  .tp .pp-vfull { margin: 12px 0 0; }
+  .tp .pp-vlink { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: #fff; cursor: pointer; border-bottom: 2px solid #E3B85A; }
+  .tp .pp-panel { background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 16px; padding: 26px; }
+  .tp .pp-panel h3 { color: var(--offw); font-size: 1.15rem; margin-bottom: 8px; }
+  .tp .pp-panel p { color: var(--subtl); font-size: .95rem; margin-bottom: 16px; }
+  .tp .pp-panel .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .tp .pp-panel small { display: block; color: var(--mute); margin-top: 12px; font-size: .82rem; }
+  .tp .pp-art { background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 16px; padding: 26px; }
+  .tp .pp-art .ly { margin-bottom: 8px; }
+  .tp form.partner .form-error { grid-column: 1 / -1; color: #FCA5A5; font-size: .88rem; min-height: 0; }
+  .tp form.partner .form-error.hidden, .tp .pp-ok.hidden { display: none; }
+  .tp .pp-ok { grid-column: 1 / -1; padding: 14px; border-radius: 10px; background: rgba(15,123,114,.25); color: #D7F5F0; font-size: .95rem; }
+  .pp-vmodal { position: fixed; inset: 0; margin: auto; height: fit-content; padding: 0; border: 0; border-radius: 14px;
+               width: min(1100px, 94vw); background: #000; overflow: hidden; }
+  .pp-vmodal::backdrop { background: rgba(5,10,25,.78); }
+  .pp-vmodal video { display: block; width: 100%; height: auto; max-height: 86vh; }
+  .pp-vclose { position: absolute; top: 10px; right: 10px; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: 0;
+               background: rgba(255,255,255,.92); color: #0D1B3E; font-size: 24px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  .pp-vclose:focus-visible { outline: 3px solid #E3B85A; outline-offset: 2px; }
+</style>
+{% endblock %}
 {% block content %}
-<div class="page-container" style="max-width:640px;margin:0 auto">
-  <div class="auth-card" style="margin-top:3rem">
-    <h1 style="font-size:1.6rem;margin-bottom:0.4rem">Referral Partner Program</h1>
-    <p style="color:var(--ink-2);margin-bottom:1.75rem;font-size:15px">
-      Earn {{ commission_rate }}% on every Simulation your clients generate. Share your unique referral link and get paid automatically.
-    </p>
+<div class="tp">
 
-    <div class="stats-grid" style="margin-bottom:1.75rem">
-      <div class="stat-card">
-        <div class="stat-value">{{ commission_rate }}%</div>
-        <div class="stat-label">Commission per Simulation</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">Recurring</div>
-        <div class="stat-label">Earn on every client Simulation</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">Stripe</div>
-        <div class="stat-label">Automated payouts via Stripe Connect</div>
+<nav class="tp-subnav" aria-label="On this page"><div class="wrap row">
+  <div class="links">
+    <a href="#benefits">What you get</a><a href="#how">How it works</a><a href="#consent">Client consent</a><a href="#faq">FAQ</a>
+  </div>
+  <a class="btn gold" href="#apply">Apply now</a>
+</div></nav>
+
+<!-- HERO -->
+<header class="dark"><div class="wrap hero"><div class="grid">
+  <div>
+    <span class="badge"><i></i> For coaches and advisors · Referral Partner Program</span>
+    <h1>Your clients ask what's next. <em>Give them a plan, and earn when they use it.</em></h1>
+    <p class="lead">Refer clients to SimiSI and earn {{ commission_rate }}% on every Simulation they buy. When a client shares their plan with you, coach from it, layer by layer.</p>
+    <div class="ctas">
+      <a class="btn gold" href="#apply">Apply now</a>
+      <a class="btn ghost" href="#how">See how it works</a>
+    </div>
+    <div class="micro">Free to join · Life, career and business coaches, financial advisors · Payouts to your bank through Stripe</div>
+  </div>
+  <div>
+    {% if has_video %}
+    <figure class="pp-video">
+      <video id="ppVideo" muted loop playsinline preload="metadata"
+             poster="{{ url_for('static', filename='media/simisi_partner_60s.jpg') }}"
+             aria-label="A short overview of the SimiSI Referral Partner Program, with captions">
+        <source src="{{ url_for('static', filename='media/simisi_partner_60s.mp4') }}" type="video/mp4">
+      </video>
+      <button type="button" class="pp-sound" id="ppSound" aria-pressed="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path class="pp-wave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+        <span>Sound on</span>
+      </button>
+    </figure>
+    <p class="pp-vfull"><button type="button" class="pp-vlink" id="ppFullBtn">&#9654; Watch the full partner walkthrough (3&nbsp;min)</button></p>
+    {% else %}
+    <div class="pp-art" aria-hidden="true">
+      <div class="layers" style="grid-template-columns:1fr;margin:0">
+        <div class="ly" style="background:rgba(201,149,42,.16)"><b>You</b><span>Share your referral link</span><small>Newsletter, booking page, after a session</small></div>
+        <div class="ly" style="background:rgba(15,123,114,.18)"><b>Client</b><span>Builds a plan on SimiSI</span><small>Bio page, expertise map, five-layer simulation</small></div>
+        <div class="ly" style="background:rgba(19,148,136,.16)"><b>Client</b><span>Shares it with you</span><small>Their choice, and they can stop anytime</small></div>
+        <div class="ly" style="background:rgba(11,74,70,.25)"><b>You</b><span>Coach from it, and earn</span><small>{{ commission_rate }}% of every Simulation they buy</small></div>
       </div>
     </div>
-
-    <form id="applyForm">
-      <div class="form-group">
-        <label>Full name *</label>
-        <input type="text" id="full_name" class="input-text" required placeholder="Jane Smith">
-      </div>
-      <div class="form-group">
-        <label>Business name <span style="color:var(--mute);font-weight:400">(optional)</span></label>
-        <input type="text" id="business_name" class="input-text" placeholder="Smith Coaching LLC">
-      </div>
-      <div class="form-group">
-        <label>Email address *</label>
-        <input type="email" id="email" class="input-text" required placeholder="you@example.com">
-      </div>
-      <div class="form-group">
-        <label>Partner type *</label>
-        <select id="partner_type" class="input-select" required>
-          <option value="">Select…</option>
-          {% for pt in partner_types %}
-          <option value="{{ pt }}">{{ pt }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="form-group">
-        <label>Website or LinkedIn URL <span style="color:var(--mute);font-weight:400">(optional)</span></label>
-        <input type="url" id="website_url" class="input-text" placeholder="https://yoursite.com">
-      </div>
-      <div class="form-group">
-        <label>Brief description of your practice <span style="color:var(--mute);font-weight:400">(max 300 chars)</span></label>
-        <textarea id="practice_description" class="input-text" rows="3" maxlength="300"
-          placeholder="I help mid-career professionals transition into consulting and fractional executive roles."></textarea>
-      </div>
-      <div id="applyError" class="form-error hidden"></div>
-      <div id="applySuccess" class="hidden" style="padding:1rem;background:#E1F5F2;border-radius:8px;margin-bottom:1rem;color:#0B4F49;font-size:15px"></div>
-      <button type="submit" class="btn btn-primary" style="width:100%">Submit application</button>
-    </form>
-
-    <p style="font-size:14px;color:var(--mute);margin-top:1rem;text-align:center">
-      Already a partner? <a href="{{ url_for('pages.partner_dashboard') }}" class="link">Sign in to your dashboard</a>
-    </p>
+    {% endif %}
   </div>
+</div></div></header>
+
+<!-- BENEFITS -->
+<section id="benefits"><div class="wrap">
+  <div class="eyebrow">What you get</div>
+  <h2 class="big">A plan for your clients. A share in what they build.</h2>
+  <p class="lead">SimiSI turns a client's experience into a plan they can act on. As a partner you earn on it, and you can coach from it when they invite you in.</p>
+  <div class="cards">
+    <div class="card"><div class="ic">🔁</div><h3>Recurring commission</h3><p>{{ commission_rate }}% of every Simulation your referred clients buy, not just the first. Each commission is recorded when the payment clears.</p><span class="tag">Every Simulation</span></div>
+    <div class="card"><div class="ic">🔗</div><h3>Your referral link</h3><p>A personal link to share anywhere, plus email invitations in your own words, with a log of who opened them.</p><span class="tag">Dashboard</span></div>
+    <div class="card"><div class="ic">🧭</div><h3>Coach from the plan</h3><p>When a client shares a simulation, read all five layers and the reasoning behind them, and add private coaching notes, layer by layer.</p><span class="tag">With client consent</span></div>
+    <div class="card"><div class="ic">🏦</div><h3>Paid through Stripe</h3><p>Set up payouts once on Stripe's secure onboarding. Stripe holds your bank details, and every payout is listed on your dashboard.</p><span class="tag">Stripe Connect</span></div>
+  </div>
+</div></section>
+
+<!-- WHAT CLIENTS GET -->
+<section class="dark"><div class="wrap formgrid">
+  <div>
+    <div class="eyebrow">What your clients get</div>
+    <h2 class="big">More than advice. A plan they can act on.</h2>
+    <p class="lead">Your clients start with a free account. Their plan is built from their own career, so your sessions start from evidence, not a blank page.</p>
+  </div>
+  <ul class="perks">
+    <li>A professional bio page, built from their resume</li>
+    <li>A map of their expertise, drawn from their own history</li>
+    <li>A simulation of how that expertise can earn, across five layers, from paid work today to income that keeps running</li>
+    <li>AI agents that prepare the work, with nothing sent without their approval</li>
+  </ul>
+</div></section>
+
+<!-- HOW -->
+<section class="tint" id="how"><div class="wrap">
+  <div class="eyebrow">How it works</div>
+  <h2 class="big">From application to payout.</h2>
+  <div class="steps">
+    <div class="step"><span class="who hr">You</span><h3>Apply</h3><p>Sign in to your SimiSI account and tell us about your practice.</p></div>
+    <div class="step"><span class="who hr">You</span><h3>Get approved</h3><p>We review each application. Your approval email includes your referral code.</p></div>
+    <div class="step"><span class="who hr">You</span><h3>Share your link</h3><p>Clients who sign up through it are connected to you.</p></div>
+    <div class="step"><span class="who emp">Client</span><h3>They build, and share</h3><p>They run their simulation and can choose to share it with you.</p></div>
+    <div class="step"><span class="who hr">You</span><h3>Coach and get paid</h3><p>Commissions build up as they buy Simulations, and payouts go to your bank through Stripe.</p></div>
+  </div>
+</div></section>
+
+<!-- CONSENT -->
+<section class="dark" id="consent"><div class="wrap">
+  <div class="eyebrow">Client consent</div>
+  <h2 class="big">Your clients decide what you see.</h2>
+  <p class="lead">A client's plan stays theirs. You see a simulation only after they share it with you, from their Partner Access settings, and they can stop sharing at any time.</p>
+  <div class="strip">
+    <div class="stat"><div class="k">Read-only</div><p>View the simulation and their Growth Command Center. You can't run agents, edit their inputs or open their account settings.</p></div>
+    <div class="stat"><div class="k">Private notes</div><p>Your coaching notes, layer by layer, are private to you.</p></div>
+    <div class="stat"><div class="k">Their choice</div><p>They pick which simulation to share, and one click stops sharing.</p></div>
+  </div>
+</div></section>
+
+<!-- FAQ -->
+<section class="tint" id="faq"><div class="wrap">
+  <div class="eyebrow" style="text-align:center;">FAQ</div>
+  <h2 class="big" style="text-align:center;">Questions partners ask.</h2>
+  <div class="faq">
+    <details open><summary>Who can become a partner?</summary><p>Life coaches, career coaches, business coaches, financial advisors and other professionals who guide clients through career change. Apply from your SimiSI account; we review each application and email you when it has been reviewed.</p></details>
+    <details><summary>How are referrals credited to me?</summary><p>A client who signs up through your referral link is connected to you. If they buy their first Simulation within 30 days of signing up, every Simulation they buy after that earns you a commission.</p></details>
+    <details><summary>When is a commission earned?</summary><p>When a referred client's Simulation payment clears. If a purchase is refunded, its pending commission is reversed. Your own Simulations don't earn a commission.</p></details>
+    <details><summary>How do payouts work?</summary><p>From your dashboard, choose Set up payouts and complete Stripe's secure onboarding; Stripe collects your bank details, so SimiSI never sees them. Payouts are sent from your pending balance once it reaches the ${{ '%.0f'|format(min_payout) }} minimum, and each one is listed in your payout history.</p></details>
+    <details><summary>Can I see my clients' plans?</summary><p>Only the simulations a client chooses to share with you, in a read-only view. They can stop sharing at any time.</p></details>
+    <details><summary>Does it cost anything to join?</summary><p>No. The program is free to join, and your clients start with a free SimiSI account.</p></details>
+    <details><summary>Does SimiSI give financial advice?</summary><p>No. The simulation includes planning guidance, but nothing in SimiSI is financial, legal or tax advice, and SimiSI never moves anyone's money.</p></details>
+  </div>
+</div></section>
+
+<!-- APPLY -->
+<section class="dark" id="apply"><div class="wrap formgrid">
+  <div>
+    <div class="eyebrow">Apply</div>
+    <h2 class="big">Become a SimiSI partner.</h2>
+    <p class="lead">Tell us about your practice. It takes about two minutes.</p>
+    <ul class="perks">
+      <li>Free to join</li>
+      <li>{{ commission_rate }}% on every Simulation your clients buy</li>
+      <li>Payouts to your bank through Stripe</li>
+      <li>One dashboard for your link, clients and earnings</li>
+    </ul>
+  </div>
+  <div>
+    {% if not current_user.is_authenticated %}
+    {# Applications belong to an account: the approved partner signs in to the dashboard with it. #}
+    <div class="pp-panel" id="applySignin">
+      <h3>Sign in to apply</h3>
+      <p>Your partner dashboard, referral link and payouts live in your SimiSI account, so applications are made while signed in.</p>
+      <div class="row">
+        <a class="btn gold" href="{{ url_for('pages.login_page') }}?next={{ url_for('pages.partner_apply_page') }}">Sign in to apply</a>
+        <a class="btn ghost" href="{{ url_for('pages.register_page') }}">Create a free account</a>
+      </div>
+      <small>New here? Create your account, then come back to this page. Already a partner? <a href="{{ url_for('pages.partner_dashboard') }}" style="color:var(--gold-l)">Open your dashboard</a></small>
+    </div>
+    {% elif application %}
+    <div class="pp-panel" id="applyStatus">
+      {% if application.status == 'active' %}
+      <h3>You're a SimiSI partner</h3>
+      <p>Your referral link, clients and payouts are on your dashboard.</p>
+      <a class="btn gold" href="{{ url_for('pages.partner_dashboard') }}">Open your partner dashboard</a>
+      {% else %}
+      <h3>Your application is in review</h3>
+      <p>We'll email {{ application.email }} when it has been reviewed.</p>
+      {% endif %}
+    </div>
+    {% else %}
+    <form class="partner" id="applyForm" novalidate>
+      <label>Full name *<input type="text" id="full_name" required maxlength="200" autocomplete="name" value="{{ current_user.full_name or '' }}"></label>
+      <label>Business name (optional)<input type="text" id="business_name" maxlength="200" autocomplete="organization" placeholder="Smith Coaching LLC"></label>
+      <label>Email address *<input type="email" id="email" required maxlength="255" autocomplete="email" value="{{ current_user.email or '' }}"></label>
+      <label>Partner type *<select id="partner_type" required>
+        <option value="">Select…</option>
+        {% for pt in partner_types %}<option value="{{ pt }}">{{ pt }}</option>{% endfor %}
+      </select></label>
+      <label class="full">Website or LinkedIn URL (optional)<input type="url" id="website_url" maxlength="500" placeholder="https://yoursite.com"></label>
+      <label class="full">Brief description of your practice (max 300 chars)<textarea id="practice_description" rows="3" maxlength="300"
+        placeholder="I help mid-career professionals move into consulting and fractional executive roles."></textarea></label>
+      <div id="applyError" class="form-error hidden" role="alert"></div>
+      <div id="applySuccess" class="pp-ok hidden" role="status"></div>
+      <button type="submit" class="btn gold">Submit application</button>
+    </form>
+    {% endif %}
+  </div>
+</div></section>
+
 </div>
 {% endblock %}
+{% block footer %}{% include 'partials/_footer_public.html' %}{% endblock %}
 {% block scripts %}
+{% if has_video %}
+<dialog class="pp-vmodal" id="ppFullModal" aria-label="SimiSI partner walkthrough">
+  <button type="button" class="pp-vclose" id="ppFullClose" aria-label="Close">&times;</button>
+  <video id="ppFull" controls playsinline preload="none" poster="{{ url_for('static', filename='media/simisi_partner_full.jpg') }}">
+    <source src="{{ url_for('static', filename='media/simisi_partner_full.mp4') }}" type="video/mp4">
+  </video>
+</dialog>
 <script>
-document.getElementById('applyForm').addEventListener('submit', async function(e) {
+(function () {
+  var v = document.getElementById('ppVideo'), snd = document.getElementById('ppSound');
+  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (v) {
+    if (still) { v.controls = true; } else { v.play().catch(function () { v.controls = true; }); }
+    snd.addEventListener('click', function () {
+      v.muted = !v.muted;
+      if (!v.muted) { v.currentTime = 0; v.play().catch(function () {}); }
+      snd.setAttribute('aria-pressed', String(!v.muted));
+      snd.querySelector('span').textContent = v.muted ? 'Sound on' : 'Sound off';
+    });
+  }
+  var dlg = document.getElementById('ppFullModal'), fv = document.getElementById('ppFull'), btn = document.getElementById('ppFullBtn');
+  if (dlg && btn && typeof dlg.showModal === 'function') {
+    btn.addEventListener('click', function () { if (v) v.pause(); dlg.showModal(); fv.currentTime = 0; fv.play().catch(function () {}); });
+    var close = function () { fv.pause(); if (dlg.open) dlg.close(); if (v && !still) v.play().catch(function () {}); };
+    document.getElementById('ppFullClose').addEventListener('click', close);
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) close(); });
+    dlg.addEventListener('cancel', function () { fv.pause(); });
+  } else if (btn) {
+    btn.addEventListener('click', function () { window.open(fv.querySelector('source').src, '_blank'); });
+  }
+})();
+</script>
+{% endif %}
+<script>
+var applyFormEl = document.getElementById('applyForm');
+if (applyFormEl) applyFormEl.addEventListener('submit', async function (e) {
   e.preventDefault();
   const errEl = document.getElementById('applyError');
   const succEl = document.getElementById('applySuccess');
   errEl.classList.add('hidden');
   succEl.classList.add('hidden');
-
   const btn = this.querySelector('button[type=submit]');
   btn.disabled = true; btn.textContent = 'Submitting…';
-
   const res = await fetch(ROOT + '/api/partners/apply', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
@@ -89,18 +274,21 @@ document.getElementById('applyForm').addEventListener('submit', async function(e
       practice_description: document.getElementById('practice_description').value,
     }),
   });
-  const data = await res.json();
+  const data = await res.json().catch(function () { return {}; });
   if (res.ok) {
     succEl.textContent = data.message;
     succEl.classList.remove('hidden');
     this.reset();
-  } else {
-    errEl.textContent = data.error || 'Submission failed.';
-    errEl.classList.remove('hidden');
+    btn.remove();
+    return;
   }
+  if (res.status === 401) {
+    window.location.href = '{{ url_for("pages.login_page") }}?next={{ url_for("pages.partner_apply_page") }}';
+    return;
+  }
+  errEl.textContent = data.error || 'Submission failed.';
+  errEl.classList.remove('hidden');
   btn.disabled = false; btn.textContent = 'Submit application';
 });
 </script>
 {% endblock %}
-
-{% block footer %}{% include 'partials/_footer_public.html' %}{% endblock %}

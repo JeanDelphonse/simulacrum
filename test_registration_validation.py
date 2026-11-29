@@ -242,6 +242,20 @@ def main():
     # type check short-circuiting ahead of it.
     from app.models.partner import ReferralPartner
     valid_type = ReferralPartner.PARTNER_TYPES[0]
+    # Applying now requires a signed-in account (an application is how the
+    # partner later reaches the dashboard), so apply as a verified member.
+    with app.app_context():
+        from datetime import datetime as _dt
+        from app.extensions import bcrypt as _bc
+        from app.models.user import User as _U
+        from utils.id_gen import generate_id as _gid
+        db.session.add(_U(id=_gid(), email='applicant@example.com', full_name='Applicant Person',
+                          password_hash=_bc.generate_password_hash('pw12345678').decode(),
+                          email_verified=True, onboarding_completed_at=_dt.utcnow()))
+        db.session.commit()
+    client.post('/api/auth/logout')
+    assert client.post('/api/auth/login', json={'email': 'applicant@example.com',
+                                                'password': 'pw12345678'}).status_code == 200
 
     res = client.post('/api/partners/apply', json={
         'full_name': SPAM_NAME, 'email': 'x@example.com',
@@ -266,6 +280,8 @@ def main():
     })
     check('while a legitimate application still goes through',
           res.status_code in (200, 201), '%s %s' % (res.status_code, res.get_json()))
+
+    client.post('/api/auth/logout')
 
     # ── The register page ───────────────────────────────────────────────────
     section('The register page')

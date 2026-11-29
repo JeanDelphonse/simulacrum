@@ -794,6 +794,14 @@ def approve_partner(partner_id):
     if not partner.referral_code:
         partner.referral_code = generate_id()
 
+    # An application sent while signed out: link it to the verified account
+    # with the same email, so the partner can reach the dashboard.
+    if not partner.user_id and partner.email:
+        owner = User.query.filter(db.func.lower(User.email) == partner.email.strip().lower(),
+                                  User.email_verified.is_(True)).first()
+        if owner:
+            partner.user_id = owner.id
+
     # FR-CTP-08: elevate linked user to dual-role partner account
     if partner.user_id:
         linked_user = User.query.get(partner.user_id)
@@ -1143,42 +1151,16 @@ def _notify_feedback_user(fb, featured: bool):
 @login_required
 @admin_required
 def trigger_payout(partner_id):
-    """Manually trigger a payout for a partner (settles all pending commissions)."""
-    from datetime import datetime
-    from app.models.partner import ReferralPartner, Commission, PartnerPayout
-    from utils.id_gen import generate_id
+    """Pay a partner: one Stripe transfer of all pending commissions to their
+    connected account (services/partner_payout_service.py)."""
+    from app.models.partner import ReferralPartner
+    from app.services import partner_payout_service as pps
 
     partner = ReferralPartner.query.get_or_404(partner_id)
-    if not partner.stripe_connect_id:
-        return jsonify({'error': 'Partner has no Stripe Connect account'}), 400
-
-    pending_commissions = Commission.query.filter_by(
-        partner_id=partner_id,
-        status=Commission.STATUS_PENDING,
-    ).all()
-    if not pending_commissions:
-        return jsonify({'error': 'No pending commissions'}), 400
-
-    total = sum(float(c.commission_amount) for c in pending_commissions)
-    commission_ids = [c.id for c in pending_commissions]
-
-    payout = PartnerPayout(
-        id=generate_id(),
-        partner_id=partner_id,
-        payout_amount=total,
-        status=PartnerPayout.STATUS_PROCESSING,
-    )
-    payout.commission_ids = commission_ids
-    db.session.add(payout)
-
-    for c in pending_commissions:
-        c.status = Commission.STATUS_PAID
-        c.paid_at = datetime.utcnow()
-
-    AuditLog.log('partner_payout_triggered', user_id=current_user.id, resource_id=partner_id,
-                 metadata={'amount': total, 'commission_count': len(commission_ids)})
-    db.session.commit()
-
+    try:
+        payout = pps.pay_out(partner, admin_id=current_user.id)
+    except pps.PayoutError as exc:
+        return jsonify({'error': str(exc)}), 400
     return jsonify(payout.to_dict()), 201
 
 

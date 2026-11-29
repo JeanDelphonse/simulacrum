@@ -34,6 +34,8 @@ def partner_required(f):
     @wraps(f)
     @login_required
     def decorated(*args, **kwargs):
+        from app.services.partner_payout_service import link_orphan_applications
+        link_orphan_applications(current_user)
         partner = _get_partner(current_user.id)
         if not partner:
             return jsonify({'error': 'Active partner account required'}), 403
@@ -49,6 +51,17 @@ def partner_required(f):
 def apply():
     if not _program_enabled():
         return jsonify({'error': 'Partner program is not currently accepting applications'}), 403
+    # Applications belong to an account: an approved partner signs in to the
+    # dashboard with it. (Applications sent while signed out were never linked.)
+    if not current_user.is_authenticated:
+        return jsonify({'error': 'Please sign in or create a free account to apply.', 'login_required': True}), 401
+    from app.services.partner_payout_service import link_orphan_applications
+    link_orphan_applications(current_user)
+    mine = ReferralPartner.query.filter_by(user_id=current_user.id).filter(
+        ReferralPartner.status.in_([ReferralPartner.STATUS_PENDING, ReferralPartner.STATUS_ACTIVE])
+    ).first()
+    if mine:
+        return jsonify({'error': 'You already have an application (%s).' % mine.status}), 409
 
     from utils import rate_limit as _rl
     if _rl.hit('partners:apply:' + _rl.client_ip(), 5, 3600):
@@ -77,8 +90,7 @@ def apply():
     if existing:
         return jsonify({'error': 'An application already exists for this email address'}), 409
 
-    # If a logged-in user is applying, link the account
-    user_id = current_user.id if current_user.is_authenticated else None
+    user_id = current_user.id
 
     partner = ReferralPartner(
         id=generate_id(),
@@ -113,10 +125,10 @@ def apply():
 @partners_bp.route('/dashboard', methods=['GET'])
 @partner_required
 def dashboard(partner):
-    commission_rate = float(PlatformSetting.get('partner_commission_rate', '0.20'))
+    commission_rate = partner.effective_commission_rate()       # the partner's own rate, override included
     payout_schedule = PlatformSetting.get('payout_schedule', 'monthly')
     min_threshold = float(PlatformSetting.get('min_payout_threshold', '25.00'))
-    stripe_complete = bool(partner.stripe_connect_id)
+    stripe_complete = bool(partner.payouts_enabled)
     pending = partner.pending_payout()
 
     return jsonify({
@@ -132,9 +144,37 @@ def dashboard(partner):
             'min_payout_threshold': min_threshold,
             'payout_ready': stripe_complete and pending >= min_threshold,
             'stripe_connect_complete': stripe_complete,
+            'payouts_enabled': stripe_complete,
+            'setup_started': bool(partner.stripe_connect_id),
         },
         'referral_link': partner.referral_link(),
     }), 200
+
+
+@partners_bp.route('/payouts/setup', methods=['POST'])
+@partner_required
+def payouts_setup(partner):
+    """Start or resume Stripe payout onboarding; returns the Stripe URL."""
+    from flask import url_for
+    from app.services import partner_payout_service as pps
+    try:
+        url = pps.onboarding_url(partner,
+                                 return_url=url_for('pages.partner_payouts_return', _external=True),
+                                 refresh_url=url_for('pages.partner_payouts_refresh', _external=True))
+    except pps.PayoutError as exc:
+        return jsonify({'error': str(exc)}), 503
+    return jsonify({'url': url}), 200
+
+
+@partners_bp.route('/payouts/stripe-dashboard', methods=['POST'])
+@partner_required
+def payouts_stripe_dashboard(partner):
+    """A login link to the partner's Stripe Express dashboard."""
+    from app.services import partner_payout_service as pps
+    try:
+        return jsonify({'url': pps.dashboard_url(partner)}), 200
+    except pps.PayoutError as exc:
+        return jsonify({'error': str(exc)}), 400
 
 
 @partners_bp.route('/clients', methods=['GET'])

@@ -1232,7 +1232,12 @@ def admin_partners_view():
         abort(403)
     from app.models.partner import ReferralPartner
     partners = ReferralPartner.query.order_by(ReferralPartner.applied_at.desc()).all()
-    return render_template('admin/partners.html', partners=partners)
+    from app.models.platform_settings import PlatformSetting
+    try:
+        min_payout = float(PlatformSetting.get('min_payout_threshold', '25.00'))
+    except (TypeError, ValueError):
+        min_payout = 25.0
+    return render_template('admin/partners.html', partners=partners, min_payout=min_payout)
 
 
 @pages_bp.route('/admin/corporate')
@@ -1369,22 +1374,71 @@ def partner_apply_page():
     from app.models.platform_settings import PlatformSetting
     from app.models.partner import ReferralPartner
     commission_rate = int(float(PlatformSetting.get('partner_commission_rate', '0.20')) * 100)
+    application = None
+    if current_user.is_authenticated:
+        from app.services.partner_payout_service import link_orphan_applications
+        link_orphan_applications(current_user)
+        application = ReferralPartner.query.filter_by(user_id=current_user.id).filter(
+            ReferralPartner.status.in_([ReferralPartner.STATUS_PENDING, ReferralPartner.STATUS_ACTIVE])
+        ).first()
+    try:
+        min_payout = float(PlatformSetting.get('min_payout_threshold', '25.00'))
+    except (TypeError, ValueError):
+        min_payout = 25.0
+    # The partner video player shows once both cuts are deployed to static/media.
+    import os
+    media = os.path.join(current_app.static_folder, 'media')
+    has_video = all(os.path.exists(os.path.join(media, 'simisi_partner_%s.mp4' % c)) for c in ('60s', 'full'))
     return render_template('partners/apply.html',
                            commission_rate=commission_rate,
-                           partner_types=ReferralPartner.PARTNER_TYPES)
+                           partner_types=ReferralPartner.PARTNER_TYPES,
+                           application=application,
+                           min_payout=min_payout,
+                           has_video=has_video)
 
 
 @pages_bp.route('/partners/dashboard')
 @login_required
 def partner_dashboard():
     from app.models.partner import ReferralPartner
+    from app.services.partner_payout_service import link_orphan_applications
+    link_orphan_applications(current_user)
     partner = ReferralPartner.query.filter_by(
         user_id=current_user.id,
         status=ReferralPartner.STATUS_ACTIVE,
     ).first()
     if not partner:
         return redirect(url_for('pages.partner_apply_page'))
-    return render_template('partners/dashboard.html', partner=partner)
+    payouts_note = None
+    if request.args.get('payouts') == 'return' and partner.stripe_connect_id:
+        from app.services import partner_payout_service as pps
+        payouts_note = 'ready' if pps.refresh(partner) else 'pending'
+    return render_template('partners/dashboard.html', partner=partner, payouts_note=payouts_note)
+
+
+@pages_bp.route('/partners/payouts/return')
+@login_required
+def partner_payouts_return():
+    """Stripe sends the partner back here after onboarding."""
+    return redirect(url_for('pages.partner_dashboard', payouts='return'))
+
+
+@pages_bp.route('/partners/payouts/refresh')
+@login_required
+def partner_payouts_refresh():
+    """Stripe's onboarding link expired or was reused: make a fresh one."""
+    from app.models.partner import ReferralPartner
+    from app.services import partner_payout_service as pps
+    partner = ReferralPartner.query.filter_by(user_id=current_user.id,
+                                              status=ReferralPartner.STATUS_ACTIVE).first()
+    if not partner:
+        return redirect(url_for('pages.partner_apply_page'))
+    try:
+        return redirect(pps.onboarding_url(partner,
+                                           return_url=url_for('pages.partner_payouts_return', _external=True),
+                                           refresh_url=url_for('pages.partner_payouts_refresh', _external=True)))
+    except pps.PayoutError:
+        return redirect(url_for('pages.partner_dashboard', payouts='unavailable'))
 
 
 @pages_bp.route('/partners/advisor-view/<sim_id>')

@@ -462,6 +462,15 @@ def stripe_connect_webhook():
     stripe_account = event.get('account')
     event_obj      = event.get('data', {}).get('object', {})
 
+    # Referral partner payout accounts (Express): keep payouts_enabled current.
+    if event_type == 'account.updated':
+        try:
+            from app.services.partner_payout_service import sync_account
+            sync_account(event_obj)
+        except Exception as exc:
+            logger.error('Partner account sync failed: %s', exc)
+        return jsonify({'received': True}), 200
+
     meta = (
         event_obj.get('metadata') or
         (event_obj.get('payment_intent') or {}) or {}

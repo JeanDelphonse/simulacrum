@@ -8,9 +8,22 @@
       <p class="dashboard-meta">{{ partner.full_name }} · {{ partner.partner_type }}</p>
     </div>
     <div style="display:flex;gap:.75rem;align-items:center">
-      {% if not partner.stripe_connect_id %}
-      <div style="padding:.5rem 1rem;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.3);border-radius:8px;font-size:.8rem;color:#7A5410">
-        ⚠ Complete Payout Setup — connect your bank account to receive payouts
+      {# Payouts: Stripe Connect Express (services/partner_payout_service.py) #}
+      {% if partner.payouts_enabled %}
+      <div id="payoutState" style="padding:.5rem 1rem;background:#E1F5F2;border:1px solid rgba(15,123,114,.3);border-radius:8px;font-size:.8rem;color:#0B4F49">
+        ✓ Payouts set up ·
+        <button type="button" class="link" id="stripeDashBtn" style="background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer">View in Stripe</button>
+      </div>
+      {% else %}
+      <div id="payoutState" style="padding:.5rem 1rem;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.3);border-radius:8px;font-size:.8rem;color:#7A5410;display:flex;align-items:center;gap:.6rem">
+        {% if payouts_note == 'pending' %}
+        Stripe is still checking your details. This usually takes a few minutes.
+        {% elif payouts_note == 'unavailable' %}
+        Payout setup is unavailable right now. Please try again shortly.
+        {% else %}
+        ⚠ Set up payouts to receive your commissions
+        {% endif %}
+        <button type="button" class="btn btn-primary btn-sm" id="payoutSetupBtn">{{ 'Finish payout setup' if partner.stripe_connect_id else 'Set up payouts' }}</button>
       </div>
       {% endif %}
     </div>
@@ -93,6 +106,23 @@
 {% endblock %}
 {% block scripts %}
 <script>
+// Payout setup: Stripe hosted onboarding / Express dashboard.
+(function () {
+  async function go(path, btn) {
+    btn.disabled = true;
+    try {
+      const res = await fetch(ROOT + path, {method: 'POST', headers: {'Content-Type': 'application/json'}});
+      const data = await res.json();
+      if (res.ok && data.url) { window.location.href = data.url; return; }
+      alert(data.error || 'Please try again shortly.');
+    } catch (e) { alert('Please try again shortly.'); }
+    btn.disabled = false;
+  }
+  const setup = document.getElementById('payoutSetupBtn');
+  if (setup) setup.addEventListener('click', function () { go('/api/partners/payouts/setup', setup); });
+  const dash = document.getElementById('stripeDashBtn');
+  if (dash) dash.addEventListener('click', function () { go('/api/partners/payouts/stripe-dashboard', dash); });
+})();
 async function loadDashboard() {
   const res = await fetch(ROOT + '/api/partners/dashboard');
   if (!res.ok) { window.location.href = ROOT + '/partners/apply'; return; }
