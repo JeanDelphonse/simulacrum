@@ -6,6 +6,7 @@ EXCLUDES = [
     ".git", ".gitignore", "instance", "*.db", "*.sqlite3",
     ".env", "build_zip.py", "uploads",
     ".vscode", ".idea",  # editor config — local only
+    ".claude",           # Claude Code skills and settings — tooling, not app code
     ".htaccess",        # cPanel owns this — never overwrite it
     "passenger_wsgi.py", # cPanel generates this wrapper — our app lives in wsgi.py
     "*.egg-info", "dist", "build",
