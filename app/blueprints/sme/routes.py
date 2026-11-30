@@ -61,8 +61,20 @@ def caseload():
     return jsonify({
         'sme': {'id': g.sme.id, 'name': g.sme.full_name, 'can_view_l5': g.sme.can_view_l5,
                 'capacity': g.sme.capacity, 'assigned_count': g.sme.assigned_count},
-        'users': svc.caseload(g.sme),
+        'users': _with_meeting_replies(svc.caseload(g.sme)),
     }), 200
+
+
+def _with_meeting_replies(users):
+    """Flag members whose meeting reply (confirm/decline) the SME hasn't opened."""
+    try:
+        from app.services.sme_meeting_service import unread_replies_by_member
+        replies = unread_replies_by_member(current_user.id)
+    except Exception:
+        replies = {}
+    for u in users:
+        u['meeting_replies'] = replies.get(u.get('user_id'), 0)
+    return users
 
 
 # ── SME console: user drill-down (read-only) ──────────────────────────────────
@@ -330,7 +342,7 @@ def get_meeting_templates():
     """Get available email templates for meeting requests."""
     from app.services import sme_meeting_service
     
-    templates = sme_meeting_service.get_meeting_templates()
+    templates = sme_meeting_service.get_meeting_templates(g.sme.scheduling_url)
     return jsonify({'templates': templates}), 200
 
 

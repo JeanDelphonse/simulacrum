@@ -352,6 +352,17 @@ def resolve_member(user, is_sme: bool = False) -> dict:
     roles = {'partner': bool(getattr(user, 'is_partner', False)), 'sme': bool(is_sme),
              'admin': bool(getattr(user, 'is_admin', False))}
     role_links = [_member_item(it, user) for it in MEMBER_ROLE_LINKS if roles[it['role']]]
+    if roles['sme']:
+        # Red dot: a member confirmed or declined a meeting and the SME hasn't
+        # opened that member's page yet (sme_meeting_service.REPLY_TYPES).
+        try:
+            from app.services.sme_meeting_service import unread_reply_count
+            n = unread_reply_count(getattr(user, 'id', None))
+        except Exception:
+            n = 0
+        for it in role_links:
+            if it['id'] == 'm_sme' and n:
+                it['dot'] = n
     name = (getattr(user, 'full_name', None) or getattr(user, 'email', None) or 'Account').strip()
     account = {'id': MEMBER_ACCOUNT['id'], 'label': name, 'nojs_href': _href(MEMBER_ACCOUNT['nojs'])[0],
                'items': [_member_item(it, user) for it in MEMBER_ACCOUNT['items']]}

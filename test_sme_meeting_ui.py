@@ -134,6 +134,53 @@ def main():
         check('no notification links to the old missing route',
               Notification.query.filter(Notification.cta_url.like('/notifications/sme-meeting/%')).count() == 0)
 
+        # ── 3. Templates carry the scheduling link ──────────────────────────
+        login('sme@test.example')
+        t = client.get('/api/sme/meeting-templates').get_json()['templates']
+        check('every template body ends with the SME\'s booking link',
+              all(v['body'].endswith('Book a time that suits you here: https://cal.example/ana/20min') for v in t.values()))
+        from app.services import sme_meeting_service as msvc
+        t2 = msvc.get_meeting_templates(None)
+        check('without a link, templates ask the member to reply with times',
+              all(v['body'].endswith('Reply to this email with a few times that work for you.') for v in t2.values()))
+        check('an unsafe link is never put in a template',
+              all('javascript' not in v['body'] for v in msvc.get_meeting_templates('javascript:alert(1)').values()))
+        sent.clear()
+        db.session.add(UserProfile(user_id='SECONDXX', username='secondmember', sme_id='SMEID001'))
+        db.session.add(User(id='SECONDXX', email='second@test.example', full_name='Second Member', password_hash=pw,
+                            email_verified=True, onboarding_completed_at=now))
+        db.session.commit()
+        r = client.post('/api/sme/users/SECONDXX/send-meeting-request',
+                        json={'subject': t['intro']['subject'], 'message_text': t['intro']['body'], 'template_name': 'intro'})
+        html = sent[-1].get('html') or ''
+        body = sent[-1].get('body') or ''
+        check('email from a template: the link is clickable inside the message, and not repeated',
+              r.status_code == 201 and html.count('https://cal.example/ana/20min') == 2   # href + visible text
+              and '<a href="https://cal.example/ana/20min"' in html and 'Schedule a meeting directly' not in html
+              and body.count('https://cal.example/ana/20min') == 1, (html.count('https://cal.example/ana/20min'),))
+
+        # ── 4. Red dot for SME on member replies ────────────────────────────
+        html = client.get('/sme').get_data(as_text=True)
+        check('red dot on "SME Console" while member replies are unopened',
+              'class="ss-dot"' in html and 'new meeting replies' in html)
+        cl = {u['user_id']: u for u in client.get('/api/sme/caseload').get_json()['users']}
+        check('caseload flags the member who replied', cl['MEMBERXX']['meeting_replies'] == 2
+              and cl.get('SECONDXX', {}).get('meeting_replies', 0) == 0, cl.get('MEMBERXX'))
+        client.get('/sme/users/SECONDXX')
+        check('opening another member\'s page leaves the dot', 'class="ss-dot"' in client.get('/sme').get_data(as_text=True))
+        client.get('/sme/users/MEMBERXX')
+        html = client.get('/sme').get_data(as_text=True)
+        check('opening the member\'s page (with the full reply) clears the dot',
+              'class="ss-dot"' not in html and msvc.unread_reply_count('SMEUSER01') == 0)
+        cl = {u['user_id']: u for u in client.get('/api/sme/caseload').get_json()['users']}
+        check('…and the caseload flag', cl['MEMBERXX']['meeting_replies'] == 0)
+        login('second@test.example')
+        req3 = SmeMeetingRequest.query.filter_by(user_id='SECONDXX', status='sent').first()
+        client.post('/api/sme-advisor/meeting-requests/%s/decline' % req3.id, json={'notes': ''})
+        check('members never see the SME dot', 'class="ss-dot"' not in client.get('/dashboard').get_data(as_text=True))
+        login('sme@test.example')
+        check('a new reply brings the dot back (1 reply)', 'new meeting reply"' in client.get('/sme').get_data(as_text=True))
+
     print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))
     return 1 if FAIL else 0
 

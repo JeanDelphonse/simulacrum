@@ -1229,6 +1229,12 @@ def sme_user_detail(user_id):
         log_denial(sme, user_id)
         from flask import abort
         abort(404)
+    # The meeting card on this page shows the member's reply: it's now seen.
+    try:
+        from app.services.sme_meeting_service import mark_replies_read
+        mark_replies_read(current_user.id, user_id)
+    except Exception:
+        logger.warning('could not mark meeting replies read', exc_info=True)
     return render_template('sme/user_detail.html', sme=sme, target_user_id=user_id)
 
 

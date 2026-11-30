@@ -337,3 +337,7 @@ html.ss-lock, html.ss-lock body { overflow: hidden; }
 .ss-subtabs a[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--gold); }
 @media (max-width: 640px) { .ss-subtabs { padding: 10px 16px 0; } }
 .main-content select, .main-content input, .main-content textarea { max-width: 100%; }
+
+/* Red dot on a nav link: SME Console has unopened meeting replies (site_nav.resolve_member). */
+.ss-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #DC2626; margin-left: 6px;
+          vertical-align: middle; box-shadow: 0 0 0 2px #fff; }

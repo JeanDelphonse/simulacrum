@@ -149,7 +149,7 @@
   {% endfor %}
   <li><a class="ss-trigger" id="ssTrig-{{ nav.explore.id }}" href="{{ nav.explore.nojs_href }}" data-panel="{{ nav.explore.id }}">{{ nav.explore.label }}{{ _chevron() }}</a>{{ _explore_panel(nav.explore) }}</li>
   {% for it in nav.role_links %}
-  <li><a href="{{ it.href }}" data-nav-item="{{ it.id }}">{{ it.title }}</a></li>
+  <li><a href="{{ it.href }}" data-nav-item="{{ it.id }}">{{ it.title }}{% if it.dot %}<span class="ss-dot" role="img" aria-label="{{ it.dot }} new meeting {{ 'reply' if it.dot == 1 else 'replies' }}"></span>{% endif %}</a></li>
   {% endfor %}
 </ul>
 <div class="ss-nav-right">
@@ -181,7 +181,7 @@
     </ul>
   </div>
   {% for it in nav.role_links %}
-  <a class="ss-dlink" href="{{ it.href }}" data-nav-item="{{ it.id }}">{{ it.title }}</a>
+  <a class="ss-dlink" href="{{ it.href }}" data-nav-item="{{ it.id }}">{{ it.title }}{% if it.dot %}<span class="ss-dot" role="img" aria-label="{{ it.dot }} new meeting {{ 'reply' if it.dot == 1 else 'replies' }}"></span>{% endif %}</a>
   {% endfor %}
   <div class="ss-dsec">
     <button type="button" class="ss-dsec-btn" aria-expanded="false" aria-controls="ssDsec-account">Account{{ _chevron() }}</button>

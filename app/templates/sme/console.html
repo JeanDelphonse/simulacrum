@@ -28,6 +28,7 @@
 .flag-unread { background:#eff6ff; color:#1d4ed8; }
 .flag-notviewed { background:#fefce8; color:#a16207; }
 .flag-reassign { background:#fff7ed; color:#9a3412; }
+.flag-meeting { background:#fef2f2; color:#b91c1c; }
 .status-pill { display:inline-block; padding:.12rem .5rem; border-radius:6px; font-size:.68rem; font-weight:700; text-transform:capitalize; }
 .st-pending { background:#eff6ff; color:#1d4ed8; }
 .st-applied { background:#dcfce7; color:#166534; }
@@ -150,6 +151,7 @@ async function loadCaseload(){
     if(!d.users.length){ b.innerHTML = '<tr><td colspan="6" class="empty">No users assigned yet.</td></tr>'; return; }
     b.innerHTML = d.users.map(u => {
       let flags = '';
+      if(u.meeting_replies) flags += `<span class="flag flag-meeting">new meeting ${u.meeting_replies === 1 ? 'reply' : 'replies'}</span>`;
       if(u.needs_reassignment) flags += '<span class="flag flag-reassign">reassignment requested</span>';
       if(u.flags.stalled) flags += '<span class="flag flag-stalled">stalled</span>';
       if(u.flags.unread) flags += `<span class="flag flag-unread">${u.unread_recommendations} unread</span>`;

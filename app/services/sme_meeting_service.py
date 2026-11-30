@@ -107,7 +107,8 @@ def _send_meeting_request_email(sme, user, subject: str, message_text: str,
 {message_text}
 """
     
-    if scheduling_url:
+    link_in_message = bool(scheduling_url) and scheduling_url in (message_text or '')
+    if scheduling_url and not link_in_message:
         email_body += f"\nYou can schedule a meeting directly using this link: {scheduling_url}\n"
         email_body += "Or reply to this email to propose a time that works better for you.\n"
     else:
@@ -122,11 +123,11 @@ def _send_meeting_request_email(sme, user, subject: str, message_text: str,
         email_service._h1(_esc(subject)) +
         email_service._p(f"Hi {_esc(user_first)},") +
         email_service._p(f"{_esc(sme_name)} from SimiSI would like to schedule a brief 15-20 minute meeting with you to discuss your simulation and next steps.") +
-        email_service._p(_esc(message_text).replace('\n', '<br>')),
+        email_service._p(_linked(_esc(message_text), scheduling_url).replace('\n', '<br>')),
         preheader=f"Meeting request from {_esc(sme_name)}",
     )
     
-    if scheduling_url:
+    if scheduling_url and not link_in_message:
         html_body = html_body.replace(
             '</body>',
             f"""<div style="margin:20px 0;">
@@ -258,6 +259,62 @@ def _notify_sme_meeting_scheduled(request, scheduled_time: datetime):
         priority='normal',
     )
     db.session.add(notification)
+
+
+def _linked(escaped_text: str, url: str) -> str:
+    """Make the SME's own (validated) scheduling link clickable inside an
+    already-escaped message."""
+    if not url:
+        return escaped_text
+    from html import escape as _e
+    u = _e(url, quote=True)
+    return escaped_text.replace(_e(url), f'<a href="{u}" style="color:#0d9488;">{_e(url)}</a>')
+
+
+# Notifications an SME gets when a member answers; their cta_url is
+# /sme/users/<member_id>#meetings, the page that shows the full reply.
+REPLY_TYPES = ('sme_meeting_scheduled', 'sme_meeting_declined')
+
+
+def _reply_query(auth_user_id):
+    from app.models.notification import Notification
+    return Notification.query.filter(Notification.user_id == auth_user_id,
+                                     Notification.notification_type.in_(REPLY_TYPES),
+                                     Notification.read_at.is_(None))
+
+
+def unread_reply_count(auth_user_id) -> int:
+    """Meeting replies the SME hasn't opened yet (the red dot on SME Console)."""
+    if not auth_user_id:
+        return 0
+    try:
+        return _reply_query(auth_user_id).count()
+    except Exception:
+        return 0
+
+
+def unread_replies_by_member(auth_user_id) -> dict:
+    """{member_id: unread replies}, for the caseload flags."""
+    out = {}
+    for n in _reply_query(auth_user_id).all():
+        url = n.cta_url or ''
+        if url.startswith('/sme/users/'):
+            mid = url[len('/sme/users/'):].split('#')[0].split('?')[0]
+            out[mid] = out.get(mid, 0) + 1
+    return out
+
+
+def mark_replies_read(auth_user_id, member_id) -> int:
+    """The SME opened the member's page, where the reply is shown: mark read."""
+    from datetime import datetime
+    from app.extensions import db
+    rows = [n for n in _reply_query(auth_user_id).all()
+            if (n.cta_url or '').split('#')[0] == '/sme/users/%s' % member_id]
+    for n in rows:
+        n.read_at = datetime.utcnow()
+    if rows:
+        db.session.commit()
+    return len(rows)
 
 
 def _member_name(user_id) -> str:
@@ -404,8 +461,22 @@ def update_sme_scheduling_url(sme_id: str, url: str) -> dict:
     return {'status': 'updated', 'message': 'Scheduling URL updated'}
 
 
-def get_meeting_templates() -> dict:
-    """Get available email templates for meeting requests."""
+def get_meeting_templates(scheduling_url: str = None) -> dict:
+    """Email templates for meeting requests. With the SME's scheduling link,
+    every body ends with it; without one, it asks the member to reply with times."""
+    from utils.validators import safe_url
+    link = safe_url(scheduling_url or '')
+    if not link.startswith(('http://', 'https://')):
+        link = ''
+    tail = ('\n\nBook a time that suits you here: ' + link) if link else \
+        '\n\nReply to this email with a few times that work for you.'
+    out = _base_templates()
+    for t in out.values():
+        t['body'] = t['body'] + tail
+    return out
+
+
+def _base_templates() -> dict:
     return {
         'intro': {
             'subject': 'Let\'s Connect!',
