@@ -42,7 +42,7 @@ from app.models.social import (
     BioPageLike, UserConnection, ActivityEvent,
     PlatformChat, PlatformChatMessage,
 )
-from app.models.sme import SimiSME, ExpertiseCategory, SmeRecommendation, SmeAccessLog
+from app.models.sme import SimiSME, ExpertiseCategory, SmeRecommendation, SmeAccessLog, SmeMeetingRequest, SmeScheduledMeeting
 from app.models.corporate import (
     CorporateAccount, CorporateEmployee, CreditRedemption, OrgInvoice, OrgSmePod,
 )
@@ -131,7 +131,7 @@ __all__ = [
     'ActionStep',
     'BioPageLike', 'UserConnection', 'ActivityEvent',
     'PlatformChat', 'PlatformChatMessage',
-    'SimiSME', 'ExpertiseCategory', 'SmeRecommendation', 'SmeAccessLog',
+    'SimiSME', 'ExpertiseCategory', 'SmeRecommendation', 'SmeAccessLog', 'SmeMeetingRequest', 'SmeScheduledMeeting',
     'CorporateAccount', 'CorporateEmployee', 'CreditRedemption', 'OrgInvoice', 'OrgSmePod',
     'AdminProspect', 'AdminProspectTouch', 'AdminStageRule',
     'DiscoveryProfile', 'DiscoveryCandidate',

@@ -5,6 +5,8 @@ from utils.id_gen import generate_id
 NOTIFICATION_TYPES = {
     'escalation', 'agent_complete', 'income', 'reply',
     'cycle_summary', 'retention_warning', 'milestone', 'chat_action',
+    # SIM-PRD-SME-003 — meeting requests
+    'sme_meeting_request', 'sme_meeting_scheduled', 'sme_meeting_declined',
 }
 
 DIGEST_ELIGIBLE = {'agent_complete', 'cycle_summary'}
@@ -21,6 +23,10 @@ EMAIL_DEFAULTS = {
     # SIM-PRD-SME-002 — advisor transparency touchpoints
     'sme_assignment':    {'email_enabled': True,  'digest_mode': False},
     'sme_recommendation':{'email_enabled': True,  'digest_mode': False},
+    # SIM-PRD-SME-003 — meeting requests (not digestible; immediate action item)
+    'sme_meeting_request':{'email_enabled': True, 'digest_mode': False},
+    'sme_meeting_scheduled':{'email_enabled': True, 'digest_mode': False},
+    'sme_meeting_declined':{'email_enabled': True, 'digest_mode': False},
     # PRD-SIM-PEER-001 — peer calibration. None of these digest: each one is
     # either an invitation someone is waiting on an answer to, or a
     # recommendation sitting on a cycle boundary. Batching them into tomorrow's

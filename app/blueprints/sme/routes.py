@@ -284,3 +284,211 @@ def opt_in():
         'expert': svc.expert_card(profile),
     }), 200
 
+
+# ══════════════════════════════════════════════════════════════════════════════
+# SME Meeting Requests (SIM-PRD-SME-003)
+# ══════════════════════════════════════════════════════════════════════════════
+
+@sme_bp.route('/scheduling-url', methods=['GET', 'PUT'])
+@sme_required
+def manage_scheduling_url():
+    """Get or update SME's scheduling URL (Calendly, Cal.com, etc.)."""
+    from app.services import sme_meeting_service
+    
+    if request.method == 'GET':
+        url = sme_meeting_service.get_sme_scheduling_url(g.sme.id)
+        return jsonify({
+            'scheduling_url': url,
+            'info': 'Add your Calendly, Cal.com, or other scheduling link so users can book time directly.'
+        }), 200
+    
+    # PUT: update scheduling URL
+    data = request.get_json() or {}
+    url = (data.get('scheduling_url') or '').strip() or None
+    
+    # Validate URL format if provided: http(s) only, no characters that could
+    # break out of the email's link (utils.validators.safe_url).
+    if url:
+        from utils.validators import safe_url
+        if not (url.startswith('http://') or url.startswith('https://')) or safe_url(url) != url:
+            return jsonify({'error': 'Enter a valid link starting with http:// or https://'}), 400
+    
+    result = sme_meeting_service.update_sme_scheduling_url(g.sme.id, url)
+    if result['status'] == 'error':
+        return jsonify({'error': result['message']}), 400
+    
+    return jsonify({
+        'ok': True,
+        'scheduling_url': url,
+        'message': 'Scheduling URL updated'
+    }), 200
+
+
+@sme_bp.route('/meeting-templates', methods=['GET'])
+@sme_required
+def get_meeting_templates():
+    """Get available email templates for meeting requests."""
+    from app.services import sme_meeting_service
+    
+    templates = sme_meeting_service.get_meeting_templates()
+    return jsonify({'templates': templates}), 200
+
+
+@sme_bp.route('/users/<user_id>/send-meeting-request', methods=['POST'])
+@sme_required
+def send_meeting_request_to_user(user_id):
+    """Send a meeting request email to an assigned user.
+    
+    Request body:
+    {
+        'subject': 'Meeting Subject',
+        'message_text': 'Custom message from SME',
+        'template_name': 'intro' | 'followup' | 'urgent' (optional)
+    }
+    """
+    from app.services import sme_meeting_service
+    
+    profile, err = _require_assigned(g.sme, user_id)
+    if err:
+        return err
+    
+    data = request.get_json() or {}
+    subject = (data.get('subject') or '').strip()
+    message_text = (data.get('message_text') or '').strip()
+    template_name = (data.get('template_name') or '').strip() or None
+    
+    if not subject or not message_text:
+        return jsonify({'error': 'subject and message_text are required'}), 400
+    
+    svc.log_access(g.sme.id, 'send_meeting_request', user_id=user_id)
+    
+    result = sme_meeting_service.send_meeting_request(
+        g.sme.id, user_id, subject, message_text, template_name=template_name
+    )
+    
+    if result['status'] == 'error':
+        return jsonify({'error': result['message']}), 400
+    
+    return jsonify({
+        'ok': True,
+        'request_id': result['request_id'],
+        'message': result['message'],
+    }), 201
+
+
+@sme_bp.route('/meeting-requests', methods=['GET'])
+@sme_required
+def list_meeting_requests():
+    """Get all meeting requests sent by this SME."""
+    from app.services import sme_meeting_service
+    
+    user_filter = request.args.get('user_id')
+    limit = request.args.get('limit', 50, type=int)
+    
+    requests = sme_meeting_service.get_sme_meeting_requests(g.sme.id, user_id=user_filter, limit=limit)
+    
+    return jsonify({
+        'meeting_requests': requests,
+        'total': len(requests),
+    }), 200
+
+
+@sme_bp.route('/scheduled-meetings', methods=['GET'])
+@sme_required
+def list_scheduled_meetings():
+    """Get all scheduled meetings for this SME."""
+    from app.services import sme_meeting_service
+    
+    limit = request.args.get('limit', 50, type=int)
+    
+    meetings = sme_meeting_service.get_scheduled_meetings(sme_id=g.sme.id, limit=limit)
+    
+    return jsonify({
+        'scheduled_meetings': meetings,
+        'total': len(meetings),
+    }), 200
+
+
+# ── USER side: respond to meeting requests ───────────────────────────────────
+
+@sme_user_bp.route('/meeting-requests', methods=['GET'])
+@login_required
+def my_meeting_requests():
+    """Get all pending meeting requests for the current user."""
+    from app.services import sme_meeting_service
+    
+    requests = sme_meeting_service.get_user_meeting_requests(current_user.id)
+    
+    return jsonify({
+        'meeting_requests': requests,
+        'total': len(requests),
+    }), 200
+
+
+@sme_user_bp.route('/meeting-requests/<request_id>/schedule', methods=['POST'])
+@login_required
+def schedule_meeting(request_id):
+    """User confirms they will attend the meeting.
+    
+    Request body:
+    {
+        'scheduled_time': '2024-12-20T14:00:00Z',
+        'notes': 'Optional notes'
+    }
+    """
+    from app.services import sme_meeting_service
+    from datetime import datetime
+    
+    data = request.get_json() or {}
+    scheduled_time_str = data.get('scheduled_time')
+    notes = (data.get('notes') or '').strip() or None
+    
+    if not scheduled_time_str:
+        return jsonify({'error': 'scheduled_time is required'}), 400
+    
+    try:
+        scheduled_time = datetime.fromisoformat(scheduled_time_str.replace('Z', '+00:00'))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid scheduled_time format; use ISO 8601'}), 400
+    
+    result = sme_meeting_service.respond_to_meeting_request(
+        request_id, current_user.id, 'scheduled', 
+        scheduled_time=scheduled_time, notes=notes
+    )
+    
+    if result['status'] == 'error':
+        return jsonify({'error': result['message']}), 400
+    
+    return jsonify({
+        'ok': True,
+        'message': result['message'],
+    }), 200
+
+
+@sme_user_bp.route('/meeting-requests/<request_id>/decline', methods=['POST'])
+@login_required
+def decline_meeting(request_id):
+    """User declines the meeting request.
+    
+    Request body:
+    {
+        'notes': 'Optional reason for declining'
+    }
+    """
+    from app.services import sme_meeting_service
+    
+    data = request.get_json() or {}
+    notes = (data.get('notes') or '').strip() or None
+    
+    result = sme_meeting_service.respond_to_meeting_request(
+        request_id, current_user.id, 'declined', notes=notes
+    )
+    
+    if result['status'] == 'error':
+        return jsonify({'error': result['message']}), 400
+    
+    return jsonify({
+        'ok': True,
+        'message': result['message'],
+    }), 200
+

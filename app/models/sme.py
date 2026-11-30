@@ -43,6 +43,8 @@ class SimiSME(db.Model):
     coach_booking_url  = db.Column(db.String(500), nullable=True)   # their Cal.com link
     coach_status       = db.Column(db.String(10), nullable=False, default='active')    # active | review
     coach_avg_rating   = db.Column(db.Float, nullable=True)
+    # SIM-PRD-SME-003: scheduling URL for meeting requests (Calendly, Cal.com, etc.)
+    scheduling_url     = db.Column(db.String(500), nullable=True)
     created_at     = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at     = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -288,3 +290,96 @@ class SmeAccessLog(db.Model):
 
     def __repr__(self):
         return f'<SmeAccessLog {self.action} sme={self.sme_id}>'
+
+
+class SmeMeetingRequest(db.Model):
+    """SIM-PRD-SME-003 — an SME sends a meeting request email to an assigned user.
+    
+    SMEs can email assigned users to schedule 15-20 minute meetings. Users receive
+    emails with optional calendar/scheduling links and can track meeting status.
+    """
+    __tablename__ = 'sme_meeting_requests'
+
+    STATUS_SENT = 'sent'
+    STATUS_SCHEDULED = 'scheduled'
+    STATUS_DECLINED = 'declined'
+    STATUS_EXPIRED = 'expired'
+
+    id              = db.Column(db.String(9), primary_key=True, default=generate_id)
+    sme_id          = db.Column(db.String(9), db.ForeignKey('simi_smes.id'), nullable=False, index=True)
+    user_id         = db.Column(db.String(9), db.ForeignKey('users.id'), nullable=False, index=True)
+    subject         = db.Column(db.String(500), nullable=False)
+    message_text    = db.Column(db.Text, nullable=False)
+    scheduling_url  = db.Column(db.String(500), nullable=True)  # Calendly / Cal.com link
+    status          = db.Column(db.String(20), nullable=False, default=STATUS_SENT)
+    scheduled_at    = db.Column(db.DateTime, nullable=True)
+    response_at     = db.Column(db.DateTime, nullable=True)
+    response_notes  = db.Column(db.Text, nullable=True)
+    created_at      = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at      = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    sme = db.relationship('SimiSME', foreign_keys=[sme_id])
+
+    @property
+    def is_pending(self):
+        return self.status == self.STATUS_SENT
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'sme_id': self.sme_id,
+            'sme_name': self.sme.full_name if self.sme else None,
+            'user_id': self.user_id,
+            'subject': self.subject,
+            'message_text': self.message_text,
+            'scheduling_url': self.scheduling_url,
+            'status': self.status,
+            'scheduled_at': self.scheduled_at.isoformat() if self.scheduled_at else None,
+            'response_at': self.response_at.isoformat() if self.response_at else None,
+            'response_notes': self.response_notes,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+    def __repr__(self):
+        return f'<SmeMeetingRequest {self.status} sme={self.sme_id} user={self.user_id}>'
+
+
+class SmeScheduledMeeting(db.Model):
+    """SIM-PRD-SME-003 — a confirmed meeting between SME and user."""
+    __tablename__ = 'sme_scheduled_meetings'
+
+    id              = db.Column(db.String(9), primary_key=True, default=generate_id)
+    request_id      = db.Column(db.String(9), db.ForeignKey('sme_meeting_requests.id'), 
+                               nullable=False, unique=True, index=True)
+    sme_id          = db.Column(db.String(9), db.ForeignKey('simi_smes.id'), nullable=False, index=True)
+    user_id         = db.Column(db.String(9), db.ForeignKey('users.id'), nullable=False, index=True)
+    scheduled_time  = db.Column(db.DateTime, nullable=False)
+    confirmed_at    = db.Column(db.DateTime, default=datetime.utcnow)
+    notes           = db.Column(db.Text, nullable=True)
+    cancelled_at    = db.Column(db.DateTime, nullable=True)
+    created_at      = db.Column(db.DateTime, default=datetime.utcnow)
+
+    request = db.relationship('SmeMeetingRequest', foreign_keys=[request_id])
+    sme = db.relationship('SimiSME', foreign_keys=[sme_id])
+
+    @property
+    def is_cancelled(self):
+        return self.cancelled_at is not None
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'request_id': self.request_id,
+            'sme_id': self.sme_id,
+            'sme_name': self.sme.full_name if self.sme else None,
+            'user_id': self.user_id,
+            'scheduled_time': self.scheduled_time.isoformat() if self.scheduled_time else None,
+            'confirmed_at': self.confirmed_at.isoformat() if self.confirmed_at else None,
+            'notes': self.notes,
+            'is_cancelled': self.is_cancelled,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+        }
+
+    def __repr__(self):
+        return f'<SmeScheduledMeeting {self.sme_id} {self.user_id} at {self.scheduled_time}>'
