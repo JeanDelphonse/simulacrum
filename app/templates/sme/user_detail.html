@@ -53,6 +53,8 @@
 .st-pending { background:#eff6ff; color:#1d4ed8; } .st-applied { background:#dcfce7; color:#166534; }
 .st-dismissed { background:#f3f4f6; color:#6b7280; } .st-expired { background:#faf5ff; color:#7c3aed; }
 .muted { color:var(--mute); } .empty { color:var(--mute); font-size:.82rem; padding:.75rem 0; }
+.st-sent { background:#eff6ff; color:#1d4ed8; } .st-scheduled { background:#dcfce7; color:#166534; } .st-declined { background:#f3f4f6; color:#6b7280; }
+.mtg-hint { font-size:.74rem; color:#6b7280; margin:-.2rem 0 .7rem; }
 </style>
 {% endblock %}
 {% block content %}
@@ -126,6 +128,21 @@
         <span id="recMsg" style="margin-left:.6rem;font-size:.78rem;color:#166534"></span>
       </div>
 
+      <div class="card" id="meetings" style="scroll-margin-top:80px">
+        <h2>Request a meeting</h2>
+        <p class="mtg-hint">Emails the member to set up a 15–20 minute call. They confirm or decline on their dashboard. <span id="mtgLinkHint"></span></p>
+        <div class="field">
+          <label>Start from a template</label>
+          <select id="mtgTemplate"><option value="">Write your own</option></select>
+        </div>
+        <div class="field"><label>Subject</label><input type="text" id="mtgSubject" maxlength="200"></div>
+        <div class="field"><label>Message (the member sees this)</label><textarea id="mtgMessage" maxlength="4000"></textarea></div>
+        <button class="btn btn-primary" id="mtgSend">Send meeting request</button>
+        <span id="mtgMsg" style="margin-left:.6rem;font-size:.78rem;color:#166534"></span>
+        <h2 style="margin:1.1rem 0 .4rem">Meeting requests</h2>
+        <div id="mtgHistory"><div class="empty">Loading…</div></div>
+      </div>
+
       <div class="card">
         <h2>Recommendation history</h2>
         <div id="recHistory"><div class="empty">Loading…</div></div>
@@ -149,6 +166,55 @@ async function api(path, opts){
 }
 function esc(s){ return (s==null?'':String(s)).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
 function money(n){ return '$' + Number(n||0).toLocaleString(undefined,{maximumFractionDigits:0}); }
+
+// ── Meeting requests (PRD-SIM-SME-003) ──
+let MTG_TEMPLATES = {};
+async function loadMeetings(){
+  try {
+    const [t, s, h] = await Promise.all([api('/meeting-templates'), api('/scheduling-url'),
+                                         api('/meeting-requests?user_id=' + encodeURIComponent(UID))]);
+    MTG_TEMPLATES = t.templates || {};
+    const sel = document.getElementById('mtgTemplate');
+    Object.keys(MTG_TEMPLATES).forEach(k => {
+      const o = document.createElement('option'); o.value = k; o.textContent = MTG_TEMPLATES[k].subject || k; sel.appendChild(o);
+    });
+    document.getElementById('mtgLinkHint').innerHTML = s.scheduling_url
+      ? 'Your scheduling link is included in the email.'
+      : 'Add your Calendly or Cal.com link on <a href="/sme/profile">your profile</a> to include it.';
+    renderMeetings(h.meeting_requests || []);
+  } catch(e){ document.getElementById('mtgHistory').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function renderMeetings(list){
+  const el = document.getElementById('mtgHistory');
+  if(!list.length){ el.innerHTML = '<div class="empty">No meeting requests yet.</div>'; return; }
+  el.innerHTML = list.map(m => {
+    const when = m.status === 'scheduled' && m.scheduled_at ? ' · ' + new Date(m.scheduled_at + (m.scheduled_at.endsWith('Z') || m.scheduled_at.includes('+') ? '' : 'Z')).toLocaleString() : '';
+    const note = m.response_notes ? `<div class="muted" style="margin-top:.2rem">“${esc(m.response_notes)}”</div>` : '';
+    return `<div class="rec-item"><div><strong>${esc(m.subject)}</strong> <span class="status-pill st-${esc(m.status)}">${esc(m.status)}</span></div>
+      <div class="muted" style="margin-top:.2rem">Sent ${m.created_at ? new Date(m.created_at + 'Z').toLocaleDateString() : ''}${when}</div>${note}</div>`;
+  }).join('');
+}
+document.getElementById('mtgTemplate').addEventListener('change', e => {
+  const t = MTG_TEMPLATES[e.target.value];
+  if(t){ document.getElementById('mtgSubject').value = t.subject || ''; document.getElementById('mtgMessage').value = t.body || ''; }
+});
+document.getElementById('mtgSend').addEventListener('click', async () => {
+  const btn = document.getElementById('mtgSend'), msg = document.getElementById('mtgMsg');
+  const subject = document.getElementById('mtgSubject').value.trim(), message = document.getElementById('mtgMessage').value.trim();
+  msg.style.color = '#b91c1c';
+  if(!subject || !message){ msg.textContent = 'Add a subject and a message.'; return; }
+  btn.disabled = true; msg.textContent = '';
+  try {
+    await api('/users/' + UID + '/send-meeting-request', {method:'POST', body: JSON.stringify({
+      subject, message_text: message, template_name: document.getElementById('mtgTemplate').value || null})});
+    msg.style.color = '#166534'; msg.textContent = 'Sent.';
+    document.getElementById('mtgSubject').value = ''; document.getElementById('mtgMessage').value = '';
+    document.getElementById('mtgTemplate').value = '';
+    const h = await api('/meeting-requests?user_id=' + encodeURIComponent(UID)); renderMeetings(h.meeting_requests || []);
+  } catch(e){ msg.textContent = e.message; }
+  btn.disabled = false;
+});
+loadMeetings();
 
 async function loadOverview(){
   const d = await api('/users/' + UID);

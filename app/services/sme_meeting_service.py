@@ -157,7 +157,7 @@ def _create_meeting_notification(sme, user, request_id: str):
         notification_type='sme_meeting_request',
         title='Meeting Request',
         body=f'{sme.full_name} has requested to schedule a meeting with you.',
-        cta_url=f'/notifications/sme-meeting/{request_id}',
+        cta_url='/dashboard#sme-meetings',          # the member's dashboard card
         priority='normal',
     )
     db.session.add(notification)
@@ -247,17 +247,41 @@ def _notify_sme_meeting_scheduled(request, scheduled_time: datetime):
     if not sme or not sme.auth_user_id:
         return
     
-    time_str = scheduled_time.strftime('%B %d, %Y at %I:%M %p')
+    time_str = scheduled_time.strftime('%B %d, %Y at %I:%M %p') + ' UTC'
     notification = Notification(
         id=generate_id(),
         user_id=sme.auth_user_id,
         notification_type='sme_meeting_scheduled',
         title='Meeting Confirmed',
-        body=f'Your meeting has been scheduled for {time_str}.',
-        cta_url=f'/notifications/sme-meeting/{request.id}',
+        body=f'{_member_name(request.user_id)} confirmed a meeting for {time_str}.',
+        cta_url=f'/sme/users/{request.user_id}#meetings',
         priority='normal',
     )
     db.session.add(notification)
+
+
+def _member_name(user_id) -> str:
+    try:
+        from app.models.user import User
+        u = User.query.get(user_id)
+        return (u.full_name or 'The member') if u else 'The member'
+    except Exception:
+        return 'The member'
+
+
+def pending_for_member(user_id) -> list:
+    """Requests waiting on the member's answer, newest first, for the dashboard
+    card. The scheduling link is passed through only if it's a safe http(s) URL."""
+    from app.models.sme import SmeMeetingRequest
+    from utils.validators import safe_url
+    out = []
+    for r in SmeMeetingRequest.query.filter_by(user_id=user_id, status='sent').order_by(
+            SmeMeetingRequest.created_at.desc()).limit(5).all():
+        d = r.to_dict()
+        link = safe_url(d.get('scheduling_url') or '')
+        d['scheduling_url'] = link if link.startswith(('http://', 'https://')) else ''
+        out.append(d)
+    return out
 
 
 def _notify_sme_meeting_declined(request, reason: str = None):
@@ -270,7 +294,7 @@ def _notify_sme_meeting_declined(request, reason: str = None):
     if not sme or not sme.auth_user_id:
         return
     
-    body = 'The user declined your meeting request.'
+    body = f'{_member_name(request.user_id)} declined your meeting request.'
     if reason:
         body += f' Reason: {reason}'
     
@@ -280,7 +304,7 @@ def _notify_sme_meeting_declined(request, reason: str = None):
         notification_type='sme_meeting_declined',
         title='Meeting Request Declined',
         body=body,
-        cta_url=f'/notifications/sme-meeting/{request.id}',
+        cta_url=f'/sme/users/{request.user_id}#meetings',
         priority='normal',
     )
     db.session.add(notification)

@@ -506,7 +506,15 @@ def dashboard():
     except Exception:
         logger.warning('outcome check-in lookup failed', exc_info=True)
 
+    sme_meetings = []
+    try:
+        from app.services.sme_meeting_service import pending_for_member
+        sme_meetings = pending_for_member(current_user.id)
+    except Exception:
+        logger.warning('meeting request lookup failed', exc_info=True)
+
     return render_template('dashboard/index.html',
+                           sme_meetings=sme_meetings,
                            guide_enabled=guide_enabled,
                            founder_card=founder_card,
                            outcome_due=outcome_due,

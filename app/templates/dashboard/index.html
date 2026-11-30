@@ -63,6 +63,65 @@
   })();
   </script>
   {% endif %}
+  {# PRD-SIM-SME-003: meeting requests from the member's Simi Expert, waiting on an answer. #}
+  {% if sme_meetings %}
+  <div class="mtg-card" id="sme-meetings" style="scroll-margin-top:80px">
+    <style>
+      .mtg-card { border:1px solid #99f6e4; background:#f0fdfa; border-radius:12px; padding:1rem 1.15rem; margin-bottom:1.25rem; }
+      .mtg-card h2 { font-size:1rem; margin:0 0 .2rem; color:#0f172a; }
+      .mtg-item { background:#fff; border:1px solid #ccfbf1; border-radius:10px; padding:.85rem 1rem; margin-top:.75rem; }
+      .mtg-item b { color:#0f172a; } .mtg-item .mtg-msg { white-space:pre-line; font-size:.88rem; color:#374151; margin:.35rem 0 .6rem; }
+      .mtg-row { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+      .mtg-row input { border:1px solid #d1d5db; border-radius:6px; padding:.4rem .5rem; font:inherit; font-size:.85rem; }
+      .mtg-note { font-size:.78rem; color:#6b7280; margin-top:.4rem; }
+    </style>
+    <h2>Your Simi Expert would like to meet</h2>
+    <div class="mtg-note" style="margin:0">A short 15–20 minute call about your simulation. Book a time, then confirm it here so your expert knows.</div>
+    {% for m in sme_meetings %}
+    <div class="mtg-item" data-id="{{ m.id }}">
+      <div><b>{{ m.subject }}</b> <span class="mtg-note">from {{ m.sme_name or 'your Simi Expert' }}</span></div>
+      <div class="mtg-msg">{{ m.message_text }}</div>
+      <div class="mtg-row">
+        {% if m.scheduling_url %}<a class="btn btn-secondary btn-sm" href="{{ m.scheduling_url }}" target="_blank" rel="noopener">Book a time ↗</a>{% endif %}
+        <label class="mtg-note" style="margin:0">Meeting time <input type="datetime-local" class="mtg-time" aria-label="Meeting time"></label>
+        <button type="button" class="btn btn-primary btn-sm" data-act="confirm">Confirm</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="decline">Decline</button>
+      </div>
+      <div class="mtg-note mtg-msgline" role="status"></div>
+    </div>
+    {% endfor %}
+    <script>
+    (function () {
+      document.querySelectorAll('#sme-meetings .mtg-item').forEach(function (it) {
+        var id = it.dataset.id, line = it.querySelector('.mtg-msgline');
+        function post(path, body) {
+          return fetch(ROOT + '/api/sme-advisor/meeting-requests/' + id + path, {method: 'POST', credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return {ok: r.ok, d: d}; }); });
+        }
+        function done(msg) { it.querySelector('.mtg-row').remove(); line.style.color = '#166534'; line.textContent = msg; }
+        function fail(msg) { line.style.color = '#b91c1c'; line.textContent = msg || 'Something went wrong. Please try again.'; }
+        it.querySelector('[data-act="confirm"]').addEventListener('click', function () {
+          var v = it.querySelector('.mtg-time').value;
+          if (!v) { fail('Choose the meeting time you booked.'); return; }
+          var when = new Date(v);
+          if (isNaN(when)) { fail('Choose a valid date and time.'); return; }
+          post('/schedule', {scheduled_time: when.toISOString()}).then(function (x) {
+            x.ok ? done('Confirmed for ' + when.toLocaleString() + '. Your expert has been told.') : fail(x.d.error);
+          }).catch(function () { fail(); });
+        });
+        it.querySelector('[data-act="decline"]').addEventListener('click', function () {
+          var reason = prompt('Decline this meeting? You can add a short reason for your expert (optional):');
+          if (reason === null) return;
+          post('/decline', {notes: reason.trim()}).then(function (x) {
+            x.ok ? done('Declined. Your expert has been told.') : fail(x.d.error);
+          }).catch(function () { fail(); });
+        });
+      });
+    })();
+    </script>
+  </div>
+  {% endif %}
   {# The SME Console (goal setting with Simi) now opens from each simulation:
      /simulations/<id> and its Growth Command Center Journey tab. #}
   {# PRD-SIM-TRANS-001: transition package (employer-paid) #}

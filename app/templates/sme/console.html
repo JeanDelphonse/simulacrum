@@ -102,6 +102,15 @@
       <button class="btn btn-primary" id="pfSave">Save contact details</button>
       <span id="pfMsg" style="margin-left:.75rem;font-size:.8rem;color:#166534"></span>
     </div>
+    <div class="smc-card" style="margin-top:1rem">
+      <div class="field">
+        <label for="pfSched">Scheduling link</label>
+        <input type="url" id="pfSched" maxlength="500" placeholder="https://calendly.com/your-name/20min">
+        <div style="font-size:.75rem;color:#6b7280;margin-top:.3rem">Your Calendly, Cal.com or other booking link. It's included in every meeting request, so members can book a time directly.</div>
+      </div>
+      <button class="btn btn-primary" id="pfSchedSave">Save scheduling link</button>
+      <span id="pfSchedMsg" style="margin-left:.75rem;font-size:.8rem;color:#166534"></span>
+    </div>
   </div>
 </div>
 
@@ -185,7 +194,20 @@ async function loadProfile(){
     document.getElementById('pfPhone').value = s.phone || '';
     document.getElementById('pfBio').value = s.bio_url || '';
   } catch(e){ /* ignore */ }
+  try {
+    const sc = await api('/scheduling-url');
+    document.getElementById('pfSched').value = sc.scheduling_url || '';
+  } catch(e){ /* ignore */ }
 }
+const pfSchedSave = document.getElementById('pfSchedSave');
+if(pfSchedSave) pfSchedSave.onclick = async () => {
+  const msg = document.getElementById('pfSchedMsg');
+  try {
+    await api('/scheduling-url', {method:'PUT', body: JSON.stringify({scheduling_url: document.getElementById('pfSched').value.trim()})});
+    msg.style.color = '#166534'; msg.textContent = 'Saved.';
+    setTimeout(()=>msg.textContent='', 2000);
+  } catch(e){ msg.style.color = '#b91c1c'; msg.textContent = e.message; }
+};
 const pfSave = document.getElementById('pfSave');
 if(pfSave) pfSave.onclick = async () => {
   try {
