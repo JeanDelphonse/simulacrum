@@ -155,6 +155,12 @@ DISPOSABLE_DOMAINS = frozenset((
     '10minutemail.com', 'tempmail.com', 'temp-mail.org', 'throwawaymail.com',
     'yopmail.com', 'trashmail.com', 'getnada.com', 'dispostable.com',
     'maildrop.cc', 'fakeinbox.com', 'mintemail.com', 'mailnesia.com',
+    # Inboxes built for automated test suites: a script can sign up and click
+    # the verification link with no person involved. Nobody uses these as
+    # their real address. Subdomains are blocked too (see _domain_blocked):
+    # Mailosaur, for one, gives each customer <id>.mailosaur.net.
+    'mailosaur.net', 'mailosaur.io', 'mailslurp.com', 'mailslurp.net', 'mailslurp.biz',
+    'testmail.app', 'mailtrap.io', 'inbucket.org',
 ))
 
 
@@ -171,6 +177,13 @@ def _blocked_domains() -> frozenset:
     return frozenset(
         d.strip().lower() for d in str(raw).split(',') if d.strip()
     )
+
+
+def _domain_blocked(domain: str, blocked: frozenset) -> bool:
+    """A listed domain or any subdomain of one (x.mailosaur.net matches
+    mailosaur.net); never a different domain that merely ends the same way
+    (notmailosaur.net does not)."""
+    return any(domain == b or domain.endswith('.' + b) for b in blocked)
 
 
 def validate_email(raw, allow_disposable: bool = False) -> str:
@@ -212,7 +225,7 @@ def validate_email(raw, allow_disposable: bool = False) -> str:
     if not _EMAIL_RE.match(email):
         raise ValidationError('Enter a valid email address.')
 
-    if not allow_disposable and domain in _blocked_domains():
+    if not allow_disposable and _domain_blocked(domain, _blocked_domains()):
         raise ValidationError(
             'Please use a permanent email address — we send your simulation '
             'results there.')

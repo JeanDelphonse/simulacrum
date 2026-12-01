@@ -149,6 +149,10 @@ def main():
         ('', 'an empty string'),
         (None, 'a missing value'),
         ('spam@mailinator.com', 'a known throwaway inbox'),
+        ('5i57p@pnqsmtnz.mailosaur.net', 'a test-automation inbox on a per-customer subdomain'),
+        ('bot@mailosaur.net', 'a test-automation inbox'),
+        ('run1@inbox.testmail.app', 'another test-automation inbox'),
+        ('x@sub.mailinator.com', 'a subdomain of a throwaway domain'),
     ):
         accepted, detail = email_ok(value)
         check('rejects ' + why, not accepted,
@@ -163,6 +167,7 @@ def main():
         'jane_smith@sub.example.com',
         'a@b.io',
         'JANE@EXAMPLE.COM',
+        'jane@notmailosaur.net',
     ):
         accepted, detail = email_ok(value)
         check('accepts ' + value, accepted, detail)
