@@ -1,5 +1,5 @@
 -- delete_user.sql — permanently delete ONE user and everything that is theirs.
--- Generated from the models (all 198 tables reviewed). MySQL 5.7+/MariaDB.
+-- Generated from the models (all 200 tables reviewed). MySQL 5.7+/MariaDB.
 --
 -- BEFORE RUNNING
 --   1. Back up the database (cPanel > Backup, or mysqldump). This cannot be undone.
@@ -160,6 +160,7 @@ INSERT INTO zz_del_preview SELECT 'artifact_versions', COUNT(*) FROM artifact_ve
 INSERT INTO zz_del_preview SELECT 'artifact_dependencies', COUNT(*) FROM artifact_dependencies WHERE simulation_id IN (SELECT id FROM zz_del_sims) OR upstream_action_id IN (SELECT id FROM zz_del_actions);
 INSERT INTO zz_del_preview SELECT 'advisor_notes', COUNT(*) FROM advisor_notes WHERE advisor_access_id IN (SELECT id FROM zz_del_advisor) OR simulation_id IN (SELECT id FROM zz_del_sims);
 INSERT INTO zz_del_preview SELECT 'user_feedback', COUNT(*) FROM user_feedback WHERE simulation_id IN (SELECT id FROM zz_del_sims) OR user_id = @uid;
+INSERT INTO zz_del_preview SELECT 'sme_scheduled_meetings', COUNT(*) FROM sme_scheduled_meetings WHERE user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'simulation_visibility', COUNT(*) FROM simulation_visibility WHERE simulation_id IN (SELECT id FROM zz_del_sims) OR user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'simulation_videos', COUNT(*) FROM simulation_videos WHERE simulation_id IN (SELECT id FROM zz_del_sims) OR user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'simulation_layers', COUNT(*) FROM simulation_layers WHERE simulation_id IN (SELECT id FROM zz_del_sims);
@@ -176,6 +177,7 @@ INSERT INTO zz_del_preview SELECT 'agent_actions', COUNT(*) FROM agent_actions W
 INSERT INTO zz_del_preview SELECT 'advisor_access', COUNT(*) FROM advisor_access WHERE partner_id IN (SELECT id FROM zz_del_partner) OR simulation_id IN (SELECT id FROM zz_del_sims);
 INSERT INTO zz_del_preview SELECT 'user_profiles', COUNT(*) FROM user_profiles WHERE user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'sme_recommendations', COUNT(*) FROM sme_recommendations WHERE simulation_id IN (SELECT id FROM zz_del_sims) OR user_id = @uid;
+INSERT INTO zz_del_preview SELECT 'sme_meeting_requests', COUNT(*) FROM sme_meeting_requests WHERE user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'simulations', COUNT(*) FROM simulations WHERE user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'referral_signups', COUNT(*) FROM referral_signups WHERE partner_id IN (SELECT id FROM zz_del_partner) OR referred_user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'corporate_employees', COUNT(*) FROM corporate_employees WHERE simulation_id IN (SELECT id FROM zz_del_sims) OR user_id = @uid;
@@ -351,6 +353,7 @@ DELETE FROM advisor_notes WHERE advisor_access_id IN (SELECT id FROM zz_del_advi
     OR simulation_id IN (SELECT id FROM zz_del_sims);
 DELETE FROM user_feedback WHERE simulation_id IN (SELECT id FROM zz_del_sims)
     OR user_id = @uid;
+DELETE FROM sme_scheduled_meetings WHERE user_id = @uid;
 DELETE FROM simulation_visibility WHERE simulation_id IN (SELECT id FROM zz_del_sims)
     OR user_id = @uid;
 DELETE FROM simulation_videos WHERE simulation_id IN (SELECT id FROM zz_del_sims)
@@ -376,6 +379,7 @@ DELETE FROM advisor_access WHERE partner_id IN (SELECT id FROM zz_del_partner)
 DELETE FROM user_profiles WHERE user_id = @uid;
 DELETE FROM sme_recommendations WHERE simulation_id IN (SELECT id FROM zz_del_sims)
     OR user_id = @uid;
+DELETE FROM sme_meeting_requests WHERE user_id = @uid;
 DELETE FROM simulations WHERE user_id = @uid;
 DELETE FROM referral_signups WHERE partner_id IN (SELECT id FROM zz_del_partner)
     OR referred_user_id = @uid;
