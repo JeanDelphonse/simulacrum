@@ -31,6 +31,9 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
 .fa-t th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); padding: .45rem; border-bottom: 1px solid var(--rule); }
 .fa-t td { padding: .45rem; border-bottom: 1px solid var(--alt); vertical-align: middle; }
 .fa-scroll { overflow-x: auto; position: relative; }
+/* Stacked tables (autonomy, name checks) never scroll inside a box: they fit the
+   page at any width (one block per row under 640px), so show every row in full. */
+.fa-scroll.fa-fit { overflow: visible; height: auto; max-height: none; }
 .fa-vlist { display: block; border-top: 1px solid var(--rule); }
 .fa-vrow { display: grid; grid-template-columns: minmax(150px, 1.1fr) minmax(220px, 2fr) minmax(180px, 1.5fr) minmax(170px, 1.3fr) minmax(130px, 1fr);
            gap: .5rem 1rem; padding: .75rem .5rem; border-bottom: 1px solid var(--rule); font-size: 14px; align-items: start; }
@@ -197,7 +200,7 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
       <h2>Autonomy matrix</h2>
       <p class="fa-note" style="margin:0 0 .6rem">For each kind of action: the level agents start at, and the highest level a founder may raise it to.
         Negotiating or accepting terms is never permitted. First contact cannot go above the first-contact cap.</p>
-      <div class="fa-scroll"><table class="fa-t fa-stack">
+      <div class="fa-scroll fa-fit"><table class="fa-t fa-stack">
         <thead><tr><th scope="col">Action</th><th scope="col">Default level</th><th scope="col">Founder may raise to</th></tr></thead>
         <tbody>
         {% for action, row in settings.fnd_autonomy_matrix.items() %}
@@ -373,7 +376,7 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
       <h2>Startup page name checks ({{ name_checks|length }})</h2>
       <p class="fa-note" style="margin:0 0 .6rem">Startup pages whose name has not been looked at yet, or is on hold. Check that the name does not copy a known company or trademark, or impersonate someone, then clear it or hold it.</p>
       {% if name_checks %}
-      <div class="fa-scroll"><table class="fa-t fa-stack">
+      <div class="fa-scroll fa-fit"><table class="fa-t fa-stack">
         <thead><tr><th scope="col">Page name</th><th scope="col">Venture</th><th scope="col">Address</th><th scope="col">Page</th><th scope="col">Name check</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
         <tbody>
         {% for n in name_checks %}
