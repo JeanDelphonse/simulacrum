@@ -206,6 +206,27 @@
     </div>
   </section>
 
+  {# Scripted sign-ups declined by services/signup_guard.py (no addresses are stored). #}
+  {% if signup_declines %}
+  <section class="admin-section" id="signupDeclines">
+    <details>
+      <summary style="cursor:pointer;font-weight:700;font-size:1.05rem">Declined sign-ups ({{ signup_declines|selectattr('action', 'equalto', 'signup_declined')|list|length }} recent)</summary>
+      <p style="font-size:.85rem;color:var(--mute);margin:.5rem 0">Sign-ups that looked scripted: a timestamp in the address, the same name or the same address pattern repeated within 24 hours. Domain bursts are only logged. Turn the guard off with the <code>signup_guard_enabled</code> setting.</p>
+      <table class="admin-table">
+        <thead><tr><th>When (UTC)</th><th>Outcome</th><th>Rule</th><th>Email domain</th><th>Source (hashed IP)</th></tr></thead>
+        <tbody>
+        {% for d in signup_declines %}
+          <tr><td>{{ d.at.strftime('%Y-%m-%d %H:%M') if d.at else '' }}</td>
+              <td>{{ 'Declined' if d.action == 'signup_declined' else 'Logged (burst: %s/hour)'|format(d.signups_last_hour) }}</td>
+              <td>{{ (d.rule or '')|replace('_', ' ') }}</td><td>{{ d.email_domain or '' }}</td>
+              <td style="font-family:monospace;font-size:.8rem">{{ d.ip_hash or '' }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  </section>
+  {% endif %}
+
   <section class="admin-section">
     <h2>Users ({{ users|length }}{% if users_total and users_total > users|length %} newest of {{ users_total }}{% endif %})</h2>
     {% if users_total and users_total > users|length %}

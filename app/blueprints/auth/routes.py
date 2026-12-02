@@ -125,6 +125,14 @@ def register():
     if _rl.hit('register:' + _rl.client_ip(), 10, 3600):
         return jsonify({'error': 'Too many sign-ups from here. Please try again later.'}), 429
 
+    # Scripted sign-ups (test suites, bots, agents): timestamp addresses,
+    # one name or address template repeated (services/signup_guard.py).
+    from app.services import signup_guard as _sg
+    try:
+        _sg.check(full_name, email, _rl.client_ip())
+    except _sg.SignupDeclined as exc:
+        return jsonify({'error': str(exc)}), 403
+
     if User.query.filter_by(email=email).first():
         return jsonify({'error': 'Email already registered'}), 409
 

@@ -161,6 +161,8 @@ DISPOSABLE_DOMAINS = frozenset((
     # Mailosaur, for one, gives each customer <id>.mailosaur.net.
     'mailosaur.net', 'mailosaur.io', 'mailslurp.com', 'mailslurp.net', 'mailslurp.biz',
     'testmail.app', 'mailtrap.io', 'inbucket.org',
+    # Seen in scripted sign-ups (Dec 2026) right after the test inboxes were blocked.
+    'euploading.com',
 ))
 
 

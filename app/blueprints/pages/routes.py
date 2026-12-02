@@ -1076,9 +1076,14 @@ def admin_view():
         'total_tokens': total_tokens,
     }
 
+    try:
+        from app.services.signup_guard import recent_declines
+        signup_declines = recent_declines(50)
+    except Exception:
+        signup_declines = []
     return render_template('admin/index.html', settings=settings, users=users,
                            profiles=profiles, revenue_stats=revenue_stats,
-                           users_total=users_total)
+                           users_total=users_total, signup_declines=signup_declines)
 
 
 @pages_bp.route('/admin/analytics')
