@@ -66,7 +66,7 @@ def _setting(key: str, default):
     if isinstance(default, bool):
         return str(raw).strip().lower() not in ('false', '0', 'off', 'no')
     try:
-        return int(raw)
+        return max(1, int(raw))         # a limit of 0 would decline every sign-up
     except (TypeError, ValueError):
         return default
 

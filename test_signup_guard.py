@@ -119,6 +119,30 @@ def main():
         check('admin sees the declined sign-ups panel, with rules and domains but no addresses',
               'id="signupDeclines"' in html and 'timestamp address' in html and 'repeated name' in html
               and 'recheck' not in html.split('id="signupDeclines"')[1].split('</section>')[0])
+
+        print('\n3. Admin controls')
+        card = html.split('id="signupGuardCard"')[1].split('</div>\n    </div>')[0] if 'id="signupGuardCard"' in html else ''
+        check('settings card: switch on by default and the three limits', card != ''
+              and 'id="signupGuardToggle"' in card and 'checked' in card.split('id="signupGuardToggle"')[1][:200]
+              and 'id="sgNameLimit"' in card and 'value="2"' in card and 'id="sgDomainBurst"' in card)
+        r = client.put('/api/admin/settings/signup_guard_enabled', json={'value': 'false'})
+        html = client.get('/admin').get_data(as_text=True)
+        check('the switch turns the guard off (and the page shows it off)', r.status_code == 200
+              and 'checked' not in html.split('id="signupGuardToggle"')[1].split('onchange')[0]
+              and sg._setting('signup_guard_enabled', True) is False)
+        client.put('/api/admin/settings/signup_guard_enabled', json={'value': 'true'})
+        check('…and back on', sg._setting('signup_guard_enabled', True) is True)
+        client.put('/api/admin/settings/signup_guard_name_limit', json={'value': '0'})
+        check('a stored limit of 0 counts as 1, never "decline everyone"',
+              sg._setting('signup_guard_name_limit', 2) == 1)
+        client.put('/api/admin/settings/signup_guard_name_limit', json={'value': '5'})
+        check('a saved limit is used', sg._setting('signup_guard_name_limit', 2) == 5)
+        client.put('/api/admin/settings/signup_guard_name_limit', json={'value': 'abc'})
+        check('a non-number falls back to the default', sg._setting('signup_guard_name_limit', 2) == 2)
+        client.post('/api/auth/logout')
+        _r = client.put('/api/admin/settings/signup_guard_enabled', json={'value': 'false'})
+        check('settings endpoint is admin-only', _r.status_code in (302, 401, 403)
+              and sg._setting('signup_guard_enabled', True) is True)
         _ = old
 
     print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))

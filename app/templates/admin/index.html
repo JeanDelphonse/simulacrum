@@ -69,6 +69,33 @@
           <span id="execSendProviderMsg" style="font-size:0.8rem;color:var(--success);display:none;">Saved!</span>
         </div>
       </div>
+      {# services/signup_guard.py: declines scripted sign-ups (timestamp addresses, repeated names / address templates). #}
+      <div class="setting-card" id="signupGuardCard" style="flex-wrap:wrap;">
+        <div class="setting-info">
+          <h3>Scripted sign-up guard</h3>
+          <p>Declines email sign-ups that look automated: a timestamp in the address, or the same name or address pattern repeated within 24 hours. Visitors see a neutral message with simi@simisi.io. Declines are listed in "Declined sign-ups" above the Users table. Google and LinkedIn sign-ups aren't checked.</p>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="signupGuardToggle" aria-label="Scripted sign-up guard"
+            {% if (settings.get('signup_guard_enabled') or 'true')|lower not in ('false', '0', 'off', 'no') %}checked{% endif %}
+            onchange="updateSetting('signup_guard_enabled', this.checked ? 'true' : 'false').then(() => flashSaved('signupGuardMsg'))">
+          <span class="toggle-slider"></span>
+        </label>
+        <div style="flex-basis:100%;display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:.75rem;font-size:.82rem;">
+          <label style="display:flex;flex-direction:column;gap:4px;">Same name allowed per 24h
+            <input type="number" id="sgNameLimit" min="1" max="100" step="1" value="{{ settings.get('signup_guard_name_limit') or 2 }}"
+              style="width:90px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);"></label>
+          <label style="display:flex;flex-direction:column;gap:4px;">Same address pattern per 24h
+            <input type="number" id="sgPatternLimit" min="1" max="100" step="1" value="{{ settings.get('signup_guard_pattern_limit') or 2 }}"
+              style="width:90px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);"></label>
+          <label style="display:flex;flex-direction:column;gap:4px;">Domain burst to log, per hour
+            <input type="number" id="sgDomainBurst" min="1" max="100" step="1" value="{{ settings.get('signup_guard_domain_burst') or 8 }}"
+              style="width:90px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);"></label>
+          <button class="btn btn-secondary btn-sm" onclick="saveSignupGuardLimits()">Save limits</button>
+          <span id="signupGuardMsg" style="font-size:0.8rem;color:var(--success);display:none;">Saved!</span>
+        </div>
+        <p style="flex-basis:100%;font-size:.75rem;color:var(--mute);margin:.5rem 0 0;">The first two are how many earlier sign-ups are allowed before the next one is declined (2 means the third is declined). Domain bursts are only logged, never declined.</p>
+      </div>
     </div>
     <div id="priceHistorySection" style="margin-top:1.25rem;">
       <h3 style="font-size:0.9rem;margin-bottom:0.25rem;color:var(--ink-2);">Price Change History</h3>
@@ -462,6 +489,26 @@ async function updateSetting(key, value) {
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({ value }),
   });
+}
+
+function flashSaved(id) {
+  const m = document.getElementById(id);
+  if (!m) return;
+  m.style.display = 'inline';
+  setTimeout(() => { m.style.display = 'none'; }, 2500);
+}
+
+async function saveSignupGuardLimits() {
+  const vals = { signup_guard_name_limit: 'sgNameLimit', signup_guard_pattern_limit: 'sgPatternLimit',
+                 signup_guard_domain_burst: 'sgDomainBurst' };
+  for (const [key, id] of Object.entries(vals)) {
+    const n = Number(document.getElementById(id).value);
+    if (!Number.isInteger(n) || n < 1 || n > 100) { alert('Each limit must be a whole number from 1 to 100.'); return; }
+  }
+  for (const [key, id] of Object.entries(vals)) {
+    await updateSetting(key, String(Number(document.getElementById(id).value)));
+  }
+  flashSaved('signupGuardMsg');
 }
 
 async function saveSimPrice() {
