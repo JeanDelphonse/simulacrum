@@ -31,8 +31,12 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
 .fa-t th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); padding: .45rem; border-bottom: 1px solid var(--rule); }
 .fa-t td { padding: .45rem; border-bottom: 1px solid var(--alt); vertical-align: middle; }
 .fa-scroll { overflow-x: auto; position: relative; }
-/* Stacked tables (autonomy, name checks) never scroll inside a box: they fit the
-   page at any width (one block per row under 640px), so show every row in full. */
+/* These tables scroll sideways in their own .fa-scroll wrapper, so the site-wide
+   small-screen rule (system.css: .main-content table { display:block; overflow-x:auto })
+   must not turn them into blocks too: a table-turned-block can collapse to its header
+   while its rows spill over the controls below (seen on the Autonomy tab). */
+.fa table.fa-t { display: table; max-width: none; overflow: visible; }
+/* Stacked tables (autonomy, name checks) show every row in full. */
 .fa-scroll.fa-fit { overflow: visible; height: auto; max-height: none; }
 .fa-vlist { display: block; border-top: 1px solid var(--rule); }
 .fa-vrow { display: grid; grid-template-columns: minmax(150px, 1.1fr) minmax(220px, 2fr) minmax(180px, 1.5fr) minmax(170px, 1.3fr) minmax(130px, 1fr);
@@ -58,13 +62,17 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
 @media (max-width: 640px) {
   .fa-row > label, .fa-row > .fa-lbl { min-width: 100%; }
   .fa-tab { padding: .45rem .5rem; font-size: 13px; }
-  /* Autonomy and name checks: one block per row, both selects labelled, no sideways scroll */
-  .fa-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .fa-stack, .fa-stack tbody, .fa-stack tr, .fa-stack th, .fa-stack td { display: block; width: 100%; }
-  .fa-stack tr { border-bottom: 1px solid var(--rule); padding: .4rem 0 .6rem; }
-  .fa-stack th[scope=row], .fa-stack td { border: 0; padding: .2rem 0; }
-  .fa-stack td::before { content: attr(data-label); display: block; font-size: 12px; color: var(--mute); margin-bottom: .15rem; }
-  .fa-stack select { width: 100%; }
+}
+/* Autonomy and name checks: one block per row, both selects labelled, no sideways
+   scroll. 760px matches system.css's small-screen table rule, so there is no width
+   at which these tables are neither a normal table nor stacked blocks. */
+@media (max-width: 760px) {
+  .fa .fa-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .fa table.fa-t.fa-stack, .fa .fa-stack tbody, .fa .fa-stack tr, .fa .fa-stack th, .fa .fa-stack td { display: block; width: 100%; }
+  .fa .fa-stack tr { border-bottom: 1px solid var(--rule); padding: .4rem 0 .6rem; }
+  .fa .fa-stack th[scope=row], .fa .fa-stack td { border: 0; padding: .2rem 0; }
+  .fa .fa-stack td::before { content: attr(data-label); display: block; font-size: 12px; color: var(--mute); margin-bottom: .15rem; }
+  .fa .fa-stack select { width: 100%; }
 }
 </style>
 {% endblock %}
