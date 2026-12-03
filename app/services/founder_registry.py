@@ -19,8 +19,10 @@ PARAM_KEYS = ('autonomy_level', 'scope', 'budget_cap', 'action_cap', 'stopping_r
 
 EXTERNAL_KINDS = ('none', 'customer', 'investor')
 
-DIMENSIONS = ('problem', 'customer', 'market', 'solution', 'gtm', 'business_model', 'operations', 'team',
-              'fundraising')
+# SIM-PRD-FND-001 rubric, including the outside forces (environment,
+# competition, suppliers, regulation) added Dec 2, 2026.
+DIMENSIONS = ('problem', 'customer', 'market', 'environment', 'competition', 'solution', 'gtm', 'business_model',
+              'operations', 'suppliers', 'regulation', 'team', 'fundraising')
 
 _DOC = None
 

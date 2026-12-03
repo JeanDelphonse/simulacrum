@@ -20,8 +20,10 @@ logger = logging.getLogger(__name__)
 
 PREFIX = 'fnd_'
 
-DIMENSIONS = ('problem', 'customer', 'market', 'solution', 'gtm', 'business_model', 'operations', 'team',
-              'fundraising')
+# SIM-PRD-FND-001 rubric, including the outside forces (environment,
+# competition, suppliers, regulation) added Dec 2, 2026.
+DIMENSIONS = ('problem', 'customer', 'market', 'environment', 'competition', 'solution', 'gtm', 'business_model',
+              'operations', 'suppliers', 'regulation', 'team', 'fundraising')
 
 # Autonomy levels (PRD, Investor connection): 1 advisor only, 2 approve each
 # action, 3 approve the campaign, 4 act within limits. 0 = not permitted.
@@ -36,6 +38,7 @@ CC_READABLE_TYPES = ('pdf', 'docx')
 CC_MAX_UPLOAD_MB = 20        # same ceiling as self-serve uploads (founder_intake_service.UPLOAD_CAP_BYTES)
 FEE_MODES = ('one_time', 'recurring')
 FEE_MODES_BUILT = ('one_time',)          # 'recurring' is rejected until it is built
+WATCH_CADENCES = ('off', 'weekly', 'biweekly', 'monthly')
 
 # key -> (type, default, extra). Types: int, str, choice, json, datetime.
 _SPEC = {
@@ -57,6 +60,9 @@ _SPEC = {
     # Agent caps
     'fnd_action_cap_per_day': ('int', 10, (0, 1000)),
     'fnd_budget_cap_cents': ('int', 0, (0, 100000000)),
+    # Outside forces (sql/084): how often Competitor Watch, Environment Watch and
+    # Regulatory Scan re-run on their own. 'off' stops the watch.
+    'fnd_watch_cadence': ('choice', 'monthly', WATCH_CADENCES),
     # Autonomy
     'fnd_autonomy_matrix': ('matrix', {
         'research': {'default': 4, 'max': 4},

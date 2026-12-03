@@ -52,16 +52,21 @@ RESERVED = frozenset((
     'page', 'pages', 'sitemap', 'robots', 'feed', 'rss', 'u', 'v', 'test',
 ))
 
-STORY_FIELDS = ('problem', 'customer', 'solution', 'market', 'business_model')
+# competition and why_now: outside forces (sql/084), drafted from the Competitor
+# Watch and Environment Watch findings, or from their suggestions (story_suggestions)
+# when the founder uses one.
+STORY_FIELDS = ('problem', 'customer', 'solution', 'market', 'business_model', 'competition', 'why_now')
 TEXT_FIELDS = STORY_FIELDS + ('market_method',)
 FIELD_DIMENSION = {'problem': 'problem', 'customer': 'customer', 'solution': 'solution',
-                   'market': 'market', 'business_model': 'business_model'}
+                   'market': 'market', 'business_model': 'business_model', 'competition': 'competition',
+                   'why_now': 'environment'}
 FIELD_LABELS = {'name': 'Name', 'one_liner': 'One-line pitch', 'problem': 'Problem', 'customer': 'Customer',
                 'solution': 'Solution', 'market': 'Market', 'market_method': 'Sizing method',
-                'business_model': 'Business model', 'demo_url': 'Demo video', 'traction': 'Traction'}
+                'business_model': 'Business model', 'demo_url': 'Demo video', 'traction': 'Traction',
+                'competition': 'Competition', 'why_now': 'Why now'}
 FIELD_MAX = {'name': 200, 'one_liner': 300, 'problem': 2000, 'customer': 2000, 'solution': 2000,
              'market': 1500, 'market_method': 800, 'business_model': 1500, 'use_of_funds': 2000,
-             'ask_round': 60}
+             'ask_round': 60, 'competition': 1500, 'why_now': 1500}
 PUBLISH_REQUIRED = ('name', 'one_liner', 'problem')
 STAGE_LABELS = {'idea': 'Idea', 'pre-seed': 'Pre-seed', 'seed': 'Seed', 'series-a': 'Series A'}
 
@@ -350,6 +355,24 @@ def _evidence(venture) -> dict:
     return out
 
 
+def _drop_suggestion(page, field: str) -> None:
+    """A saved field closes the agent suggestion for it (used or overridden)."""
+    sug = dict(page.story_suggestions or {})
+    if field in sug:
+        sug.pop(field)
+        page.story_suggestions = sug
+
+
+def dismiss_suggestion(page, field: str, commit: bool = True) -> bool:
+    from app.extensions import db
+    if field not in (page.story_suggestions or {}):
+        return False
+    _drop_suggestion(page, field)
+    if commit:
+        db.session.commit()
+    return True
+
+
 def supported_fields(venture) -> set:
     return {k for k, (_t, ok) in _evidence(venture).items() if ok}
 
@@ -580,6 +603,7 @@ def update(page, data: dict, user=None, commit: bool = True):
         if val != (getattr(page, field) or ''):
             setattr(page, field, val or None)
             changes.append(field)
+            _drop_suggestion(page, field)
             if field in STORY_FIELDS or field in ('one_liner', 'market_method'):
                 if val:
                     stated.add(field)
@@ -1226,6 +1250,7 @@ AGENT_PUBLIC_SECTIONS = {            # agent -> public section it supports (Laye
     'fnd_pain_evidence': 'proof',
     'fnd_customer_interview': 'traction',
     'fnd_market_sizing': 'market',
+    'fnd_environment_watch': 'market',
 }
 AGENT_SECTION_TITLES = {
     'problem': 'The problem, analysed', 'solution': 'How it compares to the alternatives',
@@ -1236,6 +1261,7 @@ AGENT_SECTION_TITLES = {
 AGENT_NEVER_SHOWN = frozenset((
     'fnd_investor_matching', 'fnd_warm_intro', 'fnd_followup_crm', 'fnd_application_form',
     'fnd_outbound_pipeline', 'fnd_startup_page', 'fnd_incorporation_checklist',
+    'fnd_supplier_vendor',
 ))
 AUDIENCES = ('none', 'investor', 'public')
 AGENT_PREVIEW_CHARS = 240

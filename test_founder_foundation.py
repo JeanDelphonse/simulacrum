@@ -212,7 +212,7 @@ def main():
                founder_config.get('fnd_next_alternates'), founder_config.get('fnd_preview_level'))
               == (2, 4, 3, 'scores'))
         w = founder_config.get('fnd_rubric_weights')
-        check('rubric weights: nine equal dimensions', len(w) == 9 and len(set(w.values())) == 1, w)
+        check('rubric weights: thirteen equal dimensions', len(w) == 13 and len(set(w.values())) == 1, w)
         m = founder_config.get('fnd_autonomy_matrix')
         check('autonomy matrix: first contact 2 (max 3), financial 2 (max 2), negotiation not permitted',
               m['first_contact'] == {'default': 2, 'max': 3} and m['financial_message'] == {'default': 2, 'max': 2}
@@ -334,10 +334,10 @@ def main():
         print('\n9. Founder agent catalog')
         agents = founder_registry.all_agents()
         keys = [a['action_type'] for a in agents]
-        check('27 agents with unique fnd_ keys', len(agents) == 27 and len(set(keys)) == 27
+        check('30 agents with unique fnd_ keys', len(agents) == 30 and len(set(keys)) == 30
               and all(k.startswith('fnd_') for k in keys))
         counts = [len(founder_registry.by_layer(n)) for n in range(1, 6)]
-        check('five layers, split 5 / 5 / 6 / 4 / 7', counts == [5, 5, 6, 4, 7], counts)
+        check('five layers, split 6 / 5 / 6 / 6 / 7', counts == [6, 5, 6, 6, 7], counts)
         check('layer names', founder_registry.LAYER_NAMES ==
               {1: 'Validate', 2: 'Build', 3: 'Sell', 4: 'Operate', 5: 'Capitalize'})
         wealth = json.load(io.open(os.path.join(ROOT, 'config', 'agents.json'), encoding='utf-8'))
@@ -394,7 +394,7 @@ def main():
         founder_registry.reload()
         check('reload() updates DIMENSION_AGENTS in place (imported names stay current)',
               founder_registry.DIMENSION_AGENTS is dim_ref and founder_registry._BY_KEY is by_key_ref
-              and dim_ref and len(by_key_ref) == 27)
+              and dim_ref and len(by_key_ref) == 30)
         check('every action_type_class is an autonomy matrix row',
               all(a['action_type_class'] in founder_config.DEFAULTS['fnd_autonomy_matrix'] for a in agents))
         check('default_params carry exactly PARAM_KEYS',

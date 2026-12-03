@@ -22,7 +22,7 @@ How a run works
     quotes listed, and only quotes that check out are kept.
   * The validated answer is cached per (artifact_id, dimension) in
     founder_eval_cache. A new artifact version is a new artifact row, so a
-    revised deck re-runs only its own nine dimensions. artifact_ids forces a
+    revised deck re-runs only its own thirteen dimensions. artifact_ids forces a
     fresh call for those artifacts (the cache row is replaced).
   * An artifact kind that wasn't provided becomes a 'gap' finding citing
     'not provided'. A dimension no document addresses gets a gap finding and
@@ -64,18 +64,25 @@ NOT_PROVIDED = 'not provided'
 # Tests replace this with a fake client (gs.AI_CLIENT style).
 AI_CLIENT = None
 
-DIMENSIONS = ('problem', 'customer', 'market', 'solution', 'gtm', 'business_model', 'operations', 'team',
-              'fundraising')
+# SIM-PRD-FND-001 rubric, including the outside forces (environment,
+# competition, suppliers, regulation) added Dec 2, 2026.
+DIMENSIONS = ('problem', 'customer', 'market', 'environment', 'competition', 'solution', 'gtm', 'business_model',
+              'operations', 'suppliers', 'regulation', 'team', 'fundraising')
 
 # PRD rubric table: dimension -> (label, question, layer it feeds).
 RUBRIC = {
     'problem': ('Problem', 'Is the problem real, specific and painful?', 1),
     'customer': ('Customer', 'Is there a named customer with evidence of demand?', 1),
     'market': ('Market', 'Is the market sized with a stated method?', 1),
+    'environment': ('External environment', 'Which outside trends make this work now, and which could break it?', 1),
+    'competition': ('Competition', 'Who else solves this, including doing nothing, and why will customers switch?', 1),
     'solution': ('Solution', 'Does the product solve the stated problem?', 2),
     'gtm': ('Go-to-market', 'Is there a believable path to first customers?', 3),
     'business_model': ('Business model', 'Do price, cost and margin hold together?', 3),
     'operations': ('Operations', 'Can the company run legally and financially?', 4),
+    'suppliers': ('Suppliers and vendors', 'Which vendors, platforms or partners must the startup rely on, and '
+                  'what happens if one fails or raises prices?', 4),
+    'regulation': ('Regulation', 'Which laws, licenses and agencies govern the product, and what do they require?', 4),
     'team': ('Team', 'Which skills are missing for the next stage?', 4),
     'fundraising': ('Fundraising readiness', 'Would an investor have what they need to decide?', 5),
 }

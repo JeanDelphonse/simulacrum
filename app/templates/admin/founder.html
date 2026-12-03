@@ -178,7 +178,7 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
   <section class="fa-panel" role="tabpanel" id="panel-rubric" aria-labelledby="tab-rubric" {{ 'hidden' if tab != 'rubric' }}>
     <form class="fa-card" data-settings-form>
       <h2>Rubric weights</h2>
-      <p class="fa-note" style="margin:0 0 .6rem">How much each of the nine dimensions counts toward the overall score (0 to 10; at least one above zero). Equal weights are the default.</p>
+      <p class="fa-note" style="margin:0 0 .6rem">How much each of the thirteen dimensions counts toward the overall score (0 to 10; at least one above zero). Equal weights are the default.</p>
       {% for d in dimensions %}
       <div class="fa-row"><label for="w-{{ d }}">{{ d.replace('_', ' ')|capitalize }}</label>
         <input type="number" id="w-{{ d }}" step="0.1" min="0" max="10" data-weight="{{ d }}" value="{{ settings.fnd_rubric_weights[d] }}"></div>
@@ -226,6 +226,23 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
       <div class="fa-row" style="margin-top:.8rem"><label for="s-fcc">First-contact cap (highest level for a first contact)</label>
         <select id="s-fcc" data-key="fnd_first_contact_cap">{% for lvl in (1, 2, 3, 4) %}<option value="{{ lvl }}" {{ 'selected' if settings.fnd_first_contact_cap == lvl }}>{{ lvl }} · {{ level_labels[lvl] }}</option>{% endfor %}</select></div>
       <div class="fa-row"><button class="btn primary sm" type="submit">Save autonomy</button><span class="fa-msg" role="status"></span></div>
+    </form>
+  </section>
+
+  {# -- Watch (outside forces, sql/084) -- #}
+  <section class="fa-panel" role="tabpanel" id="panel-watch" aria-labelledby="tab-watch" {{ 'hidden' if tab != 'watch' }}>
+    <form class="fa-card" data-settings-form>
+      <h2>Watch cadence</h2>
+      <p class="fa-note" style="margin:0 0 .6rem">How often Competitor Watch, Environment Watch and Regulatory Scan re-run on their own
+        for each paid, active venture that has run them once. Each run searches the web and cites a source and date for every item.
+        A material change (a new direct competitor, a high-materiality signal, a new regulatory item) raises a finding on the
+        readiness report and lowers confidence in the findings that depend on it. Supplier and Vendor runs only when the founders start it.</p>
+      <div class="fa-row"><label for="w-cad">Re-run the watch agents</label>
+        <select id="w-cad" data-key="fnd_watch_cadence">
+          {% for v, lbl in (('off', 'Off: only when the founders run them'), ('weekly', 'Weekly'), ('biweekly', 'Every two weeks'), ('monthly', 'Monthly')) %}
+          <option value="{{ v }}"{{ ' selected' if settings.fnd_watch_cadence == v }}>{{ lbl }}</option>{% endfor %}
+        </select></div>
+      <div class="fa-row"><button class="btn primary sm" type="submit">Save cadence</button><span class="fa-msg" role="status"></span></div>
     </form>
   </section>
 

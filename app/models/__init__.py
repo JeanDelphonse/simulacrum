@@ -101,6 +101,7 @@ from app.models.founder import (
     StartupPage, StartupSlugHistory, StartupPageVisit,
     ComplianceProfile, InvestorLink, InvestorAccess, InvestorUpdate, InvestorProfile,
     InvestorTarget, IntroPath, VentureOutreachAction, FounderAlertRule,
+    Competitor, VendorDependency, RegulatoryItem, EnvironmentSignal,
 )
 
 __all__ = [

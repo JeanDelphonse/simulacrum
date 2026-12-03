@@ -50,7 +50,15 @@ def report_page(venture_id):
     v = founder_ventures.require_member(venture_id, current_user)
     fes.running_run(v)
     view = fes.report_view(v, current_user)
-    return render_template('founder/report.html', venture=v, report=view,
+    outside = []
+    if view.get('paid'):
+        try:
+            from app.services import founder_outside_forces
+            outside = [g for g in founder_outside_forces.view(v) if g['items']]
+        except Exception as exc:          # the report never fails over this section
+            import logging
+            logging.getLogger(__name__).error('outside forces view failed for %s: %s', v.id, exc)
+    return render_template('founder/report.html', venture=v, report=view, outside=outside,
                            has_artifacts=bool(fes.current_artifacts(v)), nav=venture_nav(v))
 
 

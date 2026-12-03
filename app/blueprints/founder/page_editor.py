@@ -109,6 +109,19 @@ def page_save(venture_id):
     return jsonify(dict(_state(v, page), changes=changes, message=msg))
 
 
+@founder_bp.route('/api/founder/v/<venture_id>/page/suggestion/dismiss', methods=['POST'])
+@founder_required
+def page_suggestion_dismiss(venture_id):
+    """Close an agent's Story suggestion (Competition or Why now) unused."""
+    from app.services import startup_page_service as sps
+    v, page = _load(venture_id, api=True)
+    field = str((request.get_json(silent=True) or {}).get('field') or '')
+    if field not in ('competition', 'why_now'):
+        return jsonify({'error': 'Unknown section.'}), 400
+    sps.dismiss_suggestion(page, field)
+    return jsonify({'ok': True})
+
+
 @founder_bp.route('/api/founder/v/<venture_id>/page/agent-content', methods=['POST'])
 @founder_required
 def page_agent_content(venture_id):

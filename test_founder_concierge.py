@@ -559,7 +559,7 @@ def step4_encryption(ctx):
     check('findings quote the decrypted text (citations verified)', 'No one sells' in titles
           and 'Pain is concrete' in titles, titles)
     check('the model was sent the plain text, not the ciphertext',
-          len([c for c in fake.calls if c == 'evaluate_dimension']) == 18)
+          len([c for c in fake.calls if c == 'evaluate_dimension']) == 2 * len(fes.DIMENSIONS))
     plain = VentureArtifact(venture_id=v.id, kind='ops_plan', version=1, is_current=True, filename='o.txt',
                             text_content='Plain self-serve text', char_count=21)
     db.session.add(plain)

@@ -26,6 +26,8 @@
   .pe-dir-row { display: flex; gap: .5rem; align-items: center; font-weight: 600; cursor: pointer; }
   .pe-dir-row input { width: 18px; height: 18px; }
   .pe-pill.published { background: #DCFCE7; color: #14532D; }
+  .pe-sug { margin-top: .5rem; padding: .6rem .75rem; border: 1px dashed #CBD5E1; border-radius: 8px; background: #F8FAFC; }
+  .pe-sug-text { margin: 0 0 .5rem; white-space: pre-wrap; font-size: 14px; }
   .pe-pill.held, .pe-pill.pending { background: #FEF3C7; color: #78350F; }
   .pe-pill.unpublished { background: #FEE2E2; color: #7F1D1D; }
   .pe-pill.ev { background: #E1F5F2; color: #0B4F49; font-weight: 600; height: 22px; font-size: 12.5px; }
@@ -86,6 +88,17 @@
 {% block content %}
 {%- set d = state.page -%}
 {%- set stated = d.founder_stated -%}
+{%- macro suggest(field) -%}
+  {%- set sg = (d.story_suggestions or {}).get(field) -%}
+  {%- if sg and sg.text and sg.text != (d[field] or '') -%}
+  <div class="pe-sug" data-sug="{{ field }}">
+    <p class="pe-hint" style="margin:0 0 .3rem"><strong>Suggested by {{ 'Competitor Watch' if field == 'competition' else 'Environment Watch' }}</strong>, from sourced research. Nothing reaches your page until you use it and save.</p>
+    <p class="pe-sug-text">{{ sg.text }}</p>
+    <button class="btn sm" type="button" data-use-sug="{{ field }}">Use this</button>
+    <button class="btn sm" type="button" data-dismiss-sug="{{ field }}">Dismiss</button>
+  </div>
+  {%- endif -%}
+{%- endmacro -%}
 {%- macro tag(field) -%}
   {%- if field in stated -%}<span class="pe-pill fs" data-tag="{{ field }}">founder-stated</span>
   {%- elif field in supported -%}<span class="pe-pill ev" data-tag="{{ field }}">from your evaluated documents</span>
@@ -143,10 +156,16 @@
         <div class="pe-row"><label for="f-demo">Demo video link</label>
           <input type="url" id="f-demo" name="demo_url" value="{{ d.demo_url or '' }}" placeholder="https://www.youtube.com/watch?v=..." aria-describedby="demoHint">
           <p class="pe-hint" id="demoHint">YouTube, Vimeo or Loom share links only.</p></div>
+        <div class="pe-row"><label for="f-competition">Competition {{ tag('competition') }}</label>
+          <textarea id="f-competition" name="competition" maxlength="{{ field_max.competition }}" placeholder="Who else solves this, including doing nothing, and why customers would switch.">{{ d.competition or '' }}</textarea>
+          {{ suggest('competition') }}</div>
         <div class="pe-row"><label for="f-market">Market {{ tag('market') }}</label>
           <textarea id="f-market" name="market" maxlength="{{ field_max.market }}">{{ d.market or '' }}</textarea></div>
         <div class="pe-row"><label for="f-market_method">How you sized it {{ tag('market_method') }}</label>
           <textarea id="f-market_method" name="market_method" maxlength="{{ field_max.market_method }}" placeholder="For example: bottom-up, number of target customers times price.">{{ d.market_method or '' }}</textarea></div>
+        <div class="pe-row"><label for="f-why_now">Why now {{ tag('why_now') }}</label>
+          <textarea id="f-why_now" name="why_now" maxlength="{{ field_max.why_now }}" placeholder="The outside trends that make this work now.">{{ d.why_now or '' }}</textarea>
+          {{ suggest('why_now') }}</div>
         <div class="pe-row"><label for="f-business_model">Business model {{ tag('business_model') }}</label>
           <textarea id="f-business_model" name="business_model" maxlength="{{ field_max.business_model }}">{{ d.business_model or '' }}</textarea></div>
         <button class="btn sm" type="button" id="peRedraft">Fill empty sections from the evaluation</button>
@@ -287,7 +306,7 @@
   function collect() {
     var data = {};
     ['name', 'stage', 'one_liner', 'slug', 'problem', 'customer', 'solution', 'demo_url', 'market', 'market_method',
-     'business_model', 'ask_round', 'ask_amount', 'use_of_funds'].forEach(function (k) { data[k] = form.elements[k].value; });
+     'business_model', 'competition', 'why_now', 'ask_round', 'ask_amount', 'use_of_funds'].forEach(function (k) { data[k] = form.elements[k].value; });
     data.traction = [];
     form.querySelectorAll('[data-met]').forEach(function (row) {
       var m = {};
@@ -304,6 +323,21 @@
       say(msg, x.d.message, true);
       if (x.d.changes && x.d.changes.length) setTimeout(function () { location.reload(); }, 900);
     }).catch(function () { say(msg, 'Could not save. Check your connection.', false); });
+  });
+  document.querySelectorAll('[data-use-sug]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var f = b.dataset.useSug, box = b.closest('[data-sug]');
+      form.elements[f].value = box.querySelector('.pe-sug-text').textContent;
+      form.elements[f].focus();
+      say(msg, 'Added to ' + (f === 'why_now' ? 'Why now' : 'Competition') + '. Edit it if you like, then save.', true);
+    });
+  });
+  document.querySelectorAll('[data-dismiss-sug]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      post('/api/founder/v/' + vid + '/page/suggestion/dismiss', {field: b.dataset.dismissSug}).then(function (x) {
+        if (x.ok) b.closest('[data-sug]').remove(); else say(msg, x.d.error || 'Could not dismiss.', false);
+      });
+    });
   });
   document.getElementById('peRedraft').addEventListener('click', function () {
     post('/api/founder/v/' + vid + '/page/redraft').then(function (x) {

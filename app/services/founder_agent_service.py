@@ -101,6 +101,8 @@ def _tool(agent: dict) -> dict:
                     'name': {'type': 'string'}, 'email': {'type': 'string'}, 'company': {'type': 'string'},
                     'role': {'type': 'string'}, 'reason': {'type': 'string'},
                 }, 'required': ['email']}}
+    from app.services import founder_outside_forces
+    props.update(founder_outside_forces.tool_props(agent))
     return {'name': 'deliver_output', 'description': 'Return the agent output for the founders.',
             'input_schema': {'type': 'object', 'properties': props, 'required': required}}
 
@@ -129,6 +131,8 @@ def system_prompt(agent: dict, venture, stricter: str = None) -> str:
             lines += ['- Write each customer draft so it can go to several people: use [First name] and [Company] '
                       'where the recipient\'s details belong and sign with [Your name]. The founders approve every '
                       'recipient before SimiSI sends it in their name.']
+    from app.services import founder_outside_forces
+    lines += founder_outside_forces.prompt_lines(agent)
     lines += ['- Respect the parameters in force (autonomy, scope, caps, stopping rule, voice, success metric).',
               '', 'Answer by calling deliver_output.']
     if stricter:
@@ -247,6 +251,12 @@ def _all_text(payload: dict) -> str:
     for d in payload.get('drafts') or []:
         if isinstance(d, dict):
             bits += [str(d.get('target') or ''), str(d.get('subject') or ''), str(d.get('body') or '')]
+    # Outside-forces items and the Story suggestion are stored and shown too.
+    for it in payload.get('items') or []:
+        if isinstance(it, dict):
+            bits += [str(v) for k, v in it.items() if v and k not in ('source_url', 'source_date', 'source_ref')]
+    if payload.get('story_suggestion'):
+        bits.append(str(payload['story_suggestion']))
     return '\n'.join(bits)
 
 
@@ -341,7 +351,7 @@ def preflight(step, venture, trigger='founder', allow_states=('ready', 'in_progr
     if run_active(step):
         raise AgentError('The %s agent is still working on this step. The plan updates when it finishes.'
                          % agent.get('label', 'step'), 'running', 409)
-    if trigger == 'rerun':
+    if trigger in ('rerun', 'schedule'):
         allow_states = tuple(allow_states) + ('done', 'awaiting_approval')
     if step.state not in allow_states:
         if step.state == 'locked':
@@ -525,7 +535,20 @@ def _do_run(step, venture, agent, user, trigger, inputs, params, obs, run, prior
     exemption = founder_compliance.exemption_for(venture)
     brief = briefing(step, venture, params, inputs)
     cost, outcome, used_model = 0.0, 'clean', None
+    sources = []
     try:
+        if agent.get('web_research'):
+            # Outside forces: a web search pass first, so each item can cite a
+            # public source and its date. It never fails the run.
+            from app.services import founder_outside_forces
+            db.session.commit()
+            found, sources, r_usage = founder_outside_forces.research(_client(), model or _model(agent), agent,
+                                                                      venture, brief)
+            for u in r_usage:
+                cost += _cost_cents(u)
+                _usage(obs, model or _model(agent), u)
+            if found:
+                brief = brief + '\n\n<web_research>\n%s\n</web_research>' % found
         payload, usage, used_model = _call(agent, venture, brief, model=model)
         cost += _cost_cents(usage)
         _usage(obs, used_model, usage)
@@ -628,6 +651,14 @@ def _do_run(step, venture, agent, user, trigger, inputs, params, obs, run, prior
     founder_stream.publish(venture.id, 'agent_output', {
         'plan_step_id': step.id, 'output_id': out.id, 'actor_kind': 'agent', 'note': finished[:300]}, commit=False)
     db.session.commit()
+
+    if outcome != 'fallback' and agent.get('outside_force'):
+        try:
+            from app.services import founder_outside_forces
+            founder_outside_forces.ingest(venture, step, out, payload, sources, first_run=prev is None, user_id=uid)
+        except Exception as exc:
+            logger.error('outside forces not stored for %s: %s', step.id, exc)
+            db.session.rollback()
 
     if not still_ours:
         return out

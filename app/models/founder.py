@@ -172,8 +172,10 @@ class FounderRunMeta(db.Model):
 # 070 founder_eval
 # ---------------------------------------------------------------------------
 
-DIMENSIONS = ('problem', 'customer', 'market', 'solution', 'gtm', 'business_model', 'operations', 'team',
-              'fundraising')
+# SIM-PRD-FND-001 rubric, including the outside forces (environment,
+# competition, suppliers, regulation) added Dec 2, 2026.
+DIMENSIONS = ('problem', 'customer', 'market', 'environment', 'competition', 'solution', 'gtm', 'business_model',
+              'operations', 'suppliers', 'regulation', 'team', 'fundraising')
 
 
 class EvaluationRun(db.Model):
@@ -495,6 +497,11 @@ class StartupPage(db.Model):
     publish_approved_by = db.Column(db.String(9), nullable=True)
     show_in_directory = db.Column(db.Boolean, nullable=False, default=False)   # /startups, founder opt-in (sql/075)
     agent_content = db.Column(db.JSON, nullable=True)   # founder-approved agent outputs (sql/076)
+    # Outside forces (sql/084): Story tab fields, and the agents' suggested text for
+    # them, which reaches the page only when the founder uses it and saves.
+    competition = db.Column(db.Text, nullable=True)
+    why_now = db.Column(db.Text, nullable=True)
+    story_suggestions = db.Column(db.JSON, nullable=True)   # {field: {text, agent_key, output_id, at}}
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -504,6 +511,8 @@ class StartupPage(db.Model):
                 'problem': self.problem, 'customer': self.customer, 'solution': self.solution,
                 'demo_url': self.demo_url, 'market': self.market, 'market_method': self.market_method,
                 'business_model': self.business_model, 'traction': self.traction or [],
+                'competition': self.competition, 'why_now': self.why_now,
+                'story_suggestions': self.story_suggestions or {},
                 'ask_round': self.ask_round, 'ask_amount': self.ask_amount, 'use_of_funds': self.use_of_funds,
                 'founder_stated': self.founder_stated or [], 'name_check': self.name_check,
                 'published_at': _iso(self.published_at), 'updated_at': _iso(self.updated_at),
@@ -938,3 +947,102 @@ class VentureSuppression(db.Model):
     detail = db.Column(db.String(300), nullable=True)
     added_by = db.Column(db.String(9), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+# ---------------------------------------------------------------------------
+# 084 outside forces (SIM-PRD-FND-001, Outside forces, Dec 2, 2026)
+# One row per item an outside-forces agent found, kept current across runs:
+# matched by key on each run (last_seen_at), marked 'gone' when a later run
+# no longer reports it. Every row cites its source (a public URL and its date,
+# or the venture document it came from).
+# ---------------------------------------------------------------------------
+
+class _OutsideForceMixin:
+    STATUSES = ('active', 'gone')
+
+    id = db.Column(db.String(9), primary_key=True, default=generate_pk)
+    venture_id = db.Column(db.String(9), nullable=False, index=True)
+    item_key = db.Column(db.String(160), nullable=False)          # normalised name, for matching across runs
+    source_url = db.Column(db.String(500), nullable=True)
+    source_title = db.Column(db.String(300), nullable=True)
+    source_date = db.Column(db.String(40), nullable=True)          # as published / page age
+    source_ref = db.Column(db.String(60), nullable=True)           # venture document, e.g. pitch_deck@v2
+    status = db.Column(db.String(8), nullable=False, default='active')
+    output_id = db.Column(db.String(9), nullable=True)             # the VentureAgentOutput that last reported it
+    first_seen_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    last_seen_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    def _base(self):
+        return {'id': self.id, 'status': self.status, 'source_url': self.source_url,
+                'source_title': self.source_title, 'source_date': self.source_date, 'source_ref': self.source_ref,
+                'first_seen_at': _iso(self.first_seen_at), 'last_seen_at': _iso(self.last_seen_at)}
+
+
+class Competitor(_OutsideForceMixin, db.Model):
+    """Competitor Watch: direct rivals, substitutes and the do-nothing option."""
+    __tablename__ = 'competitor'
+    __table_args__ = (db.UniqueConstraint('venture_id', 'item_key', name='uq_competitor_item'),)
+    KINDS = ('direct', 'substitute', 'do_nothing')
+
+    name = db.Column(db.String(200), nullable=False)
+    kind = db.Column(db.String(12), nullable=False, default='direct')
+    summary = db.Column(db.Text, nullable=True)
+    stronger_at = db.Column(db.Text, nullable=True)
+
+    def to_dict(self):
+        return dict(self._base(), name=self.name, kind=self.kind, summary=self.summary, stronger_at=self.stronger_at)
+
+
+class VendorDependency(_OutsideForceMixin, db.Model):
+    """Supplier and Vendor: critical dependencies and their risks."""
+    __tablename__ = 'vendor_dependency'
+    __table_args__ = (db.UniqueConstraint('venture_id', 'item_key', name='uq_vendor_dependency_item'),)
+    CATEGORIES = ('cloud', 'api', 'platform', 'manufacturer', 'payments', 'other')
+    RISKS = ('low', 'single_source', 'repricing', 'both')
+
+    name = db.Column(db.String(200), nullable=False)
+    category = db.Column(db.String(14), nullable=False, default='other')
+    used_for = db.Column(db.Text, nullable=True)
+    risk = db.Column(db.String(14), nullable=False, default='low')
+    backup = db.Column(db.Text, nullable=True)
+
+    def to_dict(self):
+        return dict(self._base(), name=self.name, category=self.category, used_for=self.used_for,
+                    risk=self.risk, backup=self.backup)
+
+
+class RegulatoryItem(_OutsideForceMixin, db.Model):
+    """Regulatory Scan: laws, licenses, permits, taxes, data rules and grants.
+    Information for counsel, never legal advice."""
+    __tablename__ = 'regulatory_item'
+    __table_args__ = (db.UniqueConstraint('venture_id', 'item_key', name='uq_regulatory_item_item'),)
+    KINDS = ('law', 'license', 'permit', 'tax', 'data', 'grant', 'other')
+
+    title = db.Column(db.String(300), nullable=False)
+    kind = db.Column(db.String(10), nullable=False, default='other')
+    jurisdiction = db.Column(db.String(120), nullable=True)
+    requirement = db.Column(db.Text, nullable=True)
+    counsel_question = db.Column(db.Text, nullable=True)
+
+    def to_dict(self):
+        return dict(self._base(), title=self.title, kind=self.kind, jurisdiction=self.jurisdiction,
+                    requirement=self.requirement, counsel_question=self.counsel_question)
+
+
+class EnvironmentSignal(_OutsideForceMixin, db.Model):
+    """Environment Watch: outside trends tied to the venture's stated assumptions."""
+    __tablename__ = 'environment_signal'
+    __table_args__ = (db.UniqueConstraint('venture_id', 'item_key', name='uq_environment_signal_item'),)
+    CATEGORIES = ('economic', 'technology', 'social', 'political', 'trade', 'climate')
+    DIRECTIONS = ('tailwind', 'headwind')
+    MATERIALITY = ('low', 'medium', 'high')
+
+    signal = db.Column('signal_text', db.String(300), nullable=False)   # SIGNAL is reserved in MySQL
+    category = db.Column(db.String(12), nullable=False, default='economic')
+    direction = db.Column(db.String(9), nullable=False, default='tailwind')
+    assumption = db.Column(db.Text, nullable=True)                 # the venture assumption it bears on
+    materiality = db.Column(db.String(6), nullable=False, default='low')
+
+    def to_dict(self):
+        return dict(self._base(), signal=self.signal, category=self.category, direction=self.direction,
+                    assumption=self.assumption, materiality=self.materiality)

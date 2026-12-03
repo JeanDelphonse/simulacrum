@@ -2,7 +2,7 @@
   "version": "1.0",
   "document_id": "SIM-PRD-FND-001",
   "track": "founder",
-  "total_agents": 27,
+  "total_agents": 30,
   "layers": {
     "1": "Validate",
     "2": "Build",
@@ -380,8 +380,8 @@
       "action_type": "fnd_competitor_scan",
       "track": "founder",
       "layer": 1,
-      "label": "Competitor Scan",
-      "description": "Direct competitors, alternatives and the do-nothing option, compared honestly.",
+      "label": "Competitor Watch",
+      "description": "Direct rivals, substitutes and the do-nothing option, kept current on a schedule.",
       "model": "sonnet",
       "cold_start_chain": false,
       "cold_start_order": null,
@@ -400,7 +400,7 @@
       "hub_label": null,
       "disclaimer": false,
       "large_output": false,
-      "prompt": "List direct competitors, indirect alternatives and the customer's do-nothing option. Compare them on what customers care about, using only facts you can source. Say where a competitor is stronger. Do not claim the venture has no competition.",
+      "prompt": "Map the direct rivals, the substitutes customers use today, and the do-nothing option. Compare them on what customers care about, using only facts you can source. Say plainly where a competitor is stronger. Do not claim the venture has no competition. Cite a public source (URL and date) for every item, taken only from the web research results in the briefing, or the venture document it comes from. Leave out anything you cannot source. Also write a short Competition paragraph for the investor page: who else solves this and why customers would switch.",
       "prompt_form": [
         {
           "key": "known_competitors",
@@ -424,21 +424,22 @@
         ]
       },
       "expertise_relevance": {},
-      "description_template": "Direct competitors, alternatives and the do-nothing option, compared honestly.",
+      "description_template": "Direct rivals, substitutes and the do-nothing option, kept current on a schedule.",
       "produces_contacts": false,
       "contacts_mode": null,
       "research_enabled": true,
       "autonomy_channel": null,
       "output_spec": [
-        "Competitor and alternative list with sources",
-        "Comparison table",
+        "Competitors, substitutes and the do-nothing option, each with its source",
+        "Comparison on what customers care about",
         "Where competitors are stronger",
+        "What changed since the last check",
         "Openings worth testing (labelled as hypotheses)"
       ],
       "external_facts": [],
       "dimensions": [
-        "market",
-        "solution"
+        "competition",
+        "market"
       ],
       "effort": 2,
       "external": "none",
@@ -449,10 +450,92 @@
         "scope": {},
         "budget_cap": null,
         "action_cap": null,
-        "stopping_rule": "Stop after one comparison table.",
+        "stopping_rule": "Stop after one comparison.",
         "voice": "founder",
-        "success_metric": "Founders review the scan and pick the positioning gap to test."
-      }
+        "success_metric": "Founders pick the positioning gap to test."
+      },
+      "web_research": true,
+      "outside_force": "competitor"
+    },
+    {
+      "action_type": "fnd_environment_watch",
+      "track": "founder",
+      "layer": 1,
+      "label": "Environment Watch",
+      "description": "Economic, technology, social, political, trade and climate signals tied to the startup's stated assumptions, kept current on a schedule.",
+      "model": "sonnet",
+      "cold_start_chain": false,
+      "cold_start_order": null,
+      "cold_start_prior": 0.5,
+      "prerequisites": [
+        "fnd_problem_statement"
+      ],
+      "triggered_by": [],
+      "integrations": [],
+      "data_dependencies": [
+        "venture.artifacts",
+        "venture.findings"
+      ],
+      "bio_page_update": false,
+      "hub_node": false,
+      "hub_label": null,
+      "disclaimer": false,
+      "large_output": false,
+      "prompt": "Track the outside trends that bear on the assumptions this startup states in its documents: economic, technology, social, political, trade and climate signals. For each, say which assumption it touches, whether it is a tailwind or a headwind, and how material it is (low, medium, high). Cite a public source (URL and date) for every item, taken only from the web research results in the briefing, or the venture document it comes from. Leave out anything you cannot source. Also write a short Why now paragraph for the investor page from the tailwinds you can source. Do not predict markets.",
+      "prompt_form": [
+        {
+          "key": "region",
+          "label": "Where the startup operates or sells",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "extra_context",
+          "label": "Anything the agent should know that isn't in your documents",
+          "type": "textarea",
+          "required": false
+        }
+      ],
+      "signals": {
+        "positive": [
+          "step_completed"
+        ],
+        "negative": [
+          "step_skipped"
+        ]
+      },
+      "expertise_relevance": {},
+      "description_template": "Economic, technology, social, political, trade and climate signals tied to the startup's stated assumptions, kept current on a schedule.",
+      "produces_contacts": false,
+      "contacts_mode": null,
+      "research_enabled": true,
+      "autonomy_channel": null,
+      "output_spec": [
+        "Signals by category, each with its source and date",
+        "Which stated assumption each one touches",
+        "Tailwinds and headwinds",
+        "What changed since the last check",
+        "Why now, in one paragraph"
+      ],
+      "external_facts": [],
+      "dimensions": [
+        "environment"
+      ],
+      "effort": 2,
+      "external": "none",
+      "action_type_class": "research",
+      "gate": null,
+      "default_params": {
+        "autonomy_level": 4,
+        "scope": {},
+        "budget_cap": null,
+        "action_cap": null,
+        "stopping_rule": "Stop after one review of the signals.",
+        "voice": "founder",
+        "success_metric": "Founders review the signals that touch their assumptions."
+      },
+      "web_research": true,
+      "outside_force": "environment"
     },
     {
       "action_type": "fnd_poc_plan",
@@ -1503,6 +1586,169 @@
         "voice": "founder",
         "success_metric": "Attorney meeting booked with the checklist."
       }
+    },
+    {
+      "action_type": "fnd_regulatory_scan",
+      "track": "founder",
+      "layer": 4,
+      "label": "Regulatory Scan",
+      "description": "The laws, licenses, permits, taxes and data rules for the product and region, flagged for counsel, plus public grants. Information for counsel, not legal advice.",
+      "model": "sonnet",
+      "cold_start_chain": false,
+      "cold_start_order": null,
+      "cold_start_prior": 0.5,
+      "prerequisites": [],
+      "triggered_by": [],
+      "integrations": [],
+      "data_dependencies": [
+        "venture.artifacts",
+        "venture.findings"
+      ],
+      "bio_page_update": false,
+      "hub_node": false,
+      "hub_label": null,
+      "disclaimer": true,
+      "large_output": false,
+      "prompt": "List the laws, licenses, permits, taxes and data rules that may apply to this product in its region, and the public grants the startup may qualify for. For each, say what it requires and the question to bring to counsel. Cite a public source (URL and date) for every item, taken only from the web research results in the briefing, or the venture document it comes from. Leave out anything you cannot source. This is information for counsel, not legal advice: never say whether the startup complies, never tell it what to file, and name the professional to ask.",
+      "prompt_form": [
+        {
+          "key": "location",
+          "label": "Where the founders are based and where you will sell",
+          "type": "text",
+          "required": false
+        },
+        {
+          "key": "extra_context",
+          "label": "Anything the agent should know that isn't in your documents",
+          "type": "textarea",
+          "required": false
+        }
+      ],
+      "signals": {
+        "positive": [
+          "step_completed"
+        ],
+        "negative": [
+          "step_skipped"
+        ]
+      },
+      "expertise_relevance": {},
+      "description_template": "The laws, licenses, permits, taxes and data rules for the product and region, flagged for counsel, plus public grants. Information for counsel, not legal advice.",
+      "produces_contacts": false,
+      "contacts_mode": null,
+      "research_enabled": true,
+      "autonomy_channel": null,
+      "output_spec": [
+        "Information for counsel, not legal advice",
+        "Items by kind (law, license, permit, tax, data, grant), each with its source",
+        "What each requires",
+        "Questions to bring to counsel",
+        "What changed since the last check"
+      ],
+      "external_facts": [],
+      "dimensions": [
+        "regulation",
+        "operations"
+      ],
+      "effort": 2,
+      "external": "none",
+      "action_type_class": "research",
+      "gate": null,
+      "default_params": {
+        "autonomy_level": 4,
+        "scope": {},
+        "budget_cap": null,
+        "action_cap": null,
+        "stopping_rule": "Stop after one list.",
+        "voice": "founder",
+        "success_metric": "Counsel reviews the list."
+      },
+      "outside_force": "regulatory",
+      "web_research": true
+    },
+    {
+      "action_type": "fnd_supplier_vendor",
+      "track": "founder",
+      "layer": 4,
+      "label": "Supplier and Vendor",
+      "description": "Critical dependencies such as cloud, APIs, platforms, manufacturers and payment processors, with single-source and repricing risk, backup options and draft quote requests.",
+      "model": "sonnet",
+      "cold_start_chain": false,
+      "cold_start_order": null,
+      "cold_start_prior": 0.5,
+      "prerequisites": [],
+      "triggered_by": [],
+      "integrations": [],
+      "data_dependencies": [
+        "venture.artifacts",
+        "venture.findings"
+      ],
+      "bio_page_update": false,
+      "hub_node": false,
+      "hub_label": null,
+      "disclaimer": false,
+      "large_output": false,
+      "prompt": "List the vendors, platforms and partners this startup must rely on (cloud, APIs, platforms, manufacturers, payment processors). Flag single-source and repricing risk, and name a backup option for each critical one. Cite a public source (URL and date) for every item, taken only from the web research results in the briefing, or the venture document it comes from. Leave out anything you cannot source. Draft quote requests only where a backup needs pricing: the founders approve each one before it is sent, and nothing commits spend.",
+      "prompt_form": [
+        {
+          "key": "known_vendors",
+          "label": "Vendors you already use or plan to use",
+          "type": "textarea",
+          "required": false
+        },
+        {
+          "key": "extra_context",
+          "label": "Anything the agent should know that isn't in your documents",
+          "type": "textarea",
+          "required": false
+        }
+      ],
+      "signals": {
+        "positive": [
+          "step_completed"
+        ],
+        "negative": [
+          "step_skipped"
+        ]
+      },
+      "expertise_relevance": {},
+      "description_template": "Critical dependencies such as cloud, APIs, platforms, manufacturers and payment processors, with single-source and repricing risk, backup options and draft quote requests.",
+      "produces_contacts": false,
+      "contacts_mode": null,
+      "research_enabled": true,
+      "autonomy_channel": "customer",
+      "output_spec": [
+        "Critical dependencies, each with its source",
+        "Single-source and repricing risk",
+        "Backup options",
+        "Draft quote requests (founders approve each one)"
+      ],
+      "external_facts": [],
+      "dimensions": [
+        "suppliers",
+        "operations"
+      ],
+      "effort": 2,
+      "external": "customer",
+      "action_type_class": "customer_message",
+      "gate": null,
+      "default_params": {
+        "autonomy_level": 2,
+        "scope": {},
+        "budget_cap": null,
+        "action_cap": null,
+        "stopping_rule": "Stop when the founders approve or discard the quote requests.",
+        "voice": "founder",
+        "success_metric": "A backup vendor is priced for each critical dependency."
+      },
+      "customer_send": {
+        "first": "each",
+        "followup": "each",
+        "poc_customer_only": false,
+        "who": "Vendors you add to the contact book and allow this agent to email"
+      },
+      "outside_force": "vendor",
+      "web_research": true
     },
     {
       "action_type": "fnd_runway_budget",

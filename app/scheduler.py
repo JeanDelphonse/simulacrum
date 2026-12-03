@@ -175,6 +175,17 @@ def _concierge_daily_job(app):
     _run_with_retry(app, 'concierge daily job', _run)
 
 
+def _founder_watch_job(app):
+    """Outside forces (sql/084): re-run Competitor Watch, Environment Watch and
+    Regulatory Scan on the admin cadence. cron_founder_watch.py runs the same
+    function daily; a step that just ran is no longer due, and the step claim
+    stops two runs of one step at once."""
+    def _run():
+        from app.services import founder_outside_forces
+        founder_outside_forces.run_due()
+    _run_with_retry(app, 'founder watch job', _run)
+
+
 def start_scheduler(app):
     """Start the background scheduler.  Safe to call multiple times — no-ops if already running.
     If APScheduler is not installed the function logs a warning and returns — the app still starts."""
@@ -323,6 +334,17 @@ def start_scheduler(app):
         minute=20,
         args=[app],
         id='concierge-daily',
+        replace_existing=True,
+    )
+
+    # Outside forces watch (sql/084). Idempotent, also run from cron_founder_watch.py.
+    _scheduler.add_job(
+        _founder_watch_job,
+        'cron',
+        hour=6,
+        minute=10,
+        args=[app],
+        id='founder-watch',
         replace_existing=True,
     )
 

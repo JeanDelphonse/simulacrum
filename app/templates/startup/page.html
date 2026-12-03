@@ -131,6 +131,10 @@
                     allow="fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
           </div>
           {% endif %}
+          {% if p.sections.competition.text %}
+          <h3>Competition{{ fs(p.sections.competition.founder_stated) }}</h3>
+          {{ body('competition') }}
+          {% endif %}
           {{ agent_for('solution') }}
         </section>
 
@@ -184,6 +188,10 @@
           {{ body('market') }}
           <h3>How it was sized{{ fs(p.sections.market_method.founder_stated) }}</h3>
           {{ body('market_method', 'The sizing method is not stated.') }}
+          {% if p.sections.why_now.text %}
+          <h3>Why now{{ fs(p.sections.why_now.founder_stated) }}</h3>
+          {{ body('why_now') }}
+          {% endif %}
           <h3>Business model{{ fs(p.sections.business_model.founder_stated) }}</h3>
           {{ body('business_model') }}
           {{ agent_for('market') }}

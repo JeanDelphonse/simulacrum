@@ -13,6 +13,11 @@
   .fr-disclaimer { border: 1px solid var(--rule); border-left: 4px solid var(--gold); border-radius: var(--r-ui);
                    background: var(--alt); padding: .85rem 1rem; margin: 0 0 1.5rem; line-height: 1.55; color: var(--ink); }
   .fr-disclaimer b { display: block; margin-bottom: .2rem; }
+  .fr-out { border-top: 1px solid var(--rule); padding: .6rem 0; }
+  .fr-out summary { cursor: pointer; }
+  .fr-out-list { margin: .5rem 0 0; padding-left: 1.1rem; }
+  .fr-out-list li { margin: 0 0 .7rem; line-height: 1.5; }
+  .fr-out-src { display: block; font-size: .85rem; color: var(--mute); overflow-wrap: anywhere; }
   .fr-card { border: 1px solid var(--rule); border-radius: var(--r-panel, 12px); background: #fff; padding: 1.25rem; margin: 0 0 1.25rem; }
   .fr-status { display: flex; gap: .6rem; align-items: center; padding: .75rem 1rem; border-radius: var(--r-ui);
                background: var(--alt); margin: 0 0 1.25rem; }
@@ -278,6 +283,31 @@
     </details>
     {% endfor %}
     </div>
+  </section>
+  {% endif %}
+
+  {% if outside %}
+  <section class="fr-card" aria-labelledby="fr-out-h">
+    <h2 id="fr-out-h">Outside forces</h2>
+    <p class="fr-sub" style="margin-bottom:.8rem">What the watch agents found outside the startup, each with its source. A material change raises a finding above and lowers confidence in the findings that depend on it.</p>
+    {% for g in outside %}
+    <details class="fr-out"{{ ' open' if loop.first }}>
+      <summary><strong>{{ g.label }}</strong> · {{ g['items']|length }} item{{ '' if g['items']|length == 1 else 's' }}{% if g.last_checked %} · last checked {{ g.last_checked.strftime('%d %b %Y') }}{% endif %}</summary>
+      {% if g.kind == 'regulatory' %}<p class="fr-sub" style="margin:.4rem 0"><strong>Information for counsel, not legal advice.</strong></p>{% endif %}
+      <ul class="fr-out-list">
+      {% for it in g['items'] %}
+        <li>
+          {% if g.kind == 'competitor' %}<strong>{{ it.name }}</strong> <span class="fr-pill">{{ it.kind|replace('_', ' ')|capitalize }}</span>{% if it.summary %}<br>{{ it.summary }}{% endif %}{% if it.stronger_at %}<br><em>Stronger at:</em> {{ it.stronger_at }}{% endif %}
+          {% elif g.kind == 'environment' %}<strong>{{ it.signal }}</strong> <span class="fr-pill">{{ it.category|capitalize }}</span> <span class="fr-pill">{{ it.direction|capitalize }}</span> <span class="fr-pill {{ 'sev-high' if it.materiality == 'high' }}">{{ it.materiality|capitalize }} materiality</span>{% if it.assumption %}<br><em>Touches:</em> {{ it.assumption }}{% endif %}
+          {% elif g.kind == 'regulatory' %}<strong>{{ it.title }}</strong> <span class="fr-pill">{{ it.kind|capitalize }}</span>{% if it.jurisdiction %} <span class="fr-pill">{{ it.jurisdiction }}</span>{% endif %}{% if it.requirement %}<br>{{ it.requirement }}{% endif %}{% if it.counsel_question %}<br><em>Ask counsel:</em> {{ it.counsel_question }}{% endif %}
+          {% else %}<strong>{{ it.name }}</strong> <span class="fr-pill">{{ it.category|capitalize }}</span> <span class="fr-pill {{ 'sev-high' if it.risk != 'low' }}">{{ 'Low risk' if it.risk == 'low' else it.risk|replace('_', ' ')|replace('both', 'single source and repricing')|capitalize }}</span>{% if it.used_for %}<br>{{ it.used_for }}{% endif %}{% if it.backup %}<br><em>Backup:</em> {{ it.backup }}{% endif %}
+          {% endif %}
+          <span class="fr-out-src">Source: {% if it.source_url %}<a href="{{ it.source_url }}" rel="noopener nofollow" target="_blank">{{ it.source_title or it.source_url }}</a>{% else %}{{ it.source_ref }}{% endif %}{% if it.source_date %}, {{ it.source_date }}{% endif %}</span>
+        </li>
+      {% endfor %}
+      </ul>
+    </details>
+    {% endfor %}
   </section>
   {% endif %}
 

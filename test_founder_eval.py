@@ -238,7 +238,8 @@ def main():
         summ = artifact('exec_summary', SUMMARY)
         run1 = fes.run(venture(), founder)
         check('the run finishes', run1.status == 'done', run1.status)
-        check('one primary call per (artifact, dimension): 2 x 9 = 18', len(fake.primary()) == 18, len(fake.primary()))
+        check('one primary call per (artifact, dimension): 2 x 13 = 26', len(fake.primary()) == 2 * len(fes.DIMENSIONS),
+              len(fake.primary()))
         retries = [c for c in fake.calls if c[2]]
         check('rejected citations trigger one retry for that call only',
               sorted(retries) == [('pitch_deck', 'market', True), ('pitch_deck', 'problem', True)], retries)
@@ -295,7 +296,7 @@ def main():
               AuditLog.query.filter_by(action='founder_rung_changed', resource_id=V_ID).count() == 1)
         check('artifact_versions records the current versions',
               run1.artifact_versions == {'pitch_deck': 1, 'exec_summary': 1}, run1.artifact_versions)
-        check('the cache holds one row per (artifact, dimension)', FounderEvalCache.query.count() == 18)
+        check('the cache holds one row per (artifact, dimension)', FounderEvalCache.query.count() == 2 * len(fes.DIMENSIONS))
 
         print('\n6. Weights')
         w = fes.weights()
@@ -325,7 +326,7 @@ def main():
         artifact('exec_summary', SUMMARY_V2, version=2)
         run3 = fes.run(venture(), founder)
         new = fake.primary()[before:]
-        check('only the 9 dimensions of the new version are called', len(new) == 9
+        check('only the 13 dimensions of the new version are called', len(new) == len(fes.DIMENSIONS)
               and all(c[0] == 'exec_summary' for c in new), new)
         check('the revised score shows (market: deck 50, summary v2 70 = 60)', run3.scores.get('market') == 60,
               run3.scores)
@@ -333,7 +334,7 @@ def main():
         before = len(fake.primary())
         fes.run(venture(), founder, artifact_ids=[deck.id])
         check('artifact_ids forces a fresh call for that artifact only',
-              len(fake.primary()) - before == 9 and all(c[0] == 'pitch_deck' for c in fake.primary()[before:]))
+              len(fake.primary()) - before == len(fes.DIMENSIONS) and all(c[0] == 'pitch_deck' for c in fake.primary()[before:]))
 
         print('\n9. Preview cut-offs')
         def view():
@@ -556,7 +557,7 @@ def main():
               and EvaluationFinding.query.filter_by(evaluation_run_id=part.id).count() == 0)
         deck2 = VentureArtifact.query.filter_by(venture_id=V_ID, kind='pitch_deck', is_current=True).first()
         check('the answers that did come back are cached',
-              FounderEvalCache.query.filter_by(artifact_id=deck2.id).count() == 8)
+              FounderEvalCache.query.filter_by(artifact_id=deck2.id).count() == len(fes.DIMENSIONS) - 1)
         fake.fail_keys = set()
         before = len(fake.primary())
         ok = fes.run(venture(), founder)

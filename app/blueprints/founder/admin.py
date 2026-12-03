@@ -24,7 +24,7 @@ from app.blueprints.founder import founder_bp
 from app.extensions import db
 
 TABS = (('overview', 'Overview'), ('ventures', 'Ventures'), ('rubric', 'Rubric'), ('readiness', 'Readiness'), ('autonomy', 'Autonomy'),
-        ('caps', 'Caps'), ('targets', 'Targets'), ('pricing', 'Pricing'), ('preview', 'Preview'),
+        ('caps', 'Caps'), ('watch', 'Watch'), ('targets', 'Targets'), ('pricing', 'Pricing'), ('preview', 'Preview'),
         ('investors', 'Investors'), ('names', 'Name checks'), ('counsel', 'Counsel'), ('concierge', 'Concierge'))
 
 SWITCHES = (('founder_track', 'Founder Track', 'The whole track: intake, report, agents, plan and startup pages.'),
@@ -77,6 +77,8 @@ EDITABLE = frozenset((
     'fnd_customer_email', 'fnd_customer_from_address', 'fnd_alert_customer_complaint_pct',
     'fnd_alert_customer_bounce_pct', 'fnd_customer_rate_min_sends', 'fnd_customer_rate_window_days',
     'fnd_csv_max_rows',
+    # Outside forces (sql/084)
+    'fnd_watch_cadence',
 ))
 
 CSV_COLUMNS = ('name', 'firm', 'kind', 'stages', 'check_min', 'check_max', 'sectors', 'geographies', 'apply_url',
