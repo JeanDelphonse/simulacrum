@@ -183,16 +183,16 @@
              Founder Track Walkthrough Video Script.md). #}
           <figure class="ft-video">
             <video id="ftVideo" muted loop playsinline preload="metadata"
-                   poster="{{ url_for('static', filename='media/simisi_founder_60s.jpg') }}"
+                   poster="{{ url_for('static', filename='media/simisi_founder_60s.jpg', v='20261202') }}"
                    aria-label="A 45-second overview of the Founder Track, with captions">
-              <source src="{{ url_for('static', filename='media/simisi_founder_60s.mp4') }}" type="video/mp4">
+              <source src="{{ url_for('static', filename='media/simisi_founder_60s.mp4', v='20261202') }}" type="video/mp4">
             </video>
             <button type="button" class="ft-sound" id="ftSound" aria-pressed="false">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path class="ft-wave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
               <span>Sound on</span>
             </button>
           </figure>
-          <p class="ft-vfull"><button type="button" class="ft-vlink" id="ftFullBtn">&#9654; Watch the full walkthrough (6&nbsp;min)</button></p>
+          <p class="ft-vfull"><button type="button" class="ft-vlink" id="ftFullBtn">&#9654; Watch the full walkthrough (7&nbsp;min)</button></p>
         </div>
       </div>
     </div>
@@ -389,8 +389,8 @@
 </div>
 <dialog class="ft-vmodal" id="ftFullModal" aria-label="Founder Track walkthrough">
   <button type="button" class="ft-vclose" id="ftFullClose" aria-label="Close">&times;</button>
-  <video id="ftFull" controls playsinline preload="none" poster="{{ url_for('static', filename='media/simisi_founder_full.jpg') }}">
-    <source src="{{ url_for('static', filename='media/simisi_founder_full.mp4') }}" type="video/mp4">
+  <video id="ftFull" controls playsinline preload="none" poster="{{ url_for('static', filename='media/simisi_founder_full.jpg', v='20261202') }}">
+    <source src="{{ url_for('static', filename='media/simisi_founder_full.mp4', v='20261202') }}" type="video/mp4">
   </video>
 </dialog>
 <script>

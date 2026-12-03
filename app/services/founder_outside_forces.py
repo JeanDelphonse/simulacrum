@@ -345,10 +345,16 @@ def _raise_findings(venture, kind: str, changes: list, agent_key: str) -> int:
                           EvaluationFinding.dimension.in_(affects),
                           EvaluationFinding.ftype.in_(('strength', 'assumption'))).all())
     made = 0
+    from app.services import founder_registry
+    found_by = (founder_registry.get(agent_key) or {}).get('label') or 'A watch agent'
     for why, row in changes:
-        src = row.get('source_url') or row.get('source_ref') or ''
-        detail = '%s%s' % (why, (' Source: %s%s.' % (src, (' (%s)' % row['source_date'])
-                                                       if row.get('source_date') else '')) if src else '')
+        if row.get('source_url'):
+            src = '%s (%s)' % (row.get('source_title') or row['source_url'], row['source_url'])
+        else:
+            src = fes._ref_label(row.get('source_ref')) or ''
+        detail = 'Found by %s on its latest check.%s' % (
+            found_by, (' Source: %s%s.' % (src, ', ' + row['source_date'] if row.get('source_date') else ''))
+            if src else '')
         c = 0.5
         db.session.add(EvaluationFinding(
             venture_id=venture.id, evaluation_run_id=run.id, artifact_id=None, dimension=dim,
@@ -389,8 +395,14 @@ def view(venture) -> list:
         rows = (Model.query.filter_by(venture_id=venture.id, status='active')
                 .order_by(Model.first_seen_at.asc()).all())
         last = max((r.last_seen_at for r in rows), default=None)
+        from app.services.founder_evaluation_service import _ref_label
+        items = []
+        for r in rows:
+            d = r.to_dict()
+            d['source_label'] = _ref_label(r.source_ref) if r.source_ref else None
+            items.append(d)
         out.append({'kind': kind, 'label': spec['label'], 'agent': spec['agent'],
-                    'items': [r.to_dict() for r in rows], 'last_checked': last})
+                    'items': items, 'last_checked': last})
     return out
 
 

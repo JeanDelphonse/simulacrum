@@ -21,6 +21,8 @@ Produced so far (their working folders are in `.ds_tmp/`; use them as worked exa
 
 The engine in this skill's `engine/` folder is the latest of those, plus a built-in music-intro card and a color-range fix.
 
+**Re-rendering the onboarding, founder or transition video:** their workspaces predate the built-in intro. Render, `publish.py <slug> full`, then run `python .ds_tmp/intro/intro.py <slug>`, which prepends the brand card and shifts the voice, and copy `.ds_tmp/intro/<slug>_full.mp4` over `app/static/media/simisi_<slug>_full.mp4`. Their workspaces also lack `publish.py`; copy it from `engine/`. Run long renders as a detached process (PowerShell `Start-Process`), because a Bash background command is killed at 10 minutes. Camera stops should come from `box(...)` positions, not fixed pixel offsets, so they survive page changes.
+
 ## Rules (learned the hard way)
 
 - **Real screens, fictional data.** Capture the live app's pages, seeded through the real routes and services. Every person, company, email and figure is invented (`*.example` domains). Never use a real user's data.

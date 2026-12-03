@@ -1010,7 +1010,11 @@ def _agent_label(key):
 
 
 def _ref_label(ref):
-    """'pitch_deck@v2' -> 'Pitch deck, version 2'."""
+    """'pitch_deck@v2' -> 'Pitch deck, version 2'; 'web:Nov 2026' (outside
+    forces) -> 'Public source, Nov 2026'."""
+    if (ref or '').startswith('web:'):
+        when = ref[4:].strip()
+        return 'Public source' + (', ' + when if when and when != 'undated' else '')
     m = re.match(r'^([a-z_]+)@v(\d+)$', ref or '')
     if not m:
         return ref
