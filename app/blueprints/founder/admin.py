@@ -89,13 +89,23 @@ INVESTORS_PER_PAGE = 20          # Investors tab directory (?ipage=N)
 INVESTOR_STAGES = (('idea', 'Idea'), ('pre-seed', 'Pre-seed'), ('seed', 'Seed'), ('series-a', 'Series A'))
 
 
+def _investor_kinds() -> list:
+    """Every kind in the directory, for the kind filter: the built-in kinds
+    first, then the others alphabetically."""
+    from app.models.founder import InvestorProfile
+    seen = set()
+    for (kind,) in InvestorProfile.query.with_entities(InvestorProfile.kind).distinct().all():
+        seen.update(k for k in str(kind or '').split(',') if k)
+    return [k for k in InvestorProfile.KINDS if k in seen] + sorted(seen - set(InvestorProfile.KINDS))
+
+
 def _investor_filters(args):
     """(filters, query) for the Investors tab: iq searches name, firm, sectors
     and geographies; ikind, istage, isource and iapps narrow the list."""
     from sqlalchemy import String, cast, or_
     from app.models.founder import InvestorProfile
     f = {'iq': (args.get('iq') or '').strip()[:100],
-         'ikind': args.get('ikind') if args.get('ikind') in InvestorProfile.KINDS else '',
+         'ikind': ' '.join(str(args.get('ikind') or '').split()).lower()[:100],
          'istage': args.get('istage') if args.get('istage') in dict(INVESTOR_STAGES) else '',
          'isource': args.get('isource') if args.get('isource') in InvestorProfile.SOURCES else '',
          'iapps': args.get('iapps') if args.get('iapps') in ('yes', 'no') else ''}
@@ -107,7 +117,11 @@ def _investor_filters(args):
                          cast(InvestorProfile.sectors, String).ilike(like, escape='\\'),
                          cast(InvestorProfile.geographies, String).ilike(like, escape='\\')))
     if f['ikind']:
-        q = q.filter(InvestorProfile.kind.like('%' + f['ikind'] + '%'))
+        k = f['ikind'].replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+        q = q.filter(or_(InvestorProfile.kind == f['ikind'],
+                         InvestorProfile.kind.like(k + ',%', escape='\\'),
+                         InvestorProfile.kind.like('%,' + k, escape='\\'),
+                         InvestorProfile.kind.like('%,' + k + ',%', escape='\\')))
     if f['istage']:
         q = q.filter(cast(InvestorProfile.stages, String).like('%"' + f['istage'] + '"%'))
     if f['isource']:
@@ -268,7 +282,7 @@ def import_investor_csv(text: str, admin_id: str) -> dict:
                 raise ValueError('name is required')
             if len(name) > 200 or len(row.get('firm', '')) > 200:
                 raise ValueError('name and firm are 200 characters at most')
-            kind = InvestorProfile.parse_kinds(row.get('kind'))
+            kind = InvestorProfile.parse_kinds(row.get('kind'), strict=False)   # any kind is accepted
             check_min, check_max = _money_cell(row.get('check_min')), _money_cell(row.get('check_max'))
             if check_min is not None and check_max is not None and check_min > check_max:
                 raise ValueError('check_min is above check_max')
@@ -455,7 +469,7 @@ def admin_page():
         target_labels=TARGET_LABELS, preview_descriptions=PREVIEW_DESCRIPTIONS, pricing=fc.pricing(),
         investors=[_investor_dict(p) for p in investors], inv_total=inv_total, inv_page=inv_page,
         inv_pages=inv_pages, inv_per_page=INVESTORS_PER_PAGE, inv_filters=inv_filters, inv_qs=inv_qs,
-        inv_all=inv_all, inv_kinds=InvestorProfile.KINDS, inv_sources=InvestorProfile.SOURCES,
+        inv_all=inv_all, inv_kinds=_investor_kinds(), inv_sources=InvestorProfile.SOURCES,
         inv_stages=INVESTOR_STAGES, csv_columns=CSV_COLUMNS, name_checks=_name_checks(),
         ventures=_ventures(),
         today=date.today().isoformat(),

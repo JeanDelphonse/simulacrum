@@ -637,32 +637,41 @@ class InvestorProfile(db.Model):
     id = db.Column(db.String(9), primary_key=True, default=generate_pk)
     name = db.Column(db.String(200), nullable=False)
     firm = db.Column(db.String(200), nullable=True)
-    # One or more KINDS, comma-joined in KINDS order, e.g. "investor,accelerator" (sql/085).
-    kind = db.Column(db.String(40), nullable=False, default='investor')
+    # One or more kinds, comma-joined (sql/085, sql/086). The admin CSV import takes
+    # any kind text; KINDS are the ones founders pick from and 'all' expands to.
+    kind = db.Column(db.String(100), nullable=False, default='investor')
+    KIND_MAX = 100
 
     @classmethod
-    def parse_kinds(cls, text) -> str:
+    def parse_kinds(cls, text, strict: bool = True) -> str:
         """'Accelerator; Grant' -> 'accelerator,grant'. Empty -> 'investor';
-        'all' or 'any' -> every kind. Separators: ; , | / and 'and'. Plurals
-        are fine. Raises ValueError on anything else."""
+        'all' or 'any' -> every KIND. Plurals of KINDS are fine.
+        strict (founder form): only KINDS, separated by ; , | / or 'and';
+        raises ValueError on anything else.
+        not strict (admin CSV import): any kind text is kept (lower-cased,
+        spaces tidied), separated by ; , | or /; never raises."""
         import re as _re
-        raw = str(text or '').strip().lower()
+        raw = ' '.join(str(text or '').split()).lower()
         if not raw:
             return 'investor'
         if raw in ('all', 'any', '*', 'all kinds', 'any kind'):
             return ','.join(cls.KINDS)
-        parts = [p.strip() for p in _re.split(r'\s*(?:[;,|/]|\band\b|&)\s*', raw) if p.strip()]
-        picked = set()
+        sep = r'\s*(?:[;,|/]|\band\b|&)\s*' if strict else r'\s*[;,|/]\s*'
+        parts = [p.strip() for p in _re.split(sep, raw) if p.strip()]
+        picked, other = set(), []
         for p in parts:
             p = p[:-1] if p.endswith('s') and p[:-1] in cls.KINDS else p
             if p in ('all', 'any'):
                 picked.update(cls.KINDS)
             elif p in cls.KINDS:
                 picked.add(p)
-            else:
+            elif strict:
                 raise ValueError('kind must be investor, accelerator or grant, several separated by '
                                  'semicolons, or all')
-        return ','.join(k for k in cls.KINDS if k in picked)
+            elif p not in other:
+                other.append(p)
+        out = ','.join([k for k in cls.KINDS if k in picked] + other) or 'investor'
+        return out[:cls.KIND_MAX].rstrip(',')
 
     @staticmethod
     def kind_list(kind) -> list:
@@ -696,7 +705,7 @@ class InvestorTarget(db.Model):
     investor_profile_id = db.Column(db.String(9), nullable=True)
     name = db.Column(db.String(200), nullable=False)
     firm = db.Column(db.String(200), nullable=True)
-    kind = db.Column(db.String(40), nullable=False, default='investor')   # as investor_profile.kind
+    kind = db.Column(db.String(100), nullable=False, default='investor')   # as investor_profile.kind
     fit_reasons = db.Column(db.JSON, nullable=True)
     fit_score = db.Column(db.Float, nullable=True)
     status = db.Column(db.String(12), nullable=False, default='candidate')

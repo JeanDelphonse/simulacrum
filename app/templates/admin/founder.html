@@ -371,8 +371,8 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
     <div class="fa-card">
       <h2>Import the investor directory</h2>
       <p class="fa-note" style="margin:0 0 .5rem">A CSV with a header row. Columns: <code>{{ csv_columns|join(', ') }}</code>. Only <code>name</code> is required.
-        Separate list values (stages, sectors, geographies) with semicolons. <code>kind</code> is investor, accelerator or grant;
-        an entry can be several (<code>investor; accelerator</code>) or <code>all</code>, and is investor when left empty. Amounts are whole dollars (<code>250k</code> and <code>1.5m</code> work).
+        Separate list values (stages, sectors, geographies) with semicolons. <code>kind</code> can be any text, for example investor, accelerator, grant, angel or family office;
+        separate several with semicolons (<code>investor; accelerator</code>). <code>all</code> means investor, accelerator and grant; empty means investor. Amounts are whole dollars (<code>250k</code> and <code>1.5m</code> work).
         A row with the same name and firm as an existing entry updates it.</p>
       <form class="fa-row" id="csvForm">
         <label for="csvFile" class="fa-lbl">CSV file</label>
@@ -389,7 +389,7 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
         <label class="sr" for="iq">Search</label>
         <input type="search" id="iq" name="iq" value="{{ inv_filters.iq }}" placeholder="Search name, firm, sector or region" maxlength="100">
         <label class="sr" for="ikind">Kind</label>
-        <select id="ikind" name="ikind"><option value="">All kinds</option>{% for k in inv_kinds %}<option value="{{ k }}"{{ ' selected' if inv_filters.ikind == k }}>{{ k|capitalize }}</option>{% endfor %}</select>
+        <select id="ikind" name="ikind"><option value="">All kinds</option>{% for k in inv_kinds %}<option value="{{ k }}"{{ ' selected' if inv_filters.ikind == k }}>{{ k|capitalize }}</option>{% endfor %}{% if inv_filters.ikind and inv_filters.ikind not in inv_kinds %}<option value="{{ inv_filters.ikind }}" selected>{{ inv_filters.ikind|capitalize }}</option>{% endif %}</select>
         <label class="sr" for="istage">Stage</label>
         <select id="istage" name="istage"><option value="">All stages</option>{% for k, lbl in inv_stages %}<option value="{{ k }}"{{ ' selected' if inv_filters.istage == k }}>{{ lbl }}</option>{% endfor %}</select>
         <label class="sr" for="isource">Source</label>

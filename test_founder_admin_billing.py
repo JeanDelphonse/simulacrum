@@ -293,7 +293,7 @@ def main():
                     'Leads rounds\n'
                     'Grant Fund,,grant,idea,,,,US,,1,0,\n'
                     ',NoName,investor,,,,,,,,,\n'
-                    'Bad Kind,X,hedgefund,,,,,,,,,\n'
+                    'Any Kind,X,Hedge Fund; Angels,,,,,,,,,\n'
                     'Bad URL,X,investor,,,,,,javascript:alert(1),,,\n'
                     'Bad Range,X,investor,,500k,100k,,,,,,\n')
         login(A_ID)
@@ -301,9 +301,12 @@ def main():
                         data={'file': (io.BytesIO(csv_text.encode('utf-8')), 'inv.csv')},
                         content_type='multipart/form-data')
         body = r.get_json() or {}
-        check('the import adds the valid rows', r.status_code == 200 and body.get('created') == 2, body)
+        check('the import adds the valid rows', r.status_code == 200 and body.get('created') == 3, body)
         check('... and reports each bad row by number', sorted(e['row'] for e in body.get('errors', []))
-              == [4, 5, 6, 7], body.get('errors'))
+              == [4, 6, 7], body.get('errors'))
+        anyk = InvestorProfile.query.filter_by(name='Any Kind').first()
+        check('any kind text is accepted on import (several split on semicolons)',
+              anyk is not None and anyk.kind == 'hedge fund,angels', anyk and anyk.kind)
         ada = InvestorProfile.query.filter_by(name='Ada Ventures').first()
         check('lists, amounts and flags are parsed', ada is not None and ada.stages == ['pre-seed', 'seed']
               and ada.check_min == 100000 and ada.check_max == 1500000 and ada.sectors == ['fintech', 'health']
@@ -314,7 +317,7 @@ def main():
         code, body = api('post', '/api/admin/founder/investors/import',
                          {'csv': 'name,firm,notes\nada ventures,ADA,Updated note\n'})
         check('a matching name + firm updates instead of duplicating', code == 200 and body.get('updated') == 1
-              and body.get('created') == 0 and InvestorProfile.query.filter_by(source='admin').count() == 2, body)
+              and body.get('created') == 0 and InvestorProfile.query.filter_by(source='admin').count() == 3, body)
         db.session.expire_all()
         check('... with the new values', db.session.get(InvestorProfile, ada.id).notes == 'Updated note')
         code, body = api('post', '/api/admin/founder/investors/import', {'csv': 'name,favourite_colour\nA,blue\n'})
@@ -340,7 +343,7 @@ def main():
         InvestorProfile.query.filter_by(name='Same Origin Fund').delete()
         db.session.commit()
         code, body = api('get', '/api/admin/founder/investors')
-        check('the list returns the directory', code == 200 and len(body.get('investors', [])) == 2)
+        check('the list returns the directory', code == 200 and len(body.get('investors', [])) == 3)
         html = (login(A_ID), client.get('/admin/founder?tab=investors').get_data(as_text=True))[1]
         check('the Investors tab lists them', 'ada ventures' in html.lower() and 'Grant Fund' in html)
         fnd_row = InvestorProfile(name='Founder Pick', kind='investor', source='founder', added_by=F_ID)
