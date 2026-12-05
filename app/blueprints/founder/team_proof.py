@@ -343,6 +343,18 @@ def tp_proof_page(venture_id):
                            active='proof')
 
 
+@founder_bp.route('/api/founder/v/<venture_id>/proof/tips')
+@founder_required
+def tp_proof_tips(venture_id):
+    """Proof-form suggestions tailored to this venture; {tips: null} keeps
+    the page's generic ones."""
+    from app.services import founder_proof_tips
+    v, locked = _api_venture(venture_id)
+    if locked:
+        return locked
+    return jsonify({'ok': True, 'tips': founder_proof_tips.get(v)})
+
+
 @founder_bp.route('/api/founder/v/<venture_id>/proof', methods=['GET', 'POST'])
 @founder_required
 def tp_proof_api(venture_id):

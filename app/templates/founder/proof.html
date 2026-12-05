@@ -33,6 +33,18 @@
       border:1px solid var(--rule);border-radius:var(--r-btn);background:#fff;color:var(--ink)}
   .fp-root textarea{min-height:4.2rem;resize:vertical;line-height:1.45}
   .fp-two{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem}
+  .fp-field label,.fp-crit-grid label,.fp-lab{position:relative}
+  .fp-tipbtn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-left:.3rem;padding:0;
+    border-radius:50%;border:1px solid var(--rule);background:#fff;color:var(--ink-2,#334155);font:700 12px/1 inherit;cursor:pointer;vertical-align:1px}
+  .fp-tipbtn:hover,.fp-tipbtn[aria-expanded="true"]{background:var(--ink,#0D1B3E);color:#fff;border-color:var(--ink,#0D1B3E)}
+  .fp-tipbtn:focus-visible{outline:2px solid var(--gold,#C9952A);outline-offset:2px}
+  .fp-tip{position:absolute;z-index:30;left:0;top:calc(100% + 6px);width:min(26rem,86vw);padding:.7rem .85rem;border-radius:10px;
+    background:#0D1B3E;color:#fff;font-weight:400;font-size:.84rem;line-height:1.45;box-shadow:0 12px 28px rgba(13,27,62,.25);text-transform:none;letter-spacing:0}
+  .fp-tip[hidden]{display:none}
+  .fp-tip-t{display:block}
+  .fp-tip-e{display:block;margin:.45rem 0 .15rem;color:#E3B85A;font-weight:600;font-size:.78rem}
+  .fp-tip-l{display:block}
+  .fp-tip-i{display:list-item;list-style:disc;margin:.1rem 0 .1rem 1.1rem}
   .fp-crit{border:1px solid var(--rule);border-radius:10px;padding:.8rem .9rem;margin:0 0 .6rem;background:var(--alt)}
   .fp-crit-grid{display:grid;grid-template-columns:2fr 1fr;gap:.5rem .75rem}
   .fp-crit-grid .wide{grid-column:1/-1}
@@ -114,28 +126,28 @@
   {% macro plan_form(p) %}
   <form id="fp-plan" novalidate>
     {% if p %}<input type="hidden" name="plan_id" value="{{ p.id }}">{% endif %}
-    <div class="fp-field"><label for="fp-customer">Customer <span class="fp-hint">A named company or person who will say yes to this plan.</span></label>
+    <div class="fp-field"><label for="fp-customer">Customer <button type="button" class="fp-tipbtn" data-tip aria-expanded="false" aria-label="Suggestions for Customer">?</button><span class="fp-tip" role="note" data-tip-key="customer" hidden><span class="fp-tip-t">Name one organization and, if you can, the person who will say yes. Not a segment such as "restaurants" or "small businesses".</span><span class="fp-tip-e">For example</span><span class="fp-tip-l"><span class="fp-tip-i">Bay Area Experiences, Dana Lee (Operations Director)</span><span class="fp-tip-i">Casa Lupe restaurant, the owner</span></span></span> <span class="fp-hint">A named company or person who will say yes to this plan.</span></label>
       <input type="text" id="fp-customer" name="customer_name" maxlength="200" value="{{ p.customer_name if p else '' }}"></div>
     <div class="fp-two">
-      <div class="fp-field"><label for="fp-pain">The pain being tested</label>
+      <div class="fp-field"><label for="fp-pain">The pain being tested <button type="button" class="fp-tipbtn" data-tip aria-expanded="false" aria-label="Suggestions for The pain being tested">?</button><span class="fp-tip" role="note" data-tip-key="pain" hidden><span class="fp-tip-t">The problem in the customer's own words: what happens, how often, and who feels it. Describe the problem, not your product.</span><span class="fp-tip-e">For example</span><span class="fp-tip-l"><span class="fp-tip-i">Finding new clients takes hours of cold outreach every week, and most leads go nowhere</span><span class="fp-tip-i">Managers reconcile tips by hand every Monday, and payroll disputes follow</span></span></span></label>
         <textarea id="fp-pain" name="pain">{{ p.pain if p else '' }}</textarea></div>
-      <div class="fp-field"><label for="fp-baseline">Their baseline today <span class="fp-hint">What it costs them now, in their terms.</span></label>
+      <div class="fp-field"><label for="fp-baseline">Their baseline today <button type="button" class="fp-tipbtn" data-tip aria-expanded="false" aria-label="Suggestions for Their baseline today">?</button><span class="fp-tip" role="note" data-tip-key="baseline" hidden><span class="fp-tip-t">What the pain costs them today, as a number with a unit, and where that number comes from. This is what you will beat.</span><span class="fp-tip-e">For example</span><span class="fp-tip-l"><span class="fp-tip-i">About $500 in ads and staff time for each new client (from their last quarter)</span><span class="fp-tip-i">About 4 hours a week of manager time, from their time log</span></span></span> <span class="fp-hint">What it costs them now, in their terms.</span></label>
         <textarea id="fp-baseline" name="baseline">{{ p.baseline if p else '' }}</textarea></div>
     </div>
-    <div class="fp-field"><label for="fp-build">The smallest build that can test it</label>
+    <div class="fp-field"><label for="fp-build">The smallest build that can test it <button type="button" class="fp-tipbtn" data-tip aria-expanded="false" aria-label="Suggestions for The smallest build">?</button><span class="fp-tip" role="note" data-tip-key="build" hidden><span class="fp-tip-t">The least you can build, or do by hand, that would show the result. A spreadsheet, a manual service or a clickable prototype is often enough.</span><span class="fp-tip-e">For example</span><span class="fp-tip-l"><span class="fp-tip-i">We run their outreach for 4 weeks from a shared spreadsheet and our email tool</span><span class="fp-tip-i">We reconcile their tips by hand from POS exports for 30 days</span></span></span></label>
       <textarea id="fp-build" name="smallest_build">{{ p.smallest_build if p else '' }}</textarea></div>
 
-    <p class="fp-lab" id="fp-crit-h">Success criteria <span class="fp-hint">Set them now, before the work starts. Once the customer agrees, they can't change.</span></p>
+    <p class="fp-lab" id="fp-crit-h">Success criteria <button type="button" class="fp-tipbtn" data-tip aria-expanded="false" aria-label="Suggestions for Success criteria">?</button><span class="fp-tip" role="note" data-tip-key="criteria" hidden><span class="fp-tip-t">Pick 1 to 3 results the customer cares about. For each: what is measured, the number today, the number that counts as success, and the record you will both trust.</span><span class="fp-tip-e">For example</span><span class="fp-tip-l"><span class="fp-tip-i">Cost per new client: $500 today, target under $250, from their CRM and ad account</span><span class="fp-tip-i">Hours per week on tip-outs: 4 today, target under 2, from the owner's time log</span></span></span> <span class="fp-hint">Set them now, before the work starts. Once the customer agrees, they can't change.</span></p>
     <div id="fp-crits" aria-labelledby="fp-crit-h">
       {% set crits = (p.success_criteria if p and p.success_criteria else [{}]) %}
       {% for c in crits %}
       <div class="fp-crit" data-crit>
         <div class="fp-crit-grid">
-          <div><label>What is measured</label><input type="text" data-k="metric" maxlength="200" value="{{ c.metric or '' }}" aria-label="What is measured"></div>
-          <div><label>Type</label><select data-k="kind" aria-label="Type of benefit">{% for k, l in proof.kinds %}<option value="{{ k }}" {% if c.kind == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-          <div><label>Baseline value</label><input type="text" data-k="baseline" maxlength="200" value="{{ c.baseline or '' }}" aria-label="Baseline value"></div>
-          <div><label>Target</label><input type="text" data-k="target" maxlength="200" value="{{ c.target or '' }}" aria-label="Target"></div>
-          <div class="wide"><label>How it will be measured</label><input type="text" data-k="how_measured" maxlength="200" value="{{ c.how_measured or '' }}" aria-label="How it will be measured"></div>
+          <div><label>What is measured <button type="button" class="fp-tipbtn" data-tip aria-expanded="false" aria-label="Suggestions for What is measured">?</button><span class="fp-tip" role="note" data-tip-key="metric" hidden><span class="fp-tip-t">One thing you can count, named the way the customer would say it.</span><span class="fp-tip-e">For example</span><span class="fp-tip-l"><span class="fp-tip-i">Time: hours per week spent on outreach</span><span class="fp-tip-i">Cost: cost per new client (CAC)</span><span class="fp-tip-i">Revenue: new bookings per month</span><span class="fp-tip-i">Risk: payroll disputes per month</span></span></span></label><input type="text" data-k="metric" maxlength="200" value="{{ c.metric or '' }}" aria-label="What is measured"></div>
+          <div><label>Type <button type="button" class="fp-tipbtn" data-tip aria-expanded="false" aria-label="Suggestions for Type">?</button><span class="fp-tip" role="note" data-tip-key="kind" hidden><span class="fp-tip-t">The kind of benefit: Time saved, Cost saved, Revenue gained, Risk reduced, or Other.</span><span class="fp-tip-e">For example</span><span class="fp-tip-l"><span class="fp-tip-i">Cost per new client is Cost</span><span class="fp-tip-i">Bookings per month is Revenue</span></span></span></label><select data-k="kind" aria-label="Type of benefit">{% for k, l in proof.kinds %}<option value="{{ k }}" {% if c.kind == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+          <div><label>Baseline value <button type="button" class="fp-tipbtn" data-tip aria-expanded="false" aria-label="Suggestions for Baseline value">?</button><span class="fp-tip" role="note" data-tip-key="cbaseline" hidden><span class="fp-tip-t">The number today, with its unit. Not the name of the metric.</span><span class="fp-tip-e">For example</span><span class="fp-tip-l"><span class="fp-tip-i">$500 per new client</span><span class="fp-tip-i">4.1 hours a week</span><span class="fp-tip-i">2 disputes a month</span></span></span></label><input type="text" data-k="baseline" maxlength="200" value="{{ c.baseline or '' }}" aria-label="Baseline value"></div>
+          <div><label>Target <button type="button" class="fp-tipbtn" data-tip aria-expanded="false" aria-label="Suggestions for Target">?</button><span class="fp-tip" role="note" data-tip-key="target" hidden><span class="fp-tip-t">The number that counts as success, set before the test starts and in the same unit as the baseline.</span><span class="fp-tip-e">For example</span><span class="fp-tip-l"><span class="fp-tip-i">under $250 per new client</span><span class="fp-tip-i">under 2 hours a week</span><span class="fp-tip-i">zero disputes</span></span></span></label><input type="text" data-k="target" maxlength="200" value="{{ c.target or '' }}" aria-label="Target"></div>
+          <div class="wide"><label>How it will be measured <button type="button" class="fp-tipbtn" data-tip aria-expanded="false" aria-label="Suggestions for How it will be measured">?</button><span class="fp-tip" role="note" data-tip-key="how" hidden><span class="fp-tip-t">The record you will both trust, and who keeps it.</span><span class="fp-tip-e">For example</span><span class="fp-tip-l"><span class="fp-tip-i">Their CRM report of new clients and ad spend for the 4 weeks</span><span class="fp-tip-i">The owner's weekly time log</span><span class="fp-tip-i">Payroll records for the month</span></span></span></label><input type="text" data-k="how_measured" maxlength="200" value="{{ c.how_measured or '' }}" aria-label="How it will be measured"></div>
         </div>
       </div>
       {% endfor %}
@@ -143,15 +155,15 @@
     <button type="button" class="btn sm btn-ghost" id="fp-add-crit">Add a criterion</button>
 
     <div class="fp-two" style="margin-top:1rem">
-      <div class="fp-field"><label for="fp-duration">Duration</label>
+      <div class="fp-field"><label for="fp-duration">Duration <button type="button" class="fp-tipbtn" data-tip aria-expanded="false" aria-label="Suggestions for Duration">?</button><span class="fp-tip" role="note" data-tip-key="duration" hidden><span class="fp-tip-t">Long enough to see a real result, short enough to keep momentum. Say when the clock starts.</span><span class="fp-tip-e">For example</span><span class="fp-tip-l"><span class="fp-tip-i">4 weeks from the day we get CRM access</span><span class="fp-tip-i">30 days, starting the first Monday of the month</span></span></span></label>
         <input type="text" id="fp-duration" name="duration" maxlength="100" placeholder="For example: 4 weeks" value="{{ p.duration if p else '' }}"></div>
       <div></div>
-      <div class="fp-field"><label for="fp-pf">What you provide <span class="fp-hint">One item per line.</span></label>
+      <div class="fp-field"><label for="fp-pf">What you provide <button type="button" class="fp-tipbtn" data-tip aria-expanded="false" aria-label="Suggestions for What you provide">?</button><span class="fp-tip" role="note" data-tip-key="provides_f" hidden><span class="fp-tip-t">What you will do or deliver, one item per line.</span><span class="fp-tip-e">For example</span><span class="fp-tip-l"><span class="fp-tip-i">Setup and onboarding</span><span class="fp-tip-i">Running the outreach each week</span><span class="fp-tip-i">A weekly results summary</span></span></span> <span class="fp-hint">One item per line.</span></label>
         <textarea id="fp-pf" name="provides_founder">{{ (p.provides.founder or [])|join('\n') if p else '' }}</textarea></div>
-      <div class="fp-field"><label for="fp-pc">What the customer provides <span class="fp-hint">One item per line.</span></label>
+      <div class="fp-field"><label for="fp-pc">What the customer provides <button type="button" class="fp-tipbtn" data-tip aria-expanded="false" aria-label="Suggestions for What the customer provides">?</button><span class="fp-tip" role="note" data-tip-key="provides_c" hidden><span class="fp-tip-t">What you need from them, one item per line. Keep it small: access, data and a little time.</span><span class="fp-tip-e">For example</span><span class="fp-tip-l"><span class="fp-tip-i">Read-only access to their CRM</span><span class="fp-tip-i">Their current numbers for the baseline</span><span class="fp-tip-i">30 minutes a week with the decision-maker</span></span></span> <span class="fp-hint">One item per line.</span></label>
         <textarea id="fp-pc" name="provides_customer">{{ (p.provides.customer or [])|join('\n') if p else '' }}</textarea></div>
     </div>
-    <div class="fp-field"><label for="fp-success">What happens on success <span class="fp-hint">The pilot price or next commitment, agreed up front.</span></label>
+    <div class="fp-field"><label for="fp-success">What happens on success <button type="button" class="fp-tipbtn" data-tip aria-expanded="false" aria-label="Suggestions for What happens on success">?</button><span class="fp-tip" role="note" data-tip-key="success" hidden><span class="fp-tip-t">What the customer commits to if the criteria are met, agreed before the test. This is what turns a good result into a paying customer.</span><span class="fp-tip-e">For example</span><span class="fp-tip-l"><span class="fp-tip-i">Continue on a paid monthly plan at the agreed price</span><span class="fp-tip-i">A paid 3-month pilot</span><span class="fp-tip-i">An introduction to their two other locations</span></span></span> <span class="fp-hint">The pilot price or next commitment, agreed up front.</span></label>
       <textarea id="fp-success" name="on_success">{{ p.on_success if p else '' }}</textarea></div>
     <div class="fp-actions">
       <button type="submit" class="btn primary">Save draft</button>
@@ -303,12 +315,66 @@
   }
   function lines(v) { return (v || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean); }
 
+  // Field suggestions: the ? button toggles the panel right after it.
+  function closeTips(except) {
+    document.querySelectorAll('[data-tip][aria-expanded="true"]').forEach(function (b) {
+      if (b === except) return;
+      b.setAttribute('aria-expanded', 'false');
+      if (b.nextElementSibling) b.nextElementSibling.hidden = true;
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-tip]');
+    if (b) {
+      e.preventDefault();
+      var open = b.getAttribute('aria-expanded') === 'true';
+      closeTips(b);
+      b.setAttribute('aria-expanded', open ? 'false' : 'true');
+      var panel = b.nextElementSibling;
+      panel.hidden = open;
+      panel.style.left = ''; panel.style.right = '';
+      if (!open && panel.getBoundingClientRect().right > (window.innerWidth || 0) - 8) { panel.style.left = 'auto'; panel.style.right = '0'; }
+      return;
+    }
+    if (!(e.target.closest && e.target.closest('.fp-tip'))) closeTips();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var b = document.querySelector('[data-tip][aria-expanded="true"]');
+    if (b) { closeTips(); b.focus(); }
+  });
+
+  // Tailored suggestions: replace the generic ones when SimiSI has written
+  // suggestions for this venture (cached; written once per change of evidence).
+  var TIPS = null;
+  function applyTips(root) {
+    if (!TIPS) return;
+    (root || document).querySelectorAll('[data-tip-key]').forEach(function (panel) {
+      var t = TIPS[panel.getAttribute('data-tip-key')];
+      if (!t || !t.text || !t.examples || !t.examples.length) return;
+      panel.textContent = '';
+      var a = document.createElement('span'); a.className = 'fp-tip-t'; a.textContent = t.text; panel.appendChild(a);
+      var h = document.createElement('span'); h.className = 'fp-tip-e'; h.textContent = 'For example, for ' + {{ venture.name|tojson }}; panel.appendChild(h);
+      var l = document.createElement('span'); l.className = 'fp-tip-l';
+      t.examples.forEach(function (x) { var i = document.createElement('span'); i.className = 'fp-tip-i'; i.textContent = x; l.appendChild(i); });
+      panel.appendChild(l);
+    });
+  }
+  if (document.querySelector('[data-tip-key]')) {
+    fetch('/api/founder/v/{{ venture.id }}/proof/tips', {credentials: 'same-origin'})
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (d) { if (d && d.tips) { TIPS = d.tips; applyTips(); } })
+      .catch(function () {});
+  }
+
   var add = document.getElementById('fp-add-crit');
   if (add) add.addEventListener('click', function () {
     var box = document.getElementById('fp-crits');
     var rows = box.querySelectorAll('[data-crit]');
     if (rows.length >= {{ proof.criteria_max }}) return;
     var copy = rows[rows.length - 1].cloneNode(true);
+    copy.querySelectorAll('[data-tip]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); b.nextElementSibling.hidden = true; });
+    applyTips(copy);
     var inputs = copy.querySelectorAll('input');
     for (var i = 0; i < inputs.length; i++) inputs[i].value = '';
     box.appendChild(copy);

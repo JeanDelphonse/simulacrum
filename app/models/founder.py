@@ -59,6 +59,7 @@ class FounderVenture(db.Model):
     checkin_cadence_days = db.Column(db.Integer, nullable=True)
     customer_paused_at = db.Column(db.DateTime, nullable=True)       # sql/080: customer email paused
     customer_paused_reason = db.Column(db.String(300), nullable=True)
+    proof_tips = db.Column(db.JSON, nullable=True)   # sql/088: tailored proof-form suggestions {key, tips, at}
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
