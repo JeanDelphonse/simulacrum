@@ -391,7 +391,7 @@ def targets(venture) -> list:
 
 def _features(t, profiles: dict) -> set:
     p = profiles.get(t.investor_profile_id)
-    out = {'kind:' + (t.kind or 'investor')}
+    out = {'kind:' + k for k in str(t.kind or 'investor').split(',') if k}
     if p is not None:
         out |= {'stage:' + s for s in _lower_list(p.stages)}
         out |= {'sector:' + s for s in _lower_list(p.sectors)}
@@ -487,9 +487,10 @@ def add_investor(venture, user, data: dict):
         raise InvestorError('Give the investor or program a name.')
     if len(name) > 200 or len(firm or '') > 200:
         raise InvestorError('Name and firm are 200 characters at most.')
-    kind = (data.get('kind') or 'investor').strip().lower()
-    if kind not in InvestorProfile.KINDS:
-        raise InvestorError('Kind is investor, accelerator or grant.')
+    try:
+        kind = InvestorProfile.parse_kinds(data.get('kind'))
+    except ValueError:
+        raise InvestorError('Kind is investor, accelerator or grant (or several).')
     url = (data.get('apply_url') or '').strip()
     if url and (not re.match(r'^https?://\S+$', url, re.I) or len(url) > 500):
         raise InvestorError('The application link must start with http:// or https://.')
@@ -811,7 +812,7 @@ def draft_intro(venture, path, user):
     prompt = ('<founder>%s</founder>\n<venture_facts>%s</venture_facts>\n<target kind="%s">%s</target>\n\n'
               'Draft a short note from the founder asking a contact who knows people at the target to make an '
               'introduction, and a forwardable blurb (under 120 words) about the company.'
-              % (founder, json.dumps(facts, sort_keys=True), target.kind, who))
+              % (founder, json.dumps(facts, sort_keys=True), (target.kind or '').replace(',', ', '), who))
     system = ('You draft warm-introduction requests for a startup founder on SimiSI. The founder reviews and '
               'approves every message before it goes out under their name.\n' + _rules() +
               '\n- Address the connector only as {first_name}. You are not told who they are.')
@@ -903,7 +904,7 @@ def draft_application(venture, target, user) -> dict:
         docs.append((art, text))
     corpus = _squash('\n'.join(t for _a, t in docs))
     prompt = ('<program kind="%s">%s</program>\n<venture_facts>%s</venture_facts>\n%s\n<questions>\n%s\n</questions>'
-              % (p.kind, p.firm or p.name, json.dumps(venture_facts(venture), sort_keys=True),
+              % ((p.kind or '').replace(',', ', '), p.firm or p.name, json.dumps(venture_facts(venture), sort_keys=True),
                  '\n'.join('<document kind="%s" version="%d">\n%s\n</document>' % (a.kind, a.version, t)
                            for a, t in docs),
                  '\n'.join('- ' + q for q in questions)))

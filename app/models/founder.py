@@ -637,7 +637,40 @@ class InvestorProfile(db.Model):
     id = db.Column(db.String(9), primary_key=True, default=generate_pk)
     name = db.Column(db.String(200), nullable=False)
     firm = db.Column(db.String(200), nullable=True)
-    kind = db.Column(db.String(12), nullable=False, default='investor')
+    # One or more KINDS, comma-joined in KINDS order, e.g. "investor,accelerator" (sql/085).
+    kind = db.Column(db.String(40), nullable=False, default='investor')
+
+    @classmethod
+    def parse_kinds(cls, text) -> str:
+        """'Accelerator; Grant' -> 'accelerator,grant'. Empty -> 'investor';
+        'all' or 'any' -> every kind. Separators: ; , | / and 'and'. Plurals
+        are fine. Raises ValueError on anything else."""
+        import re as _re
+        raw = str(text or '').strip().lower()
+        if not raw:
+            return 'investor'
+        if raw in ('all', 'any', '*', 'all kinds', 'any kind'):
+            return ','.join(cls.KINDS)
+        parts = [p.strip() for p in _re.split(r'\s*(?:[;,|/]|\band\b|&)\s*', raw) if p.strip()]
+        picked = set()
+        for p in parts:
+            p = p[:-1] if p.endswith('s') and p[:-1] in cls.KINDS else p
+            if p in ('all', 'any'):
+                picked.update(cls.KINDS)
+            elif p in cls.KINDS:
+                picked.add(p)
+            else:
+                raise ValueError('kind must be investor, accelerator or grant, several separated by '
+                                 'semicolons, or all')
+        return ','.join(k for k in cls.KINDS if k in picked)
+
+    @staticmethod
+    def kind_list(kind) -> list:
+        return [k for k in str(kind or 'investor').split(',') if k]
+
+    @staticmethod
+    def kind_label(kind) -> str:
+        return ', '.join(InvestorProfile.kind_list(kind))
     stages = db.Column(db.JSON, nullable=True)
     check_min = db.Column(db.BigInteger, nullable=True)         # whole USD
     check_max = db.Column(db.BigInteger, nullable=True)
@@ -663,7 +696,7 @@ class InvestorTarget(db.Model):
     investor_profile_id = db.Column(db.String(9), nullable=True)
     name = db.Column(db.String(200), nullable=False)
     firm = db.Column(db.String(200), nullable=True)
-    kind = db.Column(db.String(12), nullable=False, default='investor')
+    kind = db.Column(db.String(40), nullable=False, default='investor')   # as investor_profile.kind
     fit_reasons = db.Column(db.JSON, nullable=True)
     fit_score = db.Column(db.Float, nullable=True)
     status = db.Column(db.String(12), nullable=False, default='candidate')

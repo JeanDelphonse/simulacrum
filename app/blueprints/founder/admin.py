@@ -107,7 +107,7 @@ def _investor_filters(args):
                          cast(InvestorProfile.sectors, String).ilike(like, escape='\\'),
                          cast(InvestorProfile.geographies, String).ilike(like, escape='\\')))
     if f['ikind']:
-        q = q.filter(InvestorProfile.kind == f['ikind'])
+        q = q.filter(InvestorProfile.kind.like('%' + f['ikind'] + '%'))
     if f['istage']:
         q = q.filter(cast(InvestorProfile.stages, String).like('%"' + f['istage'] + '"%'))
     if f['isource']:
@@ -268,9 +268,7 @@ def import_investor_csv(text: str, admin_id: str) -> dict:
                 raise ValueError('name is required')
             if len(name) > 200 or len(row.get('firm', '')) > 200:
                 raise ValueError('name and firm are 200 characters at most')
-            kind = (row.get('kind') or 'investor').lower()
-            if kind not in InvestorProfile.KINDS:
-                raise ValueError('kind must be one of: ' + ', '.join(InvestorProfile.KINDS))
+            kind = InvestorProfile.parse_kinds(row.get('kind'))
             check_min, check_max = _money_cell(row.get('check_min')), _money_cell(row.get('check_max'))
             if check_min is not None and check_max is not None and check_min > check_max:
                 raise ValueError('check_min is above check_max')

@@ -139,7 +139,7 @@
             <li class="iv-item {{ 'suggested' if cal.suggestion and cal.suggestion.id == t.id }}" data-target="{{ t.id }}">
               <div>
                 <div><span class="iv-name">{{ t.name }}</span>{% if t.firm and t.firm != t.name %} · {{ t.firm }}{% endif %}
-                  <span class="iv-pill">{{ t.kind }}</span>
+                  <span class="iv-pill">{{ t.kind|replace(',', ', ') }}</span>
                   <span class="iv-pill {{ t.status }}">{{ 'to calibrate' if t.status == 'calibration' else t.status }}</span>
                   {% if cal.suggestion and cal.suggestion.id == t.id %}<span class="iv-pill on">suggested next</span>{% endif %}
                   {% if p and p.source == 'founder' %}<span class="iv-pill">added by you</span>{% endif %}

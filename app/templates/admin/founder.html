@@ -371,7 +371,8 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
     <div class="fa-card">
       <h2>Import the investor directory</h2>
       <p class="fa-note" style="margin:0 0 .5rem">A CSV with a header row. Columns: <code>{{ csv_columns|join(', ') }}</code>. Only <code>name</code> is required.
-        Separate list values (stages, sectors, geographies) with semicolons. Amounts are whole dollars (<code>250k</code> and <code>1.5m</code> work).
+        Separate list values (stages, sectors, geographies) with semicolons. <code>kind</code> is investor, accelerator or grant;
+        an entry can be several (<code>investor; accelerator</code>) or <code>all</code>, and is investor when left empty. Amounts are whole dollars (<code>250k</code> and <code>1.5m</code> work).
         A row with the same name and firm as an existing entry updates it.</p>
       <form class="fa-row" id="csvForm">
         <label for="csvFile" class="fa-lbl">CSV file</label>
@@ -406,7 +407,7 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
         <tbody>
         {% for p in investors %}
         <tr data-investor="{{ p.id }}"><td>{% if p.apply_url %}<a class="link" href="{{ p.apply_url }}" rel="noopener noreferrer" target="_blank">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</td>
-          <td>{{ p.firm }}</td><td>{{ p.kind }}</td><td>{{ p.stages|join(', ') }}</td>
+          <td>{{ p.firm }}</td><td>{{ p.kind|replace(',', ', ') }}</td><td>{{ p.stages|join(', ') }}</td>
           <td>{% if p.check_min or p.check_max %}${{ '{:,}'.format(p.check_min or 0) }}–${{ '{:,}'.format(p.check_max or 0) }}{% endif %}</td>
           <td>{{ 'Accepts' if p.accepts_applications else '—' }}{{ ' · auto-submit' if p.auto_submit_allowed }}</td>
           <td>{{ p.source }}</td>
