@@ -82,7 +82,28 @@ EDITABLE = frozenset((
 ))
 
 CSV_COLUMNS = ('name', 'firm', 'kind', 'stages', 'check_min', 'check_max', 'sectors', 'geographies', 'apply_url',
-               'accepts_applications', 'auto_submit_allowed', 'notes')
+               'accepts_applications', 'auto_submit_allowed', 'notes', 'contact_name', 'contact_email',
+               'contact_phone')
+_PHONE_RE = re.compile(r'^\+?[0-9 ().\-]{6,30}(?:\s*(?:x|ext\.?)\s*[0-9]{1,6})?$', re.I)
+
+
+def clean_contact(name, email, phone) -> dict:
+    """The investor's direct contact, checked. Empty values clear a field.
+    Raises ValueError with a message for the admin."""
+    from utils.validators import ValidationError, validate_email
+    name = ' '.join(str(name or '').split())
+    email = str(email or '').strip()
+    phone = ' '.join(str(phone or '').split())
+    if len(name) > 200:
+        raise ValueError('contact name is 200 characters at most')
+    if email:
+        try:
+            email = validate_email(email, allow_disposable=True)
+        except ValidationError:
+            raise ValueError('contact email is not a valid email address')
+    if phone and (len(phone) > 40 or not _PHONE_RE.match(phone)):
+        raise ValueError('contact phone should be digits, spaces, + ( ) - or an extension')
+    return {'contact_name': name or None, 'contact_email': email or None, 'contact_phone': phone or None}
 CSV_MAX_ROWS = 5000
 CSV_MAX_BYTES = 2 * 1024 * 1024
 INVESTORS_PER_PAGE = 20          # Investors tab directory (?ipage=N)
@@ -114,6 +135,8 @@ def _investor_filters(args):
         like = '%' + f['iq'].replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
         q = q.filter(or_(InvestorProfile.name.ilike(like, escape='\\'),
                          InvestorProfile.firm.ilike(like, escape='\\'),
+                         InvestorProfile.contact_name.ilike(like, escape='\\'),
+                         InvestorProfile.contact_email.ilike(like, escape='\\'),
                          cast(InvestorProfile.sectors, String).ilike(like, escape='\\'),
                          cast(InvestorProfile.geographies, String).ilike(like, escape='\\')))
     if f['ikind']:
@@ -297,6 +320,9 @@ def import_investor_csv(text: str, admin_id: str) -> dict:
                         apply_url=url or None, accepts_applications=_bool_cell(row.get('accepts_applications')),
                         auto_submit_allowed=_bool_cell(row.get('auto_submit_allowed')),
                         notes=(row.get('notes') or '')[:5000] or None)
+            # Contact columns only change what the file provides (an empty cell clears it).
+            contact = clean_contact(row.get('contact_name'), row.get('contact_email'), row.get('contact_phone'))
+            vals.update({k: v for k, v in contact.items() if k in header})
         except ValueError as exc:
             errors.append({'row': n, 'message': str(exc)})
             continue
@@ -322,7 +348,8 @@ def _investor_dict(p) -> dict:
             'check_min': p.check_min, 'check_max': p.check_max, 'sectors': p.sectors or [],
             'geographies': p.geographies or [], 'apply_url': p.apply_url or '',
             'accepts_applications': bool(p.accepts_applications), 'auto_submit_allowed': bool(p.auto_submit_allowed),
-            'source': p.source}
+            'source': p.source, 'contact_name': p.contact_name or '', 'contact_email': p.contact_email or '',
+            'contact_phone': p.contact_phone or ''}
 
 
 # ── Page ─────────────────────────────────────────────────────────────────────
@@ -643,6 +670,30 @@ def api_admin_investors_import():
         db.session.rollback()
         return _err('The CSV could not be read: %s' % exc)
     return jsonify(result)
+
+
+@founder_bp.route('/api/admin/founder/investors/<investor_id>/contact', methods=['PUT'])
+@admin_api
+def api_admin_investor_contact(investor_id):
+    """Set the investor's direct contact {contact_name, contact_email,
+    contact_phone}; an empty value clears that field."""
+    from app.models.audit_log import AuditLog
+    from app.models.founder import InvestorProfile
+    p = InvestorProfile.query.get(investor_id)
+    if p is None:
+        return _err('Not found.', 404)
+    d = request.get_json(silent=True) or {}
+    try:
+        contact = clean_contact(d.get('contact_name'), d.get('contact_email'), d.get('contact_phone'))
+    except ValueError as exc:
+        msg = str(exc)
+        return _err(msg[:1].upper() + msg[1:] + '.')
+    for k, v in contact.items():
+        setattr(p, k, v)
+    AuditLog.log('founder_investor_contact', user_id=current_user.id, resource_id=p.id,
+                 metadata={'name': p.name, 'fields': sorted(k for k, v in contact.items() if v)})
+    db.session.commit()
+    return jsonify({'investor': _investor_dict(p)})
 
 
 @founder_bp.route('/api/admin/founder/investors/<investor_id>', methods=['DELETE'])

@@ -15,6 +15,10 @@
 .fa-tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: .55rem .7rem; font: inherit;
   font-size: 14px; color: var(--ink-2); cursor: pointer; margin-bottom: -1px; }
 .fa-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--gold); font-weight: 600; }
+.fa-contact span, .fa-contact a { display: block; overflow-wrap: anywhere; }
+.fa-cform { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: .4rem; align-items: end; }
+.fa-cform label { display: grid; gap: .2rem; font-size: 13px; }
+@media (max-width: 760px) { .fa-cform { grid-template-columns: 1fr; } }
 .fa-filter { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: 0 0 .7rem; }
 .fa-filter input[type=search] { flex: 1 1 16rem; min-width: 12rem; }
 .fa-pager { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .8rem; }
@@ -373,7 +377,8 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
       <p class="fa-note" style="margin:0 0 .5rem">A CSV with a header row. Columns: <code>{{ csv_columns|join(', ') }}</code>. Only <code>name</code> is required.
         Separate list values (stages, sectors, geographies) with semicolons. <code>kind</code> can be any text, for example investor, accelerator, grant, angel or family office;
         separate several with semicolons (<code>investor; accelerator</code>). <code>all</code> means investor, accelerator and grant; empty means investor. Amounts are whole dollars (<code>250k</code> and <code>1.5m</code> work).
-        A row with the same name and firm as an existing entry updates it.</p>
+        A row with the same name and firm as an existing entry updates it. <code>contact_name</code>, <code>contact_email</code> and
+        <code>contact_phone</code> are the investor's direct contact; they are only shown here, to admins.</p>
       <form class="fa-row" id="csvForm">
         <label for="csvFile" class="fa-lbl">CSV file</label>
         <input type="file" id="csvFile" accept=".csv,text/csv" required>
@@ -403,7 +408,7 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
       {% endif %}
       {% if investors %}
       <div class="fa-scroll"><table class="fa-t">
-        <thead><tr><th scope="col">Name</th><th scope="col">Firm</th><th scope="col">Kind</th><th scope="col">Stages</th><th scope="col">Check size</th><th scope="col">Applications</th><th scope="col">Source</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col">Name</th><th scope="col">Firm</th><th scope="col">Kind</th><th scope="col">Stages</th><th scope="col">Check size</th><th scope="col">Applications</th><th scope="col">Source</th><th scope="col">Direct contact</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
         <tbody>
         {% for p in investors %}
         <tr data-investor="{{ p.id }}"><td>{% if p.apply_url %}<a class="link" href="{{ p.apply_url }}" rel="noopener noreferrer" target="_blank">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</td>
@@ -411,7 +416,14 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
           <td>{% if p.check_min or p.check_max %}${{ '{:,}'.format(p.check_min or 0) }}–${{ '{:,}'.format(p.check_max or 0) }}{% endif %}</td>
           <td>{{ 'Accepts' if p.accepts_applications else '—' }}{{ ' · auto-submit' if p.auto_submit_allowed }}</td>
           <td>{{ p.source }}</td>
-          <td>{% if p.source == 'admin' %}<button class="btn sm btn-ghost" type="button" data-del aria-label="Delete {{ p.name }}">Delete</button>{% endif %}</td></tr>
+          <td class="fa-contact" data-contact data-cname="{{ p.contact_name }}" data-cemail="{{ p.contact_email }}" data-cphone="{{ p.contact_phone }}">
+            {%- if p.contact_name or p.contact_email or p.contact_phone -%}
+              {% if p.contact_name %}<span>{{ p.contact_name }}</span>{% endif %}
+              {% if p.contact_email %}<a class="link" href="mailto:{{ p.contact_email }}">{{ p.contact_email }}</a>{% endif %}
+              {% if p.contact_phone %}<a class="link" href="tel:{{ p.contact_phone|replace(' ', '') }}">{{ p.contact_phone }}</a>{% endif %}
+            {%- else -%}<span class="fa-note">None</span>{%- endif -%}</td>
+          <td style="white-space:nowrap"><button class="btn sm" type="button" data-contact-edit aria-label="Edit the direct contact for {{ p.name }}">{{ 'Edit contact' if (p.contact_name or p.contact_email or p.contact_phone) else 'Add contact' }}</button>
+            {% if p.source == 'admin' %}<button class="btn sm btn-ghost" type="button" data-del aria-label="Delete {{ p.name }}">Delete</button>{% endif %}</td></tr>
         {% endfor %}
         </tbody>
       </table></div>
@@ -593,6 +605,46 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
       if (d.created || d.updated) setTimeout(function () { location.reload(); }, 1200);
     }).catch(function (err) { say(msg, err.message, true); });
   });
+  // Direct contact: inline editor under the row
+  function contactHtml(d) {
+    var e = function (s) { return String(s || '').replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
+    var out = '';
+    if (d.contact_name) out += '<span>' + e(d.contact_name) + '</span>';
+    if (d.contact_email) out += '<a class="link" href="mailto:' + e(d.contact_email) + '">' + e(d.contact_email) + '</a>';
+    if (d.contact_phone) out += '<a class="link" href="tel:' + e(d.contact_phone.replace(/\s/g, '')) + '">' + e(d.contact_phone) + '</a>';
+    return out || '<span class="fa-note">None</span>';
+  }
+  document.querySelectorAll('[data-contact-edit]').forEach(function (b) { b.onclick = function () {
+    var tr = b.closest('[data-investor]'), cell = tr.querySelector('[data-contact]');
+    var open = tr.nextElementSibling && tr.nextElementSibling.hasAttribute('data-contact-row');
+    if (open) { tr.nextElementSibling.remove(); return; }
+    var row = document.createElement('tr'); row.setAttribute('data-contact-row', '');
+    var td = document.createElement('td'); td.colSpan = tr.children.length;
+    td.innerHTML = '<form class="fa-cform"><label>Contact name<input name="contact_name" maxlength="200"></label>' +
+      '<label>Email<input name="contact_email" type="email" maxlength="255"></label>' +
+      '<label>Phone<input name="contact_phone" type="tel" maxlength="40"></label>' +
+      '<div><button class="btn primary sm" type="submit">Save</button> <button class="btn sm btn-ghost" type="button" data-cancel>Cancel</button> ' +
+      '<span class="fa-msg" role="status"></span></div></form>';
+    row.appendChild(td); tr.after(row);
+    var f = td.querySelector('form');
+    f.contact_name.value = cell.dataset.cname || ''; f.contact_email.value = cell.dataset.cemail || ''; f.contact_phone.value = cell.dataset.cphone || '';
+    f.contact_name.focus();
+    td.querySelector('[data-cancel]').onclick = function () { row.remove(); b.focus(); };
+    f.onsubmit = function (ev) {
+      ev.preventDefault();
+      var msg = f.querySelector('.fa-msg');
+      call('/api/admin/founder/investors/' + tr.dataset.investor + '/contact',
+           { contact_name: f.contact_name.value, contact_email: f.contact_email.value, contact_phone: f.contact_phone.value }, 'PUT')
+        .then(function (d) {
+          var p = d.investor;
+          cell.dataset.cname = p.contact_name; cell.dataset.cemail = p.contact_email; cell.dataset.cphone = p.contact_phone;
+          cell.innerHTML = contactHtml(p);
+          b.textContent = (p.contact_name || p.contact_email || p.contact_phone) ? 'Edit contact' : 'Add contact';
+          row.remove(); b.focus();
+        }).catch(function (e) { say(msg, e.message, true); });
+    };
+  }; });
+
   document.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () {
     var tr = b.closest('[data-investor]');
     if (!confirm('Delete this investor from the directory?')) return;

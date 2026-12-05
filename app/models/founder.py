@@ -689,6 +689,11 @@ class InvestorProfile(db.Model):
     accepts_applications = db.Column(db.Boolean, nullable=False, default=False)
     auto_submit_allowed = db.Column(db.Boolean, nullable=False, default=False)
     notes = db.Column(db.Text, nullable=True)
+    # Direct contact at the investor (sql/087). Admin-only: never copied to a
+    # founder's target list or shown outside /admin/founder.
+    contact_name = db.Column(db.String(200), nullable=True)
+    contact_email = db.Column(db.String(255), nullable=True)
+    contact_phone = db.Column(db.String(40), nullable=True)
     source = db.Column(db.String(8), nullable=False, default='admin')
     added_by = db.Column(db.String(9), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
