@@ -85,6 +85,36 @@ CSV_COLUMNS = ('name', 'firm', 'kind', 'stages', 'check_min', 'check_max', 'sect
                'accepts_applications', 'auto_submit_allowed', 'notes')
 CSV_MAX_ROWS = 5000
 CSV_MAX_BYTES = 2 * 1024 * 1024
+INVESTORS_PER_PAGE = 20          # Investors tab directory (?ipage=N)
+INVESTOR_STAGES = (('idea', 'Idea'), ('pre-seed', 'Pre-seed'), ('seed', 'Seed'), ('series-a', 'Series A'))
+
+
+def _investor_filters(args):
+    """(filters, query) for the Investors tab: iq searches name, firm, sectors
+    and geographies; ikind, istage, isource and iapps narrow the list."""
+    from sqlalchemy import String, cast, or_
+    from app.models.founder import InvestorProfile
+    f = {'iq': (args.get('iq') or '').strip()[:100],
+         'ikind': args.get('ikind') if args.get('ikind') in InvestorProfile.KINDS else '',
+         'istage': args.get('istage') if args.get('istage') in dict(INVESTOR_STAGES) else '',
+         'isource': args.get('isource') if args.get('isource') in InvestorProfile.SOURCES else '',
+         'iapps': args.get('iapps') if args.get('iapps') in ('yes', 'no') else ''}
+    q = InvestorProfile.query
+    if f['iq']:
+        like = '%' + f['iq'].replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+        q = q.filter(or_(InvestorProfile.name.ilike(like, escape='\\'),
+                         InvestorProfile.firm.ilike(like, escape='\\'),
+                         cast(InvestorProfile.sectors, String).ilike(like, escape='\\'),
+                         cast(InvestorProfile.geographies, String).ilike(like, escape='\\')))
+    if f['ikind']:
+        q = q.filter(InvestorProfile.kind == f['ikind'])
+    if f['istage']:
+        q = q.filter(cast(InvestorProfile.stages, String).like('%"' + f['istage'] + '"%'))
+    if f['isource']:
+        q = q.filter(InvestorProfile.source == f['isource'])
+    if f['iapps']:
+        q = q.filter(InvestorProfile.accepts_applications.is_(f['iapps'] == 'yes'))
+    return f, q
 
 CARD_MINIMUM_CENTS = 50          # Stripe's minimum charge in USD
 PRICE_KEYS = (('fnd_price_cents', 'The Founder Track price'), ('fnd_addon_price_cents', 'The add-on price'))
@@ -407,14 +437,28 @@ def admin_page():
     if tab not in dict(TABS):
         tab = 'overview'
     settings = fc.all_settings()
-    investors = InvestorProfile.query.order_by(InvestorProfile.source, InvestorProfile.name).limit(1000).all()
+    inv_filters, inv_q = _investor_filters(request.args)
+    inv_all = InvestorProfile.query.count()
+    inv_total = inv_q.count()
+    inv_pages = max(1, -(-inv_total // INVESTORS_PER_PAGE))
+    try:
+        inv_page = min(max(1, int(request.args.get('ipage', 1))), inv_pages)
+    except (TypeError, ValueError):
+        inv_page = 1
+    investors = (inv_q.order_by(InvestorProfile.source, InvestorProfile.name, InvestorProfile.id)
+                 .offset((inv_page - 1) * INVESTORS_PER_PAGE).limit(INVESTORS_PER_PAGE).all())
+    from urllib.parse import urlencode
+    inv_qs = urlencode(dict({'tab': 'investors'}, **{k: v for k, v in inv_filters.items() if v}))
     return render_template(
         'admin/founder.html', tab=tab, tabs=TABS, settings=settings,
         modes={k: ff.mode(k) for k, _, _ in SWITCHES}, switches=SWITCHES, overrides=_overrides(),
         counsel_at=settings.get('fnd_counsel_signoff_at') or '', metrics=_metrics(),
         dimensions=fc.DIMENSIONS, level_labels=LEVEL_LABELS, action_labels=ACTION_LABELS,
         target_labels=TARGET_LABELS, preview_descriptions=PREVIEW_DESCRIPTIONS, pricing=fc.pricing(),
-        investors=[_investor_dict(p) for p in investors], csv_columns=CSV_COLUMNS, name_checks=_name_checks(),
+        investors=[_investor_dict(p) for p in investors], inv_total=inv_total, inv_page=inv_page,
+        inv_pages=inv_pages, inv_per_page=INVESTORS_PER_PAGE, inv_filters=inv_filters, inv_qs=inv_qs,
+        inv_all=inv_all, inv_kinds=InvestorProfile.KINDS, inv_sources=InvestorProfile.SOURCES,
+        inv_stages=INVESTOR_STAGES, csv_columns=CSV_COLUMNS, name_checks=_name_checks(),
         ventures=_ventures(),
         today=date.today().isoformat(),
     )

@@ -15,6 +15,11 @@
 .fa-tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: .55rem .7rem; font: inherit;
   font-size: 14px; color: var(--ink-2); cursor: pointer; margin-bottom: -1px; }
 .fa-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--gold); font-weight: 600; }
+.fa-filter { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: 0 0 .7rem; }
+.fa-filter input[type=search] { flex: 1 1 16rem; min-width: 12rem; }
+.fa-pager { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .8rem; }
+.fa-pager .fa-note { margin: 0 .4rem 0 0; }
+.fa-pager [aria-disabled="true"] { opacity: .45; pointer-events: none; }
 .fa-tab:focus-visible { outline: 2px solid var(--teal-ink); outline-offset: 2px; }
 .fa-row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .45rem 0; }
 .fa-row > label, .fa-row > .fa-lbl { min-width: 15rem; font-size: 14px; color: var(--ink-2); }
@@ -376,7 +381,25 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
       <ul class="fa-note" id="csvErrors" style="padding-left:1.1rem"></ul>
     </div>
     <div class="fa-card">
-      <h2>Directory ({{ investors|length }})</h2>
+      <h2>Directory ({{ inv_all }})</h2>
+      {% if inv_all %}
+      <form class="fa-filter" method="get" action="/admin/founder" role="search" aria-label="Search the investor directory">
+        <input type="hidden" name="tab" value="investors">
+        <label class="sr" for="iq">Search</label>
+        <input type="search" id="iq" name="iq" value="{{ inv_filters.iq }}" placeholder="Search name, firm, sector or region" maxlength="100">
+        <label class="sr" for="ikind">Kind</label>
+        <select id="ikind" name="ikind"><option value="">All kinds</option>{% for k in inv_kinds %}<option value="{{ k }}"{{ ' selected' if inv_filters.ikind == k }}>{{ k|capitalize }}</option>{% endfor %}</select>
+        <label class="sr" for="istage">Stage</label>
+        <select id="istage" name="istage"><option value="">All stages</option>{% for k, lbl in inv_stages %}<option value="{{ k }}"{{ ' selected' if inv_filters.istage == k }}>{{ lbl }}</option>{% endfor %}</select>
+        <label class="sr" for="isource">Source</label>
+        <select id="isource" name="isource"><option value="">All sources</option>{% for k in inv_sources %}<option value="{{ k }}"{{ ' selected' if inv_filters.isource == k }}>{{ k|capitalize }}</option>{% endfor %}</select>
+        <label class="sr" for="iapps">Applications</label>
+        <select id="iapps" name="iapps"><option value="">Any applications</option><option value="yes"{{ ' selected' if inv_filters.iapps == 'yes' }}>Accepts applications</option><option value="no"{{ ' selected' if inv_filters.iapps == 'no' }}>No applications</option></select>
+        <button class="btn primary sm" type="submit">Search</button>
+        {% if inv_qs != 'tab=investors' %}<a class="btn sm btn-ghost" href="?tab=investors">Clear</a>{% endif %}
+      </form>
+      {% if inv_qs != 'tab=investors' %}<p class="fa-note" role="status" style="margin:.2rem 0 .6rem">{{ inv_total }} match{{ '' if inv_total == 1 else 'es' }}.</p>{% endif %}
+      {% endif %}
       {% if investors %}
       <div class="fa-scroll"><table class="fa-t">
         <thead><tr><th scope="col">Name</th><th scope="col">Firm</th><th scope="col">Kind</th><th scope="col">Stages</th><th scope="col">Check size</th><th scope="col">Applications</th><th scope="col">Source</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
@@ -391,6 +414,20 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
         {% endfor %}
         </tbody>
       </table></div>
+      {% if inv_pages > 1 %}
+      {% set first = (inv_page - 1) * inv_per_page + 1 %}
+      <nav class="fa-pager" aria-label="Investor directory pages">
+        <span class="fa-note">{{ first }}–{{ first + investors|length - 1 }} of {{ inv_total }}</span>
+        {% if inv_page > 1 %}<a class="btn sm" href="?{{ inv_qs }}&amp;ipage={{ inv_page - 1 }}" rel="prev">Previous</a>{% else %}<span class="btn sm" aria-disabled="true">Previous</span>{% endif %}
+        {% for n in range(1, inv_pages + 1) %}
+          {% if n == 1 or n == inv_pages or (n - inv_page)|abs <= 2 %}
+            {% if n == inv_page %}<span class="btn sm primary" aria-current="page">{{ n }}</span>{% else %}<a class="btn sm" href="?{{ inv_qs }}&amp;ipage={{ n }}">{{ n }}</a>{% endif %}
+          {% elif n == 2 or n == inv_pages - 1 %}<span class="fa-note" aria-hidden="true">…</span>{% endif %}
+        {% endfor %}
+        {% if inv_page < inv_pages %}<a class="btn sm" href="?{{ inv_qs }}&amp;ipage={{ inv_page + 1 }}" rel="next">Next</a>{% else %}<span class="btn sm" aria-disabled="true">Next</span>{% endif %}
+      </nav>
+      {% endif %}
+      {% elif inv_all %}<p class="fa-note">No investors match. <a class="link" href="?tab=investors">Clear the search</a>.</p>
       {% else %}<p class="fa-note">No investors yet. Import a CSV above.</p>{% endif %}
     </div>
   </section>
