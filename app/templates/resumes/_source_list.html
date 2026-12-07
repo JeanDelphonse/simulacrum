@@ -30,12 +30,15 @@
         {% else %}<span class="bio-src-thin" title="A bio needs dated roles with employers">Not enough detail for a bio</span>{% endif %}
       {% endif %}
       <a href="{{ url_for('pages.resume_detail', resume_id=r.id) }}" class="btn btn-ghost btn-sm">Open</a>
+      {% if resumes|length > 1 %}
       <button type="button" class="btn btn-ghost btn-sm src-del" data-del-source="{{ r.id }}" data-label="{{ r.label }}"
               data-bio="{{ '1' if used else '' }}" aria-label="Delete {{ r.label }}">Delete</button>
+      {% endif %}
     </div>
   </div>
   {% endfor %}
 </div>
+{% if resumes|length == 1 %}<p class="bio-src-thin" style="margin:.5rem 0 0">You need at least one career source. To remove this one, upload or import another first.</p>{% endif %}
 <p class="form-error hidden" id="srcMsg" role="status"></p>
 <style>
   .bio-src-note { margin: 0 0 1rem; padding: .75rem 1rem; border-radius: 10px; background: #F1F5F9; border: 1px solid var(--rule, #E2E8F0);

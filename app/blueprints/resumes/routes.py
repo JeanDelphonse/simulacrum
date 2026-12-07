@@ -420,6 +420,11 @@ def linkedin_sync(resume_id):
 @login_required
 def delete_resume(resume_id):
     resume = Resume.query.filter_by(id=resume_id, user_id=current_user.id).first_or_404()
+    # A member always keeps at least one career source: the last one can only
+    # be replaced (upload another first), not deleted.
+    if Resume.query.filter_by(user_id=current_user.id).count() <= 1:
+        return jsonify({'error': 'You need at least one career source. Upload or import another one first, '
+                                 'then delete this one.'}), 409
 
     # FR-TOS-09: mark consent withdrawn but never delete the consent record
     if resume.consent_id:
