@@ -5,6 +5,7 @@
     /api/founder/v/<id>/page/v2. Every field is optional: an empty section is
     simply not shown on the page. -#}
 {%- set e = v2_edit -%}
+{%- import 'founder/_field_tips.html' as ft with context -%}
 <section class="pe-card pv2" aria-labelledby="pv2-h" id="pv2">
   <h2 id="pv2-h">Investor page sections</h2>
   <p class="pe-note">Your page uses the new investor layout: numbers and visuals first. Every field is optional; a section with no data is hidden.
@@ -25,13 +26,13 @@
   {% endif %}
 
   <h3 class="pv2-h3" id="pv2-over">Overview</h3>
-  <div class="pe-row"><label for="pv2-why">Why now, in one sentence</label>
+  <div class="pe-row"><label for="pv2-why">Why now, in one sentence {{ ft.tip('why_now_line', 'Why now, in one sentence') }}</label>
     <input type="text" id="pv2-why" data-v2="why_now_line" maxlength="{{ v2_cfg.why_now_max }}" value="{{ e.why_now_line }}" placeholder="What changed in the world that makes this work now?"></div>
-  <div class="pe-row"><label for="pv2-sectors">Sectors <span class="pe-hint" style="margin:0">Up to 5, separated by commas.</span></label>
+  <div class="pe-row"><label for="pv2-sectors">Sectors {{ ft.tip('sectors', 'Sectors') }} <span class="pe-hint" style="margin:0">Up to 5, separated by commas.</span></label>
     <input type="text" id="pv2-sectors" data-v2="sectors" value="{{ e.sectors }}" placeholder="HR tech, workforce transition"></div>
   <p class="pe-hint">The one-line pitch (Basics) shows up to {{ v2_cfg.pitch_max }} characters on this layout.</p>
 
-  <h3 class="pv2-h3">Highlights <span class="pe-hint" style="margin:0">Up to {{ v2_cfg.highlights_max }}. Badges from your evidence get a check mark.</span></h3>
+  <h3 class="pv2-h3">Highlights {{ ft.tip('highlights', 'Highlights') }} <span class="pe-hint" style="margin:0">Up to {{ v2_cfg.highlights_max }}. Badges from your evidence get a check mark.</span></h3>
   {% set chosen = e.highlights|map(attribute='source')|list %}
   {% for o in v2_options %}
   <label class="pv2-check"><input type="checkbox" data-hl-src="{{ o.source }}"{{ ' checked' if o.source in chosen }}>
@@ -45,7 +46,7 @@
   </div>
   <p class="pe-hint">Highlights you write are shown as founder-stated.</p>
 
-  <h3 class="pv2-h3">Key number tiles</h3>
+  <h3 class="pv2-h3">Key number tiles {{ ft.tip('kpis', 'Key number tiles') }}</h3>
   <div class="pv2-inline">
     {% for k, label in v2_kpi_labels.items() %}
     <label class="pv2-check"><input type="checkbox" data-kpi="{{ k }}"{{ ' checked' if k in e.kpi_keys }}> <span>{{ label }}</span></label>
@@ -54,25 +55,25 @@
   <p class="pe-hint">Up to {{ v2_cfg.kpi_max }}. Tiles come from your monthly numbers and market sizing below; a tile with no data is hidden.</p>
 
   <h3 class="pv2-h3" id="pv2-bm">Business model</h3>
-  <div class="pe-row"><label for="pv2-bmline">How you make money, in one sentence</label>
+  <div class="pe-row"><label for="pv2-bmline">How you make money, in one sentence {{ ft.tip('bm_line', 'How you make money') }}</label>
     <input type="text" id="pv2-bmline" data-v2="bm_line" maxlength="300" value="{{ e.bm_line }}"></div>
   <div class="pv2-grid4">
-    <div class="pe-row"><label for="pv2-price">Price (US$)</label>
+    <div class="pe-row"><label for="pv2-price">Price (US$) {{ ft.tip('price', 'Price') }}</label>
       <input type="text" id="pv2-price" data-bm="price" inputmode="decimal" value="{{ e.bm.price.value }}">
       <select data-bm-unit aria-label="Price per">{% for k, l in (('month', 'a month'), ('year', 'a year'), ('one_time', 'one-time')) %}<option value="{{ k }}"{{ ' selected' if e.bm.price.unit == k }}>{{ l }}</option>{% endfor %}</select>
       <label class="pv2-proj"><input type="checkbox" data-bm-proj="price"{{ ' checked' if e.bm.price.is_projection }}> Projection</label></div>
-    <div class="pe-row"><label for="pv2-gm">Gross margin (%)</label>
+    <div class="pe-row"><label for="pv2-gm">Gross margin (%) {{ ft.tip('gross_margin', 'Gross margin') }}</label>
       <input type="text" id="pv2-gm" data-bm="gross_margin" inputmode="decimal" value="{{ e.bm.gross_margin.value }}">
       <label class="pv2-proj"><input type="checkbox" data-bm-proj="gross_margin"{{ ' checked' if e.bm.gross_margin.is_projection }}> Projection</label></div>
-    <div class="pe-row"><label for="pv2-cac">CAC payback (months)</label>
+    <div class="pe-row"><label for="pv2-cac">CAC payback (months) {{ ft.tip('cac_payback', 'CAC payback') }}</label>
       <input type="text" id="pv2-cac" data-bm="cac_payback" inputmode="decimal" value="{{ e.bm.cac_payback.value }}">
       <label class="pv2-proj"><input type="checkbox" data-bm-proj="cac_payback"{{ ' checked' if e.bm.cac_payback.is_projection }}> Projection</label></div>
-    <div class="pe-row"><label for="pv2-ltv">LTV to CAC (ratio)</label>
+    <div class="pe-row"><label for="pv2-ltv">LTV to CAC (ratio) {{ ft.tip('ltv_cac', 'LTV to CAC') }}</label>
       <input type="text" id="pv2-ltv" data-bm="ltv_cac" inputmode="decimal" value="{{ e.bm.ltv_cac.value }}">
       <label class="pv2-proj"><input type="checkbox" data-bm-proj="ltv_cac"{{ ' checked' if e.bm.ltv_cac.is_projection }}> Projection</label></div>
   </div>
 
-  <h3 class="pv2-h3">How it works <span class="pe-hint" style="margin:0">Three steps: a one-word title and one short line each. Your measured proof result shows under the last step.</span></h3>
+  <h3 class="pv2-h3">How it works {{ ft.tip('how', 'How it works') }} <span class="pe-hint" style="margin:0">Three steps: a one-word title and one short line each. Your measured proof result shows under the last step.</span></h3>
   {% for i in range(3) %}{% set s = e.how_steps[i] %}
   <div class="pv2-step" data-step>
     <span class="pv2-n" aria-hidden="true">{{ i + 1 }}</span>
@@ -81,7 +82,7 @@
   </div>
   {% endfor %}
 
-  <h3 class="pv2-h3" id="pv2-months">Monthly numbers</h3>
+  <h3 class="pv2-h3" id="pv2-months">Monthly numbers {{ ft.tip('months', 'Monthly numbers') }}</h3>
   <p class="pe-hint">Actual months show as founder-reported; Traction appears with at least {{ v2_cfg.traction_min }} months. Projected months draw the {{ v2_cfg.plan_months }}-month plan, which needs at least {{ v2_cfg.min_assumptions }} assumptions below.</p>
   {% for key, title in (('actual_months', 'Actual'), ('projected_months', 'Founder projection')) %}
   <div class="pv2-months" data-months="{{ key }}">
@@ -94,7 +95,7 @@
   </div>
   {% endfor %}
 
-  <h3 class="pv2-h3" id="pv2-market">Market, sized bottom-up</h3>
+  <h3 class="pv2-h3" id="pv2-market">Market, sized bottom-up {{ ft.tip('market_layers', 'Market, sized bottom-up') }}</h3>
   <p class="pe-hint">For each layer: number of businesses × price a year. The section shows once all three layers have both.</p>
   {% for l, label in (('tam', 'TAM'), ('sam', 'SAM'), ('som', 'SOM')) %}{% set m = e.market[l] %}
   <div class="pv2-layer" data-layer="{{ l }}">
@@ -105,11 +106,11 @@
   </div>
   {% endfor %}
   <div class="pe-2">
-    <div class="pe-row"><label for="pv2-td">Top-down cross-check (optional)</label><input type="text" id="pv2-td" data-td="text" maxlength="300" value="{{ e.topdown.text }}"></div>
+    <div class="pe-row"><label for="pv2-td">Top-down cross-check (optional) {{ ft.tip('topdown', 'Top-down cross-check') }}</label><input type="text" id="pv2-td" data-td="text" maxlength="300" value="{{ e.topdown.text }}"></div>
     <div class="pe-row"><label for="pv2-tds">Its source</label><input type="text" id="pv2-tds" data-td="source" maxlength="300" value="{{ e.topdown.source }}"></div>
   </div>
 
-  <h3 class="pv2-h3">Competition <span class="pe-hint" style="margin:0">3 to 5 criteria, 2 to 4 alternatives (include "manual work today" where it applies).</span></h3>
+  <h3 class="pv2-h3">Competition {{ ft.tip('comparison', 'Competition table') }} <span class="pe-hint" style="margin:0">3 to 5 criteria, 2 to 4 alternatives (include "manual work today" where it applies).</span></h3>
   {% set cp = e.comparison %}
   <div class="pv2-scroll"><table class="pv2-comp">
     <thead><tr><th scope="col">Criterion</th><th scope="col">You</th>
@@ -124,10 +125,10 @@
     {% endfor %}
     </tbody>
   </table></div>
-  <div class="pe-row" style="margin-top:.6rem"><label for="pv2-adv">The advantage that is hard to copy, in one sentence</label>
+  <div class="pe-row" style="margin-top:.6rem"><label for="pv2-adv">The advantage that is hard to copy, in one sentence {{ ft.tip('advantage', 'The advantage that is hard to copy') }}</label>
     <input type="text" id="pv2-adv" data-v2="advantage" maxlength="240" value="{{ cp.advantage }}"></div>
 
-  <h3 class="pv2-h3" id="pv2-plan">Plan assumptions <span class="pe-hint" style="margin:0">3 to 5 lines; the plan needs at least {{ v2_cfg.min_assumptions }}.</span></h3>
+  <h3 class="pv2-h3" id="pv2-plan">Plan assumptions {{ ft.tip('assumptions', 'Plan assumptions') }} <span class="pe-hint" style="margin:0">3 to 5 lines; the plan needs at least {{ v2_cfg.min_assumptions }}.</span></h3>
   {% for i in range(5) %}{% set a = e.assumptions[i] if e.assumptions|length > i else {} %}
   <div class="pv2-assume" data-assume>
     <select data-a-kind aria-label="Assumption {{ i + 1 }} kind">{% for k, l in (('price', 'Price'), ('sales', 'Sales capacity'), ('channels', 'Channels'), ('churn', 'Churn'), ('other', 'Other')) %}<option value="{{ k }}"{{ ' selected' if (a.kind or ('price', 'sales', 'channels', 'churn', 'other')[i]) == k }}>{{ l }}</option>{% endfor %}</select>
@@ -138,7 +139,7 @@
   {% endfor %}
   <div class="pe-2">
     <div class="pe-row"><label for="pv2-msm">Milestone month (optional)</label><input type="month" id="pv2-msm" data-ms="month" value="{{ e.milestone.month }}"></div>
-    <div class="pe-row"><label for="pv2-mst">Milestone</label><input type="text" id="pv2-mst" data-ms="text" maxlength="80" value="{{ e.milestone.text }}" placeholder="Partner channel opens"></div>
+    <div class="pe-row"><label for="pv2-mst">Milestone {{ ft.tip('milestone', 'Milestone') }}</label><input type="text" id="pv2-mst" data-ms="text" maxlength="80" value="{{ e.milestone.text }}" placeholder="Partner channel opens"></div>
   </div>
 
   <div class="pe-savebar">

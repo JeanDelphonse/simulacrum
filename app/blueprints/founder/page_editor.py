@@ -72,7 +72,27 @@ def page_editor(venture_id):
                            stats=sps.analytics(page), stages=sps.STAGE_LABELS, labels=sps.FIELD_LABELS,
                            supported=sps.supported_fields(v), traction_max=sps.TRACTION_MAX,
                            field_max=sps.FIELD_MAX, nav=venture_nav(v), agent_choices=sps.agent_choices(page),
-                           agent_sections=sps.AGENT_SECTION_TITLES, **_v2_editor(page))
+                           agent_sections=sps.AGENT_SECTION_TITLES, field_tips=_generic_tips(), **_v2_editor(page))
+
+
+def _generic_tips() -> dict:
+    from app.services import founder_proof_tips
+    return founder_proof_tips.generic('page')
+
+
+@founder_bp.route('/api/founder/v/<venture_id>/page/tips')
+@founder_required
+def page_tips(venture_id):
+    """Startup page field suggestions tailored to this venture; {tips: null}
+    keeps the editor's generic ones."""
+    from app.services import founder_proof_tips
+    v, page = _load(venture_id, api=True)
+    tips = founder_proof_tips.get(v, generate=False, form='page')
+    if tips:
+        return jsonify({'ok': True, 'tips': tips})
+    # Not written yet (or the evidence changed): write it in the background;
+    # the editor checks back and keeps the generic suggestions meanwhile.
+    return jsonify({'ok': True, 'tips': None, 'pending': founder_proof_tips.start(v, 'page')})
 
 
 def _v2_editor(page) -> dict:

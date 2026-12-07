@@ -87,6 +87,7 @@
 {% endblock %}
 {% block content %}
 {%- set d = state.page -%}
+{%- import 'founder/_field_tips.html' as ft with context -%}
 {%- set stated = d.founder_stated -%}
 {%- macro suggest(field) -%}
   {%- set sg = (d.story_suggestions or {}).get(field) -%}
@@ -123,16 +124,16 @@
       <div class="pe-card">
         <h2>Basics</h2>
         <div class="pe-2">
-          <div class="pe-row"><label for="f-name">Company name</label>
+          <div class="pe-row"><label for="f-name">Company name {{ ft.tip('name', 'Company name') }}</label>
             <input type="text" id="f-name" name="name" value="{{ d.name or '' }}" maxlength="{{ field_max.name }}" required>
             <p class="pe-hint">Names that look like a well-known company are reviewed by SimiSI before the page can go live.</p></div>
-          <div class="pe-row"><label for="f-stage">Stage</label>
+          <div class="pe-row"><label for="f-stage">Stage {{ ft.tip('stage', 'Stage') }}</label>
             <select id="f-stage" name="stage">{% for k, lab in stages.items() %}<option value="{{ k }}"{{ ' selected' if d.stage == k }}>{{ lab }}</option>{% endfor %}</select></div>
         </div>
-        <div class="pe-row"><label for="f-one_liner">One-line pitch {{ tag('one_liner') }}</label>
+        <div class="pe-row"><label for="f-one_liner">One-line pitch {{ ft.tip('one_liner', 'One-line pitch') }} {{ tag('one_liner') }}</label>
           <input type="text" id="f-one_liner" name="one_liner" value="{{ d.one_liner or '' }}" maxlength="{{ field_max.one_liner }}"></div>
         <div class="pe-2">
-          <div class="pe-row"><label for="f-slug">Page address</label>
+          <div class="pe-row"><label for="f-slug">Page address {{ ft.tip('slug', 'Page address') }}</label>
             <div class="pe-slug"><span>/startup/</span><input type="text" id="f-slug" name="slug" value="{{ d.slug }}" maxlength="60" autocapitalize="off" spellcheck="false" aria-describedby="slugHint"></div>
             <p class="pe-hint" id="slugHint">Lowercase letters, numbers and hyphens. Old addresses keep redirecting here.</p></div>
           <div class="pe-row"><span class="pe-lab" id="logoLab">Logo</span>
@@ -147,32 +148,32 @@
       <div class="pe-card">
         <h2>Story</h2>
         <p class="pe-note">Sections drafted from passages cited in your evaluation are marked <span class="pe-pill ev">from your evaluated documents</span>. Anything you write or change is shown to visitors as <span class="pe-pill fs">founder-stated</span>. Never include projected investor returns.</p>
-        <div class="pe-row"><label for="f-problem">The problem {{ tag('problem') }}</label>
+        <div class="pe-row"><label for="f-problem">The problem {{ ft.tip('problem', 'The problem') }} {{ tag('problem') }}</label>
           <textarea id="f-problem" name="problem" maxlength="{{ field_max.problem }}">{{ d.problem or '' }}</textarea></div>
-        <div class="pe-row"><label for="f-customer">Who has it {{ tag('customer') }}</label>
+        <div class="pe-row"><label for="f-customer">Who has it {{ ft.tip('customer', 'Who has it') }} {{ tag('customer') }}</label>
           <textarea id="f-customer" name="customer" maxlength="{{ field_max.customer }}">{{ d.customer or '' }}</textarea></div>
-        <div class="pe-row"><label for="f-solution">Solution {{ tag('solution') }}</label>
+        <div class="pe-row"><label for="f-solution">Solution {{ ft.tip('solution', 'Solution') }} {{ tag('solution') }}</label>
           <textarea id="f-solution" name="solution" maxlength="{{ field_max.solution }}">{{ d.solution or '' }}</textarea></div>
-        <div class="pe-row"><label for="f-demo">Demo video link</label>
+        <div class="pe-row"><label for="f-demo">Demo video link {{ ft.tip('demo_url', 'Demo video link') }}</label>
           <input type="url" id="f-demo" name="demo_url" value="{{ d.demo_url or '' }}" placeholder="https://www.youtube.com/watch?v=..." aria-describedby="demoHint">
           <p class="pe-hint" id="demoHint">YouTube, Vimeo or Loom share links only.</p></div>
-        <div class="pe-row"><label for="f-competition">Competition {{ tag('competition') }}</label>
+        <div class="pe-row"><label for="f-competition">Competition {{ ft.tip('competition', 'Competition') }} {{ tag('competition') }}</label>
           <textarea id="f-competition" name="competition" maxlength="{{ field_max.competition }}" placeholder="Who else solves this, including doing nothing, and why customers would switch.">{{ d.competition or '' }}</textarea>
           {{ suggest('competition') }}</div>
-        <div class="pe-row"><label for="f-market">Market {{ tag('market') }}</label>
+        <div class="pe-row"><label for="f-market">Market {{ ft.tip('market', 'Market') }} {{ tag('market') }}</label>
           <textarea id="f-market" name="market" maxlength="{{ field_max.market }}">{{ d.market or '' }}</textarea></div>
-        <div class="pe-row"><label for="f-market_method">How you sized it {{ tag('market_method') }}</label>
+        <div class="pe-row"><label for="f-market_method">How you sized it {{ ft.tip('market_method', 'How you sized it') }} {{ tag('market_method') }}</label>
           <textarea id="f-market_method" name="market_method" maxlength="{{ field_max.market_method }}" placeholder="For example: bottom-up, number of target customers times price.">{{ d.market_method or '' }}</textarea></div>
-        <div class="pe-row"><label for="f-why_now">Why now {{ tag('why_now') }}</label>
+        <div class="pe-row"><label for="f-why_now">Why now {{ ft.tip('why_now', 'Why now') }} {{ tag('why_now') }}</label>
           <textarea id="f-why_now" name="why_now" maxlength="{{ field_max.why_now }}" placeholder="The outside trends that make this work now.">{{ d.why_now or '' }}</textarea>
           {{ suggest('why_now') }}</div>
-        <div class="pe-row"><label for="f-business_model">Business model {{ tag('business_model') }}</label>
+        <div class="pe-row"><label for="f-business_model">Business model {{ ft.tip('business_model', 'Business model') }} {{ tag('business_model') }}</label>
           <textarea id="f-business_model" name="business_model" maxlength="{{ field_max.business_model }}">{{ d.business_model or '' }}</textarea></div>
         <button class="btn sm" type="button" id="peRedraft">Fill empty sections from the evaluation</button>
       </div>
 
       <div class="pe-card">
-        <h2>Traction</h2>
+        <h2>Traction {{ ft.tip('traction', 'Traction') }}</h2>
         <p class="pe-hint" style="margin:0 0 .5rem">Choose up to {{ traction_max }} metrics to show. The first four also appear at the top of the page. Visitors see them as founder-stated.</p>
         <div id="peMetrics">
           {% for i in range(traction_max) %}{% set m = d.traction[i] if d.traction|length > i else {} %}
@@ -191,10 +192,10 @@
         <h2>The ask</h2>
         <p class="pe-note">Investor view only. The round, amount and use of funds are never shown on the public page.</p>
         <div class="pe-2">
-          <div class="pe-row"><label for="f-ask_round">Round</label><input type="text" id="f-ask_round" name="ask_round" value="{{ d.ask_round or '' }}" maxlength="60" placeholder="Pre-seed"></div>
-          <div class="pe-row"><label for="f-ask_amount">Amount (USD)</label><input type="text" id="f-ask_amount" name="ask_amount" inputmode="numeric" value="{{ d.ask_amount or '' }}"></div>
+          <div class="pe-row"><label for="f-ask_round">Round {{ ft.tip('ask_round', 'Round') }}</label><input type="text" id="f-ask_round" name="ask_round" value="{{ d.ask_round or '' }}" maxlength="60" placeholder="Pre-seed"></div>
+          <div class="pe-row"><label for="f-ask_amount">Amount (USD) {{ ft.tip('ask_amount', 'Amount') }}</label><input type="text" id="f-ask_amount" name="ask_amount" inputmode="numeric" value="{{ d.ask_amount or '' }}"></div>
         </div>
-        <div class="pe-row"><label for="f-use_of_funds">Use of funds</label>
+        <div class="pe-row"><label for="f-use_of_funds">Use of funds {{ ft.tip('use_of_funds', 'Use of funds') }}</label>
           <textarea id="f-use_of_funds" name="use_of_funds" maxlength="{{ field_max.use_of_funds }}">{{ d.use_of_funds or '' }}</textarea></div>
       </div>
 
@@ -203,6 +204,7 @@
         <p class="pe-msg" id="peMsg" role="status" aria-live="polite" style="margin:0"></p>
       </div>
       {% if v2_on %}{% include 'founder/_page_v2_editor.html' %}{% endif %}
+      {{ ft.assets(url_for('founder.page_tips', venture_id=venture.id), venture.name) }}
       <section class="pe-card" aria-labelledby="h-agents" id="peAgents">
         <h2 id="h-agents">From your agents</h2>
         <p class="pe-hint">Add your agents' analyses to the page so investors see the work behind it. You choose each one, and the version you reviewed is what shows; a newer run waits for you here. <b>Validate</b> analyses can go on the public page, beside the section they support. Every layer can go in the investor view, for invited and paying investors.</p>

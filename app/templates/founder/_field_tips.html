@@ -1,0 +1,80 @@
+{#- Field suggestions ("?" beside a label) for founder forms.
+    Import with context:  {% import 'founder/_field_tips.html' as ft with context %}
+    Needs field_tips ({key: {text, examples}}, the generic suggestions) in the
+    context. ft.tip('key', 'Field name') renders the button and its panel;
+    ft.assets(url) renders the styles and script once per page, and fetches
+    suggestions tailored to the venture from url ({tips}), which replace the
+    generic ones. Click/tap toggles, Esc and outside clicks close, one panel at a
+    time; panels near the right edge flip to align right. -#}
+{%- macro tip(key, name) -%}
+{%- set t = (field_tips or {}).get(key) -%}
+{%- if t -%}
+<span class="ft-wrap"><button type="button" class="ft-btn" data-ft aria-expanded="false" aria-label="Suggestions for {{ name }}">?</button><span class="ft-tip" role="note" data-ft-key="{{ key }}" hidden><span class="ft-t">{{ t.text }}</span><span class="ft-e">For example</span><span class="ft-l">{% for x in t.examples %}<span class="ft-i">{{ x }}</span>{% endfor %}</span></span></span>
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro assets(url, venture_name) -%}
+<style>
+  .ft-wrap { position: relative; display: inline-flex; vertical-align: middle; }
+  .ft-btn { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; margin-left: .15rem;
+    border-radius: 50%; border: 1px solid var(--rule, #E2E8F0); background: #fff; color: var(--ink-2, #334155); font: 700 12px/1 inherit; cursor: pointer; }
+  .ft-btn:hover, .ft-btn[aria-expanded="true"] { background: #0D1B3E; color: #fff; border-color: #0D1B3E; }
+  .ft-btn:focus-visible { outline: 2px solid #C9952A; outline-offset: 2px; }
+  .ft-tip { position: absolute; z-index: 40; left: 0; top: calc(100% + 6px); width: min(26rem, 86vw); padding: .7rem .85rem; border-radius: 10px;
+    background: #0D1B3E; color: #fff; font-weight: 400; font-size: .84rem; line-height: 1.45; text-align: left; white-space: normal;
+    box-shadow: 0 12px 28px rgba(13,27,62,.25); text-transform: none; letter-spacing: 0; }
+  .ft-tip[hidden] { display: none; }
+  .ft-t { display: block; }
+  .ft-e { display: block; margin: .45rem 0 .15rem; color: #E3B85A; font-weight: 600; font-size: .78rem; }
+  .ft-l { display: block; }
+  .ft-i { display: list-item; list-style: disc; margin: .1rem 0 .1rem 1.1rem; }
+</style>
+<script>
+(function () {
+  if (window.__ftTips) return; window.__ftTips = true;
+  function closeAll(except) {
+    document.querySelectorAll('[data-ft][aria-expanded="true"]').forEach(function (b) {
+      if (b === except) return; b.setAttribute('aria-expanded', 'false'); b.nextElementSibling.hidden = true;
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-ft]');
+    if (b) {
+      e.preventDefault(); e.stopPropagation();
+      var open = b.getAttribute('aria-expanded') === 'true';
+      closeAll(b);
+      b.setAttribute('aria-expanded', open ? 'false' : 'true');
+      var p = b.nextElementSibling; p.hidden = open; p.style.left = ''; p.style.right = '';
+      if (!open && p.getBoundingClientRect().right > (window.innerWidth || 0) - 8) { p.style.left = 'auto'; p.style.right = '0'; }
+      return;
+    }
+    if (!(e.target.closest && e.target.closest('.ft-tip'))) closeAll();
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var b = document.querySelector('[data-ft][aria-expanded="true"]');
+    if (b) { closeAll(); b.focus(); }
+  });
+  var url = {{ url|tojson }}, who = {{ (venture_name or '')|tojson }};
+  if (!url || !document.querySelector('[data-ft-key]')) return;
+  var tries = 0;
+  function load() {
+  fetch(url, {credentials: 'same-origin'}).then(function (r) { return r.ok ? r.json() : {}; }).then(function (d) {
+    var tips = d && d.tips;
+    if (!tips) { if (d && d.pending && ++tries < 25) setTimeout(load, 6000); return; }
+    document.querySelectorAll('[data-ft-key]').forEach(function (panel) {
+      var t = tips[panel.getAttribute('data-ft-key')];
+      if (!t || !t.text || !t.examples || !t.examples.length) return;
+      panel.textContent = '';
+      var a = document.createElement('span'); a.className = 'ft-t'; a.textContent = t.text; panel.appendChild(a);
+      var h = document.createElement('span'); h.className = 'ft-e'; h.textContent = who ? 'For example, for ' + who : 'For example'; panel.appendChild(h);
+      var l = document.createElement('span'); l.className = 'ft-l';
+      t.examples.forEach(function (x) { var i = document.createElement('span'); i.className = 'ft-i'; i.textContent = x; l.appendChild(i); });
+      panel.appendChild(l);
+    });
+  }).catch(function () {});
+  }
+  load();
+})();
+</script>
+{%- endmacro -%}
