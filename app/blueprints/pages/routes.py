@@ -513,8 +513,14 @@ def dashboard():
     except Exception:
         logger.warning('meeting request lookup failed', exc_info=True)
 
+    try:
+        sources_ctx = _sources_context(current_user.id)
+    except Exception:
+        logger.warning('sources context failed', exc_info=True)
+        sources_ctx = {'linkedin_enabled': False, 'bio_src': {'source': None, 'kind': None, 'note': None, 'ok': {}}}
     return render_template('dashboard/index.html',
                            sme_meetings=sme_meetings,
+                           **sources_ctx,
                            guide_enabled=guide_enabled,
                            founder_card=founder_card,
                            outcome_due=outcome_due,
@@ -955,13 +961,18 @@ def resumes_view():
     from app.models.resume import Resume
     from app.models.platform_settings import PlatformSetting
     resumes = Resume.query.filter_by(user_id=current_user.id).order_by(Resume.created_at.desc()).all()
-    linkedin_enabled = PlatformSetting.get('linkedin_integration_enabled') == 'on'
+    return render_template('resumes/list.html', resumes=resumes, **_sources_context(current_user.id))
+
+
+def _sources_context(user_id) -> dict:
+    """What resumes/_uploader.html and resumes/_source_list.html need, for
+    /resumes and /dashboard: the LinkedIn switch and which source the bio uses."""
+    from app.models.platform_settings import PlatformSetting
     from app.services import bio_readiness
-    state = bio_readiness.readiness(current_user.id)
-    return render_template('resumes/list.html', resumes=resumes, linkedin_enabled=linkedin_enabled,
-                           bio_source=state.get('source_resume'), bio_source_kind=state.get('source'),
-                           bio_preferred_id=state.get('preferred_id'), bio_preferred_note=state.get('preferred_note'),
-                           bio_ok=bio_readiness.source_verdicts(current_user.id))
+    state = bio_readiness.readiness(user_id)
+    return {'linkedin_enabled': PlatformSetting.get('linkedin_integration_enabled') == 'on',
+            'bio_src': {'source': state.get('source_resume'), 'kind': state.get('source'),
+                        'note': state.get('preferred_note'), 'ok': bio_readiness.source_verdicts(user_id)}}
 
 
 @pages_bp.route('/api/resumes/bio-source', methods=['POST'])

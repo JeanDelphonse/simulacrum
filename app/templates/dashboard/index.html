@@ -226,25 +226,18 @@
   {% set pending_sims = simulations | rejectattr('status', 'equalto', 'complete') | list %}
 
     <section class="dashboard-section">
-    <h2 class="section-title">My Sources</h2>
-    {% if resumes %}
-    <div class="source-list">
-      {% for r in resumes %}
-      <div class="source-item">
-        <div class="source-icon">{{ '💼' if r.source == 'linkedin' else '📄' }}</div>
-        <div class="source-info">
-          <span class="source-label">{{ r.label }}</span>
-          <span class="source-meta">{{ r.source.title() }} · {{ r.created_at.strftime('%b %d, %Y') }}</span>
-        </div>
-        <div class="source-actions">
-          <a href="{{ url_for('pages.resume_detail', resume_id=r.id) }}" class="btn btn-ghost btn-sm">Open</a>
-        </div>
-      </div>
-      {% endfor %}
+    <div class="src-head">
+      <h2 class="section-title">My Sources</h2>
+      <button type="button" class="btn btn-primary btn-sm" id="srcAddBtn" aria-expanded="{{ 'false' if resumes else 'true' }}" aria-controls="srcAdd">Add a source</button>
     </div>
+    <div id="srcAdd" {{ 'hidden' if resumes }}>
+      {% include 'resumes/_uploader.html' %}
+    </div>
+    {% if resumes %}
+    {% include 'resumes/_source_list.html' %}
     {% else %}
     <div class="empty-state">
-      <p>No sources uploaded. <a href="{{ url_for('pages.resumes_view') }}">Upload your resume</a> or import from LinkedIn.</p>
+      <p>No sources yet. Upload your resume or import from LinkedIn above.</p>
     </div>
     {% endif %}
   </section>
@@ -330,4 +323,24 @@ function closeWelcome(e) {
 }
 </script>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<style>
+  .src-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .src-head .section-title { margin-bottom: 0; }
+  #srcAdd { margin: 1rem 0 1.25rem; }
+</style>
+{% include 'resumes/_uploader_js.html' %}
+<script>
+(function () {
+  var b = document.getElementById('srcAddBtn'), box = document.getElementById('srcAdd');
+  if (!b || !box) return;
+  b.addEventListener('click', function () {
+    var open = box.hidden; box.hidden = !open; b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { var f = box.querySelector('input[type=file]'); if (f) f.focus(); }
+  });
+})();
+</script>
 {% endblock %}
