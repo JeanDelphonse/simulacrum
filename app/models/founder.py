@@ -1094,3 +1094,49 @@ class EnvironmentSignal(_OutsideForceMixin, db.Model):
     def to_dict(self):
         return dict(self._base(), signal=self.signal, category=self.category, direction=self.direction,
                     assumption=self.assumption, materiality=self.materiality)
+
+
+# ---------------------------------------------------------------------------
+# 089 startup page redesign (docs/startup-page-redesign-prompt.md, Dec 6, 2026)
+# Behind the founder_startup_v2 switch. Every field is optional; a section with
+# missing data is hidden. Money is whole US cents. is_projection marks founder
+# projections, drawn and labelled apart from actual figures.
+# ---------------------------------------------------------------------------
+
+class StartupPageV2(db.Model):
+    """The redesigned page's extra data, one row per startup page."""
+    __tablename__ = 'startup_page_v2'
+
+    id = db.Column(db.String(9), primary_key=True, default=generate_pk)
+    startup_page_id = db.Column(db.String(9), nullable=False, unique=True)
+    why_now_line = db.Column(db.String(240), nullable=True)
+    sectors = db.Column(db.JSON, nullable=True)            # ['fintech', ...]
+    highlights = db.Column(db.JSON, nullable=True)         # [{text, source: founder|ladder|benefits|revenue}]
+    kpi_keys = db.Column(db.JSON, nullable=True)           # subset of mrr, growth, customers, sam
+    bm_line = db.Column(db.String(300), nullable=True)
+    bm_metrics = db.Column(db.JSON, nullable=True)         # {price|gross_margin|cac_payback|ltv_cac: {...}}
+    how_steps = db.Column(db.JSON, nullable=True)          # [{title, line}] x3
+    market = db.Column(db.JSON, nullable=True)             # {tam|sam|som: {customers, price_cents, definition}}
+    topdown = db.Column(db.JSON, nullable=True)            # {text, source}
+    comparison = db.Column(db.JSON, nullable=True)         # {criteria, alternatives, startup, advantage}
+    assumptions = db.Column(db.JSON, nullable=True)        # [{kind, text, price_cents?, price_unit?}]
+    milestone = db.Column(db.JSON, nullable=True)          # {month: 'YYYY-MM', text}
+    consistency_ack = db.Column(db.JSON, nullable=True)    # {check_key: fingerprint the founder confirmed}
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class StartupPageMonth(db.Model):
+    """Monthly revenue and customers: actual (is_projection False, founder-
+    reported) or the founders' projection."""
+    __tablename__ = 'startup_page_month'
+    __table_args__ = (db.UniqueConstraint('startup_page_id', 'month', 'is_projection',
+                                          name='uq_startup_page_month'),)
+
+    id = db.Column(db.String(9), primary_key=True, default=generate_pk)
+    startup_page_id = db.Column(db.String(9), nullable=False, index=True)
+    month = db.Column(db.Date, nullable=False)              # first day of the month
+    revenue_cents = db.Column(db.BigInteger, nullable=True)
+    customers = db.Column(db.Integer, nullable=True)
+    is_projection = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)

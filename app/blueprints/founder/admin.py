@@ -24,7 +24,7 @@ from app.blueprints.founder import founder_bp
 from app.extensions import db
 
 TABS = (('overview', 'Overview'), ('ventures', 'Ventures'), ('rubric', 'Rubric'), ('readiness', 'Readiness'), ('autonomy', 'Autonomy'),
-        ('caps', 'Caps'), ('watch', 'Watch'), ('targets', 'Targets'), ('pricing', 'Pricing'), ('preview', 'Preview'),
+        ('caps', 'Caps'), ('watch', 'Watch'), ('startup', 'Startup page'), ('targets', 'Targets'), ('pricing', 'Pricing'), ('preview', 'Preview'),
         ('investors', 'Investors'), ('names', 'Name checks'), ('counsel', 'Counsel'), ('concierge', 'Concierge'))
 
 SWITCHES = (('founder_track', 'Founder Track', 'The whole track: intake, report, agents, plan and startup pages.'),
@@ -32,6 +32,9 @@ SWITCHES = (('founder_track', 'Founder Track', 'The whole track: intake, report,
                                               'Only matters while the Founder Track is enabled.'),
             ('founder_investor', 'Investor connection (Phase 3)',
              'Investor matching, introductions, investor access and updates.'),
+            ('founder_startup_v2', 'Startup page redesign',
+             'The new investor layout for /startup/<slug>: numbers and charts first. Allowlisted users: the pages of '
+             'their ventures use it. Off: every page renders exactly as before. Limits are on the Startup page tab.'),
             ('founder_concierge', 'Concierge onboarding (admin permission)',
              'Admin-led onboarding at /admin/ventures. Only admins allowed by email below can use it; '
              'members never can. Off closes the area for everyone.'))
@@ -79,6 +82,10 @@ EDITABLE = frozenset((
     'fnd_csv_max_rows',
     # Outside forces (sql/084)
     'fnd_watch_cadence',
+    # Startup page redesign (sql/089)
+    'fnd_spv2_pitch_max', 'fnd_spv2_why_now_max', 'fnd_spv2_highlights_max', 'fnd_spv2_kpi_max',
+    'fnd_spv2_traction_min_months', 'fnd_spv2_plan_months', 'fnd_spv2_min_assumptions',
+    'fnd_spv2_match_tolerance_pct', 'fnd_spv2_plan_visibility',
 ))
 
 CSV_COLUMNS = ('name', 'firm', 'kind', 'stages', 'check_min', 'check_max', 'sectors', 'geographies', 'apply_url',

@@ -56,6 +56,13 @@ def render_page(page, ctx, preview: bool = False, status: int = 200):
             investor_gate = bool(startup_access_service.gate_open(page))
         except Exception:          # investor connection not available: the page is unchanged
             investor_gate = False
+    from app.services import founder_feature
+    if founder_feature.page_v2(page):
+        # Redesign (sql/089), behind founder_startup_v2. Off: the original page below.
+        from app.services import startup_page_v2_service as v2s
+        return render_template('startup/page_v2.html', p=ctx, seo=seo, preview=preview, is_live=sps.is_public(page),
+                               investor_view=bool(ctx.get('investor_view')), investor_gate=investor_gate,
+                               v2=v2s.context(page, investor=bool(ctx.get('investor_view')))), status
     return render_template('startup/page.html', p=ctx, seo=seo, preview=preview, is_live=sps.is_public(page),
                            investor_view=bool(ctx.get('investor_view')), investor_gate=investor_gate), status
 

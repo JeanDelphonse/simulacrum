@@ -1,0 +1,313 @@
+{#- Startup page, redesigned (docs/startup-page-redesign-prompt.md, sql/089).
+    Rendered instead of startup/page.html while founder_feature.page_v2(page)
+    is true; startup/investor_view.html extends this template then (v2_base),
+    filling the same blocks as on the old page:
+      st_head_extra, st_banner, st_ask, st_investor_extra, st_contact, st_scripts.
+
+    Context: p (public_context / investor_context, unchanged), v2
+    (startup_page_v2_service.context: a section is None when its data is
+    missing), seo, preview, investor_view, investor_gate. -#}
+{% import 'partials/_logo.html' as logo_ui %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ seo.title }}</title>
+  {% include 'partials/_favicon.html' %}
+  <meta name="description" content="{{ seo.description }}">
+  {% if seo.indexable %}<meta name="robots" content="index, follow">{% else %}<meta name="robots" content="noindex, nofollow">{% endif %}
+  <link rel="canonical" href="{{ seo.canonical }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SimiSI">
+  <meta property="og:title" content="{{ p.name }}{% if p.one_liner %} - {{ p.one_liner }}{% endif %}">
+  <meta property="og:description" content="{{ seo.description }}">
+  <meta property="og:url" content="{{ seo.canonical }}">
+  {% if seo.image %}<meta property="og:image" content="{{ seo.image }}">{% endif %}
+  <meta name="twitter:card" content="summary">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/system.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/startup.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/startup_v2.css') }}">
+  {% block st_head_extra %}{% endblock %}
+</head>
+{%- macro proj_tag() -%}<span class="v2-proj-tag">Founder projection</span>{%- endmacro -%}
+<body class="st-root v2">
+<a class="sr" href="#st-main">Skip to the page content</a>
+<header class="st-top">
+  <div class="st-wrap">
+    {{ logo_ui.logo('/', 'SimiSI home') }}
+    <p class="st-crumb"><span class="hide-sm">Startup page · </span><a href="/startup/{{ p.slug }}" aria-current="page">{{ p.name }}</a></p>
+  </div>
+</header>
+{% if preview %}
+<div class="st-preview" role="status">
+  <div class="st-wrap">
+    <span><b>Preview.</b> This is how visitors will see the page{% if not is_live %} once it is published{% endif %}. Visits from founders are not counted.</span>
+    {% if p.editor_url %}<a href="{{ p.editor_url }}">Back to the editor</a>{% else %}<span>Close this tab to return to the editor.</span>{% endif %}
+  </div>
+</div>
+{% endif %}
+{% block st_banner %}{% endblock %}
+
+<main id="st-main" class="v2-main">
+  <div class="st-wrap">
+
+  {# 1. Overview #}
+  <section class="v2-over" aria-labelledby="st-name">
+    <div class="v2-id">
+      {% if p.logo %}<img class="st-logo" src="/startup/{{ p.slug }}/logo" alt="{{ p.name }} logo" width="64" height="64">
+      {% else %}<span class="st-mono" aria-hidden="true">{{ (p.name or '?')[:1]|upper }}</span>{% endif %}
+      <div>
+        <h1 id="st-name">{{ p.name }}</h1>
+        {% if v2.pitch %}<p class="v2-pitch">{{ v2.pitch }}</p>{% endif %}
+      </div>
+    </div>
+    <ul class="v2-chips" aria-label="Stage, sectors and evidence">
+      {% if p.stage_label %}<li class="v2-chip">{{ p.stage_label }}</li>{% endif %}
+      {% for s in v2.sectors %}<li class="v2-chip">{{ s }}</li>{% endfor %}
+      <li class="v2-chip v2-chip-ev">Evidence rung {{ v2.rung }} of 5</li>
+    </ul>
+    {% if v2.why_now %}<p class="v2-why"><b>Why now:</b> {{ v2.why_now }}</p>{% endif %}
+    <div class="v2-actions">
+      <a class="btn primary" href="#contact">Request an introduction</a>
+      <a class="btn" href="/startup/{{ p.slug }}/onepager.pdf">One-pager (PDF)</a>
+    </div>
+  </section>
+
+  {# 2. Highlights #}
+  {% if v2.highlights %}
+  <section class="v2-sec v2-tight" aria-label="Highlights">
+    <ul class="v2-badges">
+      {% for h in v2.highlights %}
+      <li class="v2-badge{{ ' verified' if h.verified }}">
+        {% if h.verified %}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg>{% endif %}
+        <span>{{ h.text }}</span><span class="sr"> ({{ h.label }})</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {# 3. KPI strip #}
+  {% if v2.kpis %}
+  <section class="v2-sec v2-tight" aria-label="Key numbers">
+    <ul class="v2-kpis">
+      {% for k in v2.kpis %}
+      <li class="v2-kpi"><span class="v">{{ k.value }}</span><span class="l">{{ k.label }}</span><span class="s">{{ k.source }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {# 4. Business model #}
+  {% if v2.business_model %}
+  <section class="v2-sec" id="model" aria-labelledby="h-model">
+    <h2 id="h-model">Business model</h2>
+    {% if v2.business_model.line %}<p class="v2-lede">{{ v2.business_model.line }}</p>{% endif %}
+    {% if v2.business_model.tiles %}
+    <ul class="v2-tiles">
+      {% for t in v2.business_model.tiles %}
+      <li class="v2-tile{{ ' proj' if t.projection }}"><span class="v">{{ t.value }}</span><span class="l">{{ t.label }}</span>
+        {% if t.projection %}{{ proj_tag() }}{% else %}<span class="s">Actual</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {# 5. Problem, solution, how it works #}
+  {% if v2.problem_solution %}
+  {% set ps = v2.problem_solution %}
+  <section class="v2-sec" id="problem" aria-labelledby="h-ps">
+    <h2 id="h-ps">Problem and solution</h2>
+    {% if ps.problem or ps.solution %}
+    <div class="v2-pair">
+      {% if ps.problem %}<div class="v2-card v2-card-problem"><h3>Problem</h3><p>{{ ps.problem }}</p></div>{% endif %}
+      {% if ps.solution %}<div class="v2-card v2-card-solution"><h3>Solution</h3><p>{{ ps.solution }}</p></div>{% endif %}
+    </div>
+    {% endif %}
+    {% if ps.steps %}
+    <h3 class="v2-sub">How it works</h3>
+    <ol class="v2-steps">
+      {% for s in ps.steps %}
+      <li class="v2-step"><span class="n" aria-hidden="true">{{ loop.index }}</span>
+        <span class="t">{{ s.title }}</span><span class="d">{{ s.line }}</span>
+        {% if loop.last and ps.outcome %}<span class="o"><b>Measured:</b> {{ ps.outcome.line }}</span>{% endif %}</li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {# 6. Traction (actual only) #}
+  {% if v2.traction %}
+  <section class="v2-sec" id="traction" aria-labelledby="h-traction">
+    <h2 id="h-traction">{{ v2.traction.headline }}</h2>
+    <p class="v2-note">Actual monthly revenue, reported by the founders.</p>
+    <div class="v2-chartbox">{{ v2.traction.chart }}</div>
+    <table class="sr"><caption>Monthly revenue</caption><thead><tr><th scope="col">Month</th><th scope="col">Revenue</th><th scope="col">Customers</th></tr></thead>
+      <tbody>{% for m, rev, c in v2.traction.summary %}<tr><td>{{ m }}</td><td>{{ rev }}</td><td>{{ c if c is not none else '' }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+
+  {# 7. Market, bottom-up #}
+  {% if v2.market %}
+  <section class="v2-sec" id="market" aria-labelledby="h-market">
+    <h2 id="h-market">Market, sized bottom-up</h2>
+    <div class="v2-market">
+      <div class="v2-chartbox v2-circles">{{ v2.market.chart }}</div>
+      <div><table class="v2-table v2-mtable">
+        <thead><tr><th scope="col">Layer</th><th scope="col">Businesses</th><th scope="col">Price a year</th><th scope="col">Market</th></tr></thead>
+        <tbody>
+        {% for l in v2.market.layers %}
+        <tr><th scope="row">{{ l.label }}<span class="v2-def">{{ l.definition }}</span></th>
+          <td data-label="Businesses">{{ l.customers }}</td><td data-label="Price a year">× {{ l.price }}</td><td data-label="Market"><b>= {{ l.value }}</b></td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+    {% if v2.market.reconciliation %}<p class="v2-note">{{ v2.market.reconciliation }} {{ proj_tag() }}</p>{% endif %}
+    {% if v2.market.topdown %}<p class="v2-note"><b>Top-down cross-check:</b> {{ v2.market.topdown.text }} <span class="v2-src">Source: {{ v2.market.topdown.source }}</span></p>{% endif %}
+  </section>
+  {% endif %}
+
+  {# 8. Competition #}
+  {% if v2.competition %}
+  {% set cp = v2.competition %}
+  <section class="v2-sec" id="competition" aria-labelledby="h-comp">
+    <h2 id="h-comp">Competition</h2>
+    <div class="v2-scroll"><table class="v2-table v2-comp">
+      <thead><tr><th scope="col"><span class="sr">Criterion</span></th><th scope="col" class="me">{{ p.name }}</th>
+        {% for a in cp.alternatives %}<th scope="col">{{ a.name }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for c in cp.criteria %}{% set i = loop.index0 %}
+      <tr><th scope="row">{{ c }}</th><td class="me">{{ cp.startup[i] if cp.startup|length > i else '' }}</td>
+        {% for a in cp.alternatives %}<td>{{ a['values'][i] if a['values']|length > i else '' }}</td>{% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% if cp.advantage %}<p class="v2-lede"><b>Hard to copy:</b> {{ cp.advantage }}</p>{% endif %}
+  </section>
+  {% endif %}
+
+  {# 9. Proof and team #}
+  <section class="v2-sec v2-proofteam" id="proof" aria-label="Proof and team">
+    <div>
+      <h2>Proof</h2>
+      <div class="v2-chartbox">{{ v2.proof_row.ladder }}</div>
+      {% if v2.proof_row.outcome %}<p class="v2-note"><span class="v2-ev">Measured against agreed criteria</span> {{ v2.proof_row.outcome.line }}</p>{% endif %}
+    </div>
+    <div id="team">
+      <h2>Team</h2>
+      {% if p.team %}
+      <ul class="v2-team">
+        {% for t in p.team %}
+        <li>{% if t.url %}<a href="{{ t.url }}" class="v2-person">{% else %}<span class="v2-person">{% endif %}
+          {% if t.avatar %}<img src="{{ url_for('public.serve_avatar', filename=t.avatar) }}" alt="" width="48" height="48">
+          {% else %}<span class="v2-av" aria-hidden="true">{{ t.initials }}</span>{% endif %}
+          <span><b>{{ t.name }}</b><span>{{ t.title }}</span></span>
+          {% if t.url %}</a>{% else %}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </section>
+
+  {# 10. The plan (investor view unless Admin makes it public) #}
+  {% if v2.plan %}
+  {% set pl = v2.plan %}
+  <section class="v2-sec" id="plan" aria-labelledby="h-plan">
+    <h2 id="h-plan">{{ pl.headline }} {{ proj_tag() }}</h2>
+    <div class="v2-chartbox">{{ pl.chart }}</div>
+    {% if pl.boxes %}
+    <ul class="v2-boxes">
+      {% for b in pl.boxes %}<li class="v2-tile{{ ' proj' if b.projection }}"><span class="l">{{ b.label }}</span><span class="v">{{ b.customers }}</span><span class="l">customers</span>{% if b.projection %}{{ proj_tag() }}{% else %}<span class="s">Actual</span>{% endif %}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <h3 class="v2-sub">The founders' assumptions</h3>
+    <ul class="v2-assume">
+      {% for a in pl.assumptions %}<li><b>{{ a.label }}:</b> {{ a.text }}{% if a.price %} ({{ a.price }}){% endif %}</li>{% endfor %}
+    </ul>
+    <p class="v2-note">{{ legal('startup_projection_note') }}</p>
+  </section>
+  {% endif %}
+
+  {% block st_ask %}{% endblock %}
+  {% block st_investor_extra %}{% endblock %}
+
+  {# 11. Call to action #}
+  <section class="v2-cta" aria-label="Talk to the founders">
+    <p>{{ 'Want the full picture?' if not investor_view else 'Talk to the founders' }}</p>
+    <div class="v2-actions">
+      {% if not investor_view and investor_gate %}<a class="btn v2-btn-gold" href="/startup/{{ p.slug }}/unlock">Unlock investor view</a>{% endif %}
+      <a class="btn v2-btn-light" href="#contact">Request an introduction</a>
+    </div>
+  </section>
+
+  <div class="v2-contact">
+    {% block st_contact %}
+    <section class="st-panel contact" id="contact" aria-labelledby="h-contact">
+      <h2 id="h-contact">Request an introduction</h2>
+      <p>Your request goes to the founders of {{ p.name }}. They decide whether to reply.</p>
+      <form id="stReq" novalidate>
+        <input type="hidden" name="kind" value="intro">
+        <label class="st-field"><span>Your name</span><input name="name" autocomplete="name" required maxlength="100"></label>
+        <label class="st-field"><span>Email</span><input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+        <label class="st-field"><span>Firm (optional)</span><input name="firm" autocomplete="organization" maxlength="200"></label>
+        <label class="st-field"><span>Message (optional)</span><textarea name="message" maxlength="2000"></textarea></label>
+        <label class="st-hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+        <button class="btn primary btn-full" type="submit"{{ ' disabled' if preview }}>Send request</button>
+        {% if preview %}<p class="st-msg">Requests are switched off in the preview.</p>{% endif %}
+        <p class="st-msg" id="stReqMsg" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    {% endblock %}
+    {% if investor_gate and not investor_view %}
+    <section class="st-panel" aria-labelledby="h-investor">
+      <h2 id="h-investor">Investors</h2>
+      <p>Investors can see the founders' plan, the full proof and the ask.</p>
+      <p><a class="btn btn-full" href="/startup/{{ p.slug }}/signin">Sign in with your email</a></p>
+      <p><a href="/startup/{{ p.slug }}/unlock">Unlock investor access</a></p>
+    </section>
+    {% endif %}
+  </div>
+  </div>
+</main>
+
+<footer class="st-foot v2-foot">
+  <div class="st-wrap">
+    <p class="v2-disc">{{ legal('startup_claims_note') }}</p>
+    {% set counsel = legal('startup_counsel_disclaimer') %}
+    {% if counsel %}<p class="v2-disc">{{ counsel }}</p>{% endif %}
+    <p class="v2-footrow"><span class="st-made">Made with {{ logo_ui.logo('/', 'Made with SimiSI: SimiSI home') }}</span>
+      <span><a class="lk" href="/legal/terms">Terms</a> · <a class="lk" href="/legal/privacy">Privacy</a></span></p>
+  </div>
+</footer>
+
+{% if not preview %}
+<script>
+(function () {
+  var f = document.getElementById('stReq'); if (!f) return;
+  var msg = document.getElementById('stReqMsg');
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = f.querySelector('button[type=submit]');
+    var data = {}; new FormData(f).forEach(function (v, k) { data[k] = v; });
+    if (!data.name || !data.email) { msg.className = 'st-msg err'; msg.textContent = 'Add your name and email.'; return; }
+    btn.disabled = true; msg.className = 'st-msg'; msg.textContent = 'Sending...';
+    fetch('/startup/{{ p.slug }}/request', {method: 'POST', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)})
+      .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+      .then(function (x) {
+        if (x.ok) { msg.className = 'st-msg ok'; msg.textContent = x.d.message; f.reset(); }
+        else { msg.className = 'st-msg err'; msg.textContent = x.d.error || 'That did not go through. Please try again.'; btn.disabled = false; }
+      })
+      .catch(function () { msg.className = 'st-msg err'; msg.textContent = 'That did not go through. Please try again.'; btn.disabled = false; });
+  });
+})();
+</script>
+{% endif %}
+{% block st_scripts %}{% endblock %}
+</body>
+</html>

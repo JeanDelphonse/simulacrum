@@ -238,6 +238,37 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
     </form>
   </section>
 
+  {# -- Startup page redesign (sql/089) -- #}
+  <section class="fa-panel" role="tabpanel" id="panel-startup" aria-labelledby="tab-startup" {{ 'hidden' if tab != 'startup' }}>
+    <form class="fa-card" data-settings-form>
+      <h2>Startup page redesign</h2>
+      <p class="fa-note" style="margin:0 0 .6rem">Rules for the new investor layout. Turn the layout on or allowlist founders under Overview, "Startup page redesign".
+        With it off, these settings do nothing.</p>
+      <div class="fa-row"><label for="sp-pitch">One-line pitch, most characters shown</label>
+        <input type="number" id="sp-pitch" min="40" max="300" data-key="fnd_spv2_pitch_max" value="{{ settings.fnd_spv2_pitch_max }}"></div>
+      <div class="fa-row"><label for="sp-why">Why-now line, most characters</label>
+        <input type="number" id="sp-why" min="40" max="240" data-key="fnd_spv2_why_now_max" value="{{ settings.fnd_spv2_why_now_max }}"></div>
+      <div class="fa-row"><label for="sp-hl">Highlights, most badges</label>
+        <input type="number" id="sp-hl" min="1" max="8" data-key="fnd_spv2_highlights_max" value="{{ settings.fnd_spv2_highlights_max }}"></div>
+      <div class="fa-row"><label for="sp-kpi">Key number tiles, most shown</label>
+        <input type="number" id="sp-kpi" min="1" max="4" data-key="fnd_spv2_kpi_max" value="{{ settings.fnd_spv2_kpi_max }}"></div>
+      <div class="fa-row"><label for="sp-tr">Traction shows with at least this many actual months</label>
+        <input type="number" id="sp-tr" min="2" max="24" data-key="fnd_spv2_traction_min_months" value="{{ settings.fnd_spv2_traction_min_months }}"></div>
+      <div class="fa-row"><label for="sp-pm">Plan chart length (months)</label>
+        <input type="number" id="sp-pm" min="6" max="36" data-key="fnd_spv2_plan_months" value="{{ settings.fnd_spv2_plan_months }}"></div>
+      <div class="fa-row"><label for="sp-as">A projection needs at least this many assumptions</label>
+        <input type="number" id="sp-as" min="1" max="5" data-key="fnd_spv2_min_assumptions" value="{{ settings.fnd_spv2_min_assumptions }}"></div>
+      <div class="fa-row"><label for="sp-tol">Consistency checks allow this difference (%)</label>
+        <input type="number" id="sp-tol" min="0" max="50" data-key="fnd_spv2_match_tolerance_pct" value="{{ settings.fnd_spv2_match_tolerance_pct }}"></div>
+      <div class="fa-row"><label for="sp-vis">The plan chart and projected tiles show</label>
+        <select id="sp-vis" data-key="fnd_spv2_plan_visibility">
+          <option value="investor"{{ ' selected' if settings.fnd_spv2_plan_visibility == 'investor' }}>In the investor view only</option>
+          <option value="public"{{ ' selected' if settings.fnd_spv2_plan_visibility == 'public' }}>On the public page too</option>
+        </select></div>
+      <div class="fa-row"><button class="btn primary sm" type="submit">Save startup page settings</button><span class="fa-msg" role="status"></span></div>
+    </form>
+  </section>
+
   {# -- Watch (outside forces, sql/084) -- #}
   <section class="fa-panel" role="tabpanel" id="panel-watch" aria-labelledby="tab-watch" {{ 'hidden' if tab != 'watch' }}>
     <form class="fa-card" data-settings-form>

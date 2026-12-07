@@ -1,0 +1,256 @@
+{#- Startup page redesign: editor cards (sql/089). Included by
+    founder/page_editor.html only while founder_feature.page_v2(page) is on.
+    Inputs carry data-v2 attributes and no name, so the main form's save never
+    reads them; "Save investor page sections" posts them to
+    /api/founder/v/<id>/page/v2. Every field is optional: an empty section is
+    simply not shown on the page. -#}
+{%- set e = v2_edit -%}
+<section class="pe-card pv2" aria-labelledby="pv2-h" id="pv2">
+  <h2 id="pv2-h">Investor page sections</h2>
+  <p class="pe-note">Your page uses the new investor layout: numbers and visuals first. Every field is optional; a section with no data is hidden.
+    Only enter figures you can stand behind. Mark anything forward-looking as a projection: it is labelled "Founder projection" and drawn dashed.
+    {% if v2_cfg.plan_visibility == 'investor' %}Projections show in the investor view only.{% endif %}</p>
+
+  {% if v2_checks %}
+  <div class="pv2-checks" role="status" id="pv2-checks">
+    <p class="pe-lab" style="margin:0 0 .3rem">Before you can publish, check these</p>
+    <ul>
+      {% for c in v2_checks %}
+      <li data-check="{{ c.key }}"><b>{{ c.title }}.</b> {{ c.detail }}
+        {% if c.confirmed %}<span class="pe-pill published">Confirmed</span>
+        {% else %}<a class="link" href="#{{ c.fix }}">Fix it</a> · <button type="button" class="pe-linkbtn" data-confirm="{{ c.key }}">It is correct</button>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <h3 class="pv2-h3" id="pv2-over">Overview</h3>
+  <div class="pe-row"><label for="pv2-why">Why now, in one sentence</label>
+    <input type="text" id="pv2-why" data-v2="why_now_line" maxlength="{{ v2_cfg.why_now_max }}" value="{{ e.why_now_line }}" placeholder="What changed in the world that makes this work now?"></div>
+  <div class="pe-row"><label for="pv2-sectors">Sectors <span class="pe-hint" style="margin:0">Up to 5, separated by commas.</span></label>
+    <input type="text" id="pv2-sectors" data-v2="sectors" value="{{ e.sectors }}" placeholder="HR tech, workforce transition"></div>
+  <p class="pe-hint">The one-line pitch (Basics) shows up to {{ v2_cfg.pitch_max }} characters on this layout.</p>
+
+  <h3 class="pv2-h3">Highlights <span class="pe-hint" style="margin:0">Up to {{ v2_cfg.highlights_max }}. Badges from your evidence get a check mark.</span></h3>
+  {% set chosen = e.highlights|map(attribute='source')|list %}
+  {% for o in v2_options %}
+  <label class="pv2-check"><input type="checkbox" data-hl-src="{{ o.source }}"{{ ' checked' if o.source in chosen }}>
+    <span>{{ o.text }} <span class="pe-pill {{ 'published' if o.verified else '' }}">{{ o.label }}</span></span></label>
+  {% endfor %}
+  {% set mine = e.highlights|selectattr('source', 'equalto', 'founder')|list %}
+  <div class="pv2-hl">
+    {% for i in range(v2_cfg.highlights_max) %}
+    <input type="text" data-hl-text maxlength="80" aria-label="Your highlight {{ i + 1 }}" value="{{ mine[i].text if mine|length > i else '' }}" placeholder="{{ 'For example: 3 paying pilot customers' if i == 0 else '' }}">
+    {% endfor %}
+  </div>
+  <p class="pe-hint">Highlights you write are shown as founder-stated.</p>
+
+  <h3 class="pv2-h3">Key number tiles</h3>
+  <div class="pv2-inline">
+    {% for k, label in v2_kpi_labels.items() %}
+    <label class="pv2-check"><input type="checkbox" data-kpi="{{ k }}"{{ ' checked' if k in e.kpi_keys }}> <span>{{ label }}</span></label>
+    {% endfor %}
+  </div>
+  <p class="pe-hint">Up to {{ v2_cfg.kpi_max }}. Tiles come from your monthly numbers and market sizing below; a tile with no data is hidden.</p>
+
+  <h3 class="pv2-h3" id="pv2-bm">Business model</h3>
+  <div class="pe-row"><label for="pv2-bmline">How you make money, in one sentence</label>
+    <input type="text" id="pv2-bmline" data-v2="bm_line" maxlength="300" value="{{ e.bm_line }}"></div>
+  <div class="pv2-grid4">
+    <div class="pe-row"><label for="pv2-price">Price (US$)</label>
+      <input type="text" id="pv2-price" data-bm="price" inputmode="decimal" value="{{ e.bm.price.value }}">
+      <select data-bm-unit aria-label="Price per">{% for k, l in (('month', 'a month'), ('year', 'a year'), ('one_time', 'one-time')) %}<option value="{{ k }}"{{ ' selected' if e.bm.price.unit == k }}>{{ l }}</option>{% endfor %}</select>
+      <label class="pv2-proj"><input type="checkbox" data-bm-proj="price"{{ ' checked' if e.bm.price.is_projection }}> Projection</label></div>
+    <div class="pe-row"><label for="pv2-gm">Gross margin (%)</label>
+      <input type="text" id="pv2-gm" data-bm="gross_margin" inputmode="decimal" value="{{ e.bm.gross_margin.value }}">
+      <label class="pv2-proj"><input type="checkbox" data-bm-proj="gross_margin"{{ ' checked' if e.bm.gross_margin.is_projection }}> Projection</label></div>
+    <div class="pe-row"><label for="pv2-cac">CAC payback (months)</label>
+      <input type="text" id="pv2-cac" data-bm="cac_payback" inputmode="decimal" value="{{ e.bm.cac_payback.value }}">
+      <label class="pv2-proj"><input type="checkbox" data-bm-proj="cac_payback"{{ ' checked' if e.bm.cac_payback.is_projection }}> Projection</label></div>
+    <div class="pe-row"><label for="pv2-ltv">LTV to CAC (ratio)</label>
+      <input type="text" id="pv2-ltv" data-bm="ltv_cac" inputmode="decimal" value="{{ e.bm.ltv_cac.value }}">
+      <label class="pv2-proj"><input type="checkbox" data-bm-proj="ltv_cac"{{ ' checked' if e.bm.ltv_cac.is_projection }}> Projection</label></div>
+  </div>
+
+  <h3 class="pv2-h3">How it works <span class="pe-hint" style="margin:0">Three steps: a one-word title and one short line each. Your measured proof result shows under the last step.</span></h3>
+  {% for i in range(3) %}{% set s = e.how_steps[i] %}
+  <div class="pv2-step" data-step>
+    <span class="pv2-n" aria-hidden="true">{{ i + 1 }}</span>
+    <input type="text" data-step-title maxlength="24" aria-label="Step {{ i + 1 }} title" value="{{ s.title }}" placeholder="{{ ('Upload', 'Simulate', 'Earn')[i] }}">
+    <input type="text" data-step-line maxlength="120" aria-label="Step {{ i + 1 }} line" value="{{ s.line }}">
+  </div>
+  {% endfor %}
+
+  <h3 class="pv2-h3" id="pv2-months">Monthly numbers</h3>
+  <p class="pe-hint">Actual months show as founder-reported; Traction appears with at least {{ v2_cfg.traction_min }} months. Projected months draw the {{ v2_cfg.plan_months }}-month plan, which needs at least {{ v2_cfg.min_assumptions }} assumptions below.</p>
+  {% for key, title in (('actual_months', 'Actual'), ('projected_months', 'Founder projection')) %}
+  <div class="pv2-months" data-months="{{ key }}">
+    <p class="pe-lab">{{ title }}</p>
+    <div class="pv2-mhead" aria-hidden="true"><span>Month</span><span>Revenue (US$)</span><span>Customers</span><span></span></div>
+    {% for m in e[key] %}
+    <div class="pv2-mrow" data-mrow><input type="month" value="{{ m.month }}" aria-label="Month"><input type="text" inputmode="decimal" value="{{ m.revenue }}" aria-label="Revenue"><input type="text" inputmode="numeric" value="{{ m.customers }}" aria-label="Customers"><button type="button" class="pe-linkbtn" data-mdel aria-label="Remove this month">Remove</button></div>
+    {% endfor %}
+    <button type="button" class="btn sm" data-madd="{{ key }}">Add a month</button>
+  </div>
+  {% endfor %}
+
+  <h3 class="pv2-h3" id="pv2-market">Market, sized bottom-up</h3>
+  <p class="pe-hint">For each layer: number of businesses × price a year. The section shows once all three layers have both.</p>
+  {% for l, label in (('tam', 'TAM'), ('sam', 'SAM'), ('som', 'SOM')) %}{% set m = e.market[l] %}
+  <div class="pv2-layer" data-layer="{{ l }}">
+    <b>{{ label }}</b>
+    <input type="text" data-mk="customers" inputmode="numeric" aria-label="{{ label }} number of businesses" placeholder="Businesses" value="{{ m.customers }}">
+    <input type="text" data-mk="price" inputmode="decimal" aria-label="{{ label }} price a year (US$)" placeholder="Price a year" value="{{ m.price }}">
+    <input type="text" data-mk="definition" maxlength="160" aria-label="{{ label }} definition" placeholder="Who is in this layer" value="{{ m.definition }}">
+  </div>
+  {% endfor %}
+  <div class="pe-2">
+    <div class="pe-row"><label for="pv2-td">Top-down cross-check (optional)</label><input type="text" id="pv2-td" data-td="text" maxlength="300" value="{{ e.topdown.text }}"></div>
+    <div class="pe-row"><label for="pv2-tds">Its source</label><input type="text" id="pv2-tds" data-td="source" maxlength="300" value="{{ e.topdown.source }}"></div>
+  </div>
+
+  <h3 class="pv2-h3">Competition <span class="pe-hint" style="margin:0">3 to 5 criteria, 2 to 4 alternatives (include "manual work today" where it applies).</span></h3>
+  {% set cp = e.comparison %}
+  <div class="pv2-scroll"><table class="pv2-comp">
+    <thead><tr><th scope="col">Criterion</th><th scope="col">You</th>
+      {% for j in range(4) %}<th scope="col"><input type="text" data-alt-name="{{ j }}" maxlength="60" aria-label="Alternative {{ j + 1 }} name" placeholder="Alternative {{ j + 1 }}" value="{{ cp.alternatives[j].name if cp.alternatives|length > j else '' }}"></th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for i in range(5) %}
+    <tr data-crit-row>
+      <td><input type="text" data-crit maxlength="60" aria-label="Criterion {{ i + 1 }}" value="{{ cp.criteria[i] if cp.criteria|length > i else '' }}"></td>
+      <td><input type="text" data-me maxlength="60" aria-label="You, criterion {{ i + 1 }}" value="{{ cp.startup[i] if cp.startup|length > i else '' }}"></td>
+      {% for j in range(4) %}<td><input type="text" data-alt-val="{{ j }}" maxlength="60" aria-label="Alternative {{ j + 1 }}, criterion {{ i + 1 }}" value="{{ cp.alternatives[j]['values'][i] if cp.alternatives|length > j and cp.alternatives[j]['values']|length > i else '' }}"></td>{% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="pe-row" style="margin-top:.6rem"><label for="pv2-adv">The advantage that is hard to copy, in one sentence</label>
+    <input type="text" id="pv2-adv" data-v2="advantage" maxlength="240" value="{{ cp.advantage }}"></div>
+
+  <h3 class="pv2-h3" id="pv2-plan">Plan assumptions <span class="pe-hint" style="margin:0">3 to 5 lines; the plan needs at least {{ v2_cfg.min_assumptions }}.</span></h3>
+  {% for i in range(5) %}{% set a = e.assumptions[i] if e.assumptions|length > i else {} %}
+  <div class="pv2-assume" data-assume>
+    <select data-a-kind aria-label="Assumption {{ i + 1 }} kind">{% for k, l in (('price', 'Price'), ('sales', 'Sales capacity'), ('channels', 'Channels'), ('churn', 'Churn'), ('other', 'Other')) %}<option value="{{ k }}"{{ ' selected' if (a.kind or ('price', 'sales', 'channels', 'churn', 'other')[i]) == k }}>{{ l }}</option>{% endfor %}</select>
+    <input type="text" data-a-text maxlength="200" aria-label="Assumption {{ i + 1 }}" value="{{ a.text or '' }}">
+    <input type="text" data-a-price inputmode="decimal" aria-label="Assumption {{ i + 1 }} price (US$)" placeholder="Price" value="{{ a.price or '' }}">
+    <select data-a-unit aria-label="Assumption {{ i + 1 }} price per">{% for k, l in (('month', 'a month'), ('year', 'a year'), ('one_time', 'one-time')) %}<option value="{{ k }}"{{ ' selected' if a.price_unit == k }}>{{ l }}</option>{% endfor %}</select>
+  </div>
+  {% endfor %}
+  <div class="pe-2">
+    <div class="pe-row"><label for="pv2-msm">Milestone month (optional)</label><input type="month" id="pv2-msm" data-ms="month" value="{{ e.milestone.month }}"></div>
+    <div class="pe-row"><label for="pv2-mst">Milestone</label><input type="text" id="pv2-mst" data-ms="text" maxlength="80" value="{{ e.milestone.text }}" placeholder="Partner channel opens"></div>
+  </div>
+
+  <div class="pe-savebar">
+    <button class="btn primary" type="button" id="pv2Save">Save investor page sections</button>
+    <p class="pe-msg" id="pv2Msg" role="status" aria-live="polite" style="margin:0"></p>
+  </div>
+</section>
+<style>
+  .pv2 .pv2-h3 { font-size: 1rem; margin: 1.4rem 0 .5rem; color: var(--ink); display: flex; flex-wrap: wrap; gap: .4rem; align-items: baseline; }
+  .pv2 input[type=text], .pv2 input[type=month], .pv2 select { width: 100%; font: inherit; padding: .45rem .55rem; border: 1px solid var(--rule); border-radius: 8px; background: #fff; }
+  .pv2 .pv2-check { display: flex; gap: .5rem; align-items: flex-start; margin: .3rem 0; font-size: .92rem; }
+  .pv2 .pv2-check input { width: auto; margin-top: .2rem; }
+  .pv2 .pv2-inline { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; }
+  .pv2 .pv2-hl { display: grid; gap: .4rem; margin-top: .4rem; }
+  .pv2 .pv2-grid4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+  .pv2 .pv2-grid4 select { margin-top: .3rem; }
+  .pv2 .pv2-proj { display: inline-flex; gap: .3rem; align-items: center; font-weight: 500; font-size: .85rem; margin-top: .3rem; }
+  .pv2 .pv2-proj input { width: auto; }
+  .pv2 .pv2-step { display: grid; grid-template-columns: 32px 1fr 2fr; gap: .5rem; align-items: center; margin: 0 0 .5rem; }
+  .pv2 .pv2-n { width: 28px; height: 28px; border-radius: 50%; background: #1A3557; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+  .pv2 .pv2-months { margin: 0 0 1rem; }
+  .pv2 .pv2-mhead, .pv2 .pv2-mrow { display: grid; grid-template-columns: 1.2fr 1fr 1fr auto; gap: .4rem; align-items: center; margin: 0 0 .35rem; }
+  .pv2 .pv2-mhead { font-size: .8rem; color: var(--mute); }
+  .pv2 .pv2-layer { display: grid; grid-template-columns: 48px 1fr 1fr 2fr; gap: .4rem; align-items: center; margin: 0 0 .4rem; }
+  .pv2 .pv2-scroll { overflow-x: auto; }
+  .pv2 .pv2-comp { border-collapse: collapse; min-width: 640px; width: 100%; }
+  .pv2 .pv2-comp th, .pv2 .pv2-comp td { padding: .2rem; text-align: left; font-size: .85rem; }
+  .pv2 .pv2-assume { display: grid; grid-template-columns: 1fr 2.4fr .9fr .9fr; gap: .4rem; margin: 0 0 .4rem; }
+  .pv2 .pv2-checks { border: 1px solid #F59E0B; background: #FFFBEB; border-radius: 10px; padding: .7rem .9rem; margin: 0 0 1rem; }
+  .pv2 .pv2-checks ul { margin: 0; padding-left: 1.1rem; }
+  .pv2 .pv2-checks li { margin: .25rem 0; font-size: .92rem; }
+  .pv2 .pe-linkbtn { background: none; border: 0; padding: 0; color: var(--teal-ink, #0B5F5A); text-decoration: underline; cursor: pointer; font: inherit; }
+  @media (max-width: 640px) {
+    .pv2 .pv2-grid4, .pv2 .pv2-assume { grid-template-columns: 1fr; }
+    .pv2 .pv2-step { grid-template-columns: 32px 1fr; } .pv2 .pv2-step [data-step-line] { grid-column: 2; }
+    .pv2 .pv2-layer { grid-template-columns: 1fr 1fr; } .pv2 .pv2-layer b { grid-column: 1 / -1; } .pv2 .pv2-layer [data-mk=definition] { grid-column: 1 / -1; }
+  }
+</style>
+<script>
+(function () {
+  var root = document.getElementById('pv2'); if (!root) return;
+  var vid = {{ venture.id|tojson }};
+  var msg = document.getElementById('pv2Msg');
+  function q(sel, el) { return (el || root).querySelector(sel); }
+  function qa(sel, el) { return Array.prototype.slice.call((el || root).querySelectorAll(sel)); }
+  function val(el) { return el ? el.value.trim() : ''; }
+  function say(t, ok) { msg.className = 'pe-msg ' + (ok ? 'ok' : 'err'); msg.textContent = t; }
+  function post(url, body) {
+    return fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return {ok: r.ok, d: d}; }); });
+  }
+  // Enter in these fields must not submit the main form above.
+  root.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });
+  // month rows
+  root.addEventListener('click', function (e) {
+    var add = e.target.closest('[data-madd]');
+    if (add) {
+      var box = add.closest('[data-months]');
+      var row = document.createElement('div'); row.className = 'pv2-mrow'; row.setAttribute('data-mrow', '');
+      row.innerHTML = '<input type="month" aria-label="Month"><input type="text" inputmode="decimal" aria-label="Revenue"><input type="text" inputmode="numeric" aria-label="Customers"><button type="button" class="pe-linkbtn" data-mdel aria-label="Remove this month">Remove</button>';
+      box.insertBefore(row, add); row.querySelector('input').focus(); return;
+    }
+    var del = e.target.closest('[data-mdel]');
+    if (del) { del.closest('[data-mrow]').remove(); return; }
+    var conf = e.target.closest('[data-confirm]');
+    if (conf) {
+      post('/api/founder/v/' + vid + '/page/v2/confirm', {key: conf.dataset.confirm}).then(function (x) {
+        if (x.ok) location.reload(); else say(x.d.error || 'That did not go through.', false);
+      });
+    }
+  });
+  function collect() {
+    var d = {why_now_line: val(q('[data-v2=why_now_line]')), sectors: val(q('[data-v2=sectors]')), bm_line: val(q('[data-v2=bm_line]'))};
+    d.highlights = qa('[data-hl-src]').filter(function (c) { return c.checked; }).map(function (c) { return {source: c.dataset.hlSrc}; })
+      .concat(qa('[data-hl-text]').map(val).filter(Boolean).map(function (t) { return {source: 'founder', text: t}; }));
+    d.kpi_keys = qa('[data-kpi]').filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.kpi; });
+    d.bm_metrics = {};
+    qa('[data-bm]').forEach(function (i) {
+      var k = i.dataset.bm, m = {value: val(i), is_projection: q('[data-bm-proj=' + k + ']').checked};
+      if (k === 'price') m.unit = q('[data-bm-unit]').value;
+      d.bm_metrics[k] = m;
+    });
+    d.how_steps = qa('[data-step]').map(function (s) { return {title: val(q('[data-step-title]', s)), line: val(q('[data-step-line]', s))}; });
+    ['actual_months', 'projected_months'].forEach(function (key) {
+      d[key] = qa('[data-mrow]', q('[data-months=' + key + ']')).map(function (r) {
+        var i = r.querySelectorAll('input'); return {month: val(i[0]), revenue: val(i[1]), customers: val(i[2])};
+      }).filter(function (m) { return m.month; });
+    });
+    d.market = {};
+    qa('[data-layer]').forEach(function (l) { d.market[l.dataset.layer] = {customers: val(q('[data-mk=customers]', l)), price: val(q('[data-mk=price]', l)), definition: val(q('[data-mk=definition]', l))}; });
+    d.topdown = {text: val(q('[data-td=text]')), source: val(q('[data-td=source]'))};
+    var rows = qa('[data-crit-row]').filter(function (r) { return val(q('[data-crit]', r)); });
+    var alts = [];
+    for (var j = 0; j < 4; j++) {
+      var name = val(q('[data-alt-name="' + j + '"]'));
+      if (name) alts.push({name: name, values: rows.map(function (r) { return val(q('[data-alt-val="' + j + '"]', r)); })});
+    }
+    d.comparison = {criteria: rows.map(function (r) { return val(q('[data-crit]', r)); }), alternatives: alts,
+      startup: rows.map(function (r) { return val(q('[data-me]', r)); }), advantage: val(q('[data-v2=advantage]'))};
+    d.assumptions = qa('[data-assume]').map(function (a) {
+      return {kind: q('[data-a-kind]', a).value, text: val(q('[data-a-text]', a)), price: val(q('[data-a-price]', a)), price_unit: q('[data-a-unit]', a).value};
+    }).filter(function (a) { return a.text || a.price; });
+    d.milestone = {month: val(q('[data-ms=month]')), text: val(q('[data-ms=text]'))};
+    return d;
+  }
+  document.getElementById('pv2Save').addEventListener('click', function () {
+    var b = this; b.disabled = true; say('Saving...', true);
+    post('/api/founder/v/' + vid + '/page/v2', collect()).then(function (x) {
+      b.disabled = false;
+      if (!x.ok) return say(x.d.error || 'Could not save.', false);
+      say(x.d.message || 'Saved.', true); setTimeout(function () { location.reload(); }, 900);
+    }).catch(function () { b.disabled = false; say('Could not save. Check your connection.', false); });
+  });
+})();
+</script>

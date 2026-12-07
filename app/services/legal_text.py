@@ -112,6 +112,14 @@ DEFAULTS = {
         'Founder agent outputs (legal, tax, finance, fundraising)',
         'This is planning help, not legal, tax or investment advice. Check decisions about your company, '
         'its securities and its taxes with a qualified attorney or CPA.'),
+    'startup_projection_note': (
+        'Startup page (new layout): under the founders\' plan chart and projected figures',
+        'This is the founders\' own projection. It is not a SimiSI forecast and not a prediction of returns for '
+        'investors.'),
+    'startup_counsel_disclaimer': (
+        'Startup page (new layout): footer, wording from counsel',
+        'This page is for information only. It is not an offer to sell, or a solicitation of an offer to buy, any '
+        'security.'),
     'startup_claims_note': (
         'Public startup page, next to traction and claims',
         'Information on this page is provided by the founders. Items marked founder-stated have not been '

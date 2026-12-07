@@ -202,6 +202,7 @@
         <button class="btn primary" type="submit">Save changes</button>
         <p class="pe-msg" id="peMsg" role="status" aria-live="polite" style="margin:0"></p>
       </div>
+      {% if v2_on %}{% include 'founder/_page_v2_editor.html' %}{% endif %}
       <section class="pe-card" aria-labelledby="h-agents" id="peAgents">
         <h2 id="h-agents">From your agents</h2>
         <p class="pe-hint">Add your agents' analyses to the page so investors see the work behind it. You choose each one, and the version you reviewed is what shows; a newer run waits for you here. <b>Validate</b> analyses can go on the public page, beside the section they support. Every layer can go in the investor view, for invited and paying investors.</p>

@@ -1,0 +1,143 @@
+/* Startup page, redesigned (sql/089, founder_startup_v2). Loaded after
+   startup.css; every rule is scoped under .st-root.v2. Midnight Gold:
+   navy #1A3557, gold #C9952A, teal #2E7D8C. Text colours meet 4.5:1 on their
+   backgrounds; gold is only used for fills, borders and lines, with
+   #7A5512 for gold-toned text. */
+
+.st-root.v2 { --v2-navy: #1A3557; --v2-gold: #C9952A; --v2-gold-ink: #7A5512; --v2-teal: #2E7D8C;
+  --v2-teal-ink: #1F5F6B; --v2-gold-soft: #FBF4E6; --v2-teal-soft: #E6F2F4; --v2-navy-soft: #EDF1F7; }
+.st-root.v2 .v2-main { padding: 28px 0 0; }
+.st-root.v2 .v2-sec, .st-root.v2 .v2-over { background: #fff; border: 1px solid var(--rule); border-radius: 14px;
+  padding: 24px; margin: 0 0 16px; }
+.st-root.v2 .v2-tight { padding: 16px 20px; }
+.st-root.v2 h2 { font-size: 22px; margin: 0 0 12px; color: var(--v2-navy); line-height: 1.25; }
+.st-root.v2 h3 { font-size: 16px; margin: 0 0 6px; color: var(--v2-navy); }
+.st-root.v2 .v2-sub { margin-top: 20px; }
+.st-root.v2 .v2-lede { font-size: 17px; margin: 0 0 14px; color: var(--ink); line-height: 1.5; }
+.st-root.v2 .v2-note { font-size: 14px; color: var(--ink-2, #334155); margin: 10px 0 0; line-height: 1.5; }
+.st-root.v2 .v2-src { color: var(--mute); }
+
+/* 1. Overview */
+.st-root.v2 .v2-id { display: flex; gap: 16px; align-items: center; }
+.st-root.v2 .v2-id .st-logo, .st-root.v2 .v2-id .st-mono { width: 64px; height: 64px; border-radius: 14px; font-size: 26px; }
+.st-root.v2 .v2-id h1 { font-size: 36px; margin: 0 0 4px; line-height: 1.08; color: var(--v2-navy); }
+.st-root.v2 .v2-pitch { font-size: 19px; margin: 0; color: var(--ink-2, #334155); line-height: 1.4; }
+.st-root.v2 .v2-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; }
+.st-root.v2 .v2-chip { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px;
+  background: var(--v2-navy-soft); color: var(--v2-navy); font-size: 13.5px; font-weight: 600; }
+.st-root.v2 .v2-chip-ev { background: var(--v2-teal-soft); color: var(--v2-teal-ink); border: 1px solid var(--v2-teal); }
+.st-root.v2 .v2-why { margin: 14px 0 0; font-size: 16px; line-height: 1.5; }
+.st-root.v2 .v2-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+
+/* 2. Highlights */
+.st-root.v2 .v2-badges { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; }
+.st-root.v2 .v2-badge { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px;
+  border: 1px solid #CBD5E1; background: #fff; font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.st-root.v2 .v2-badge.verified { border: 2px solid var(--v2-teal); color: var(--v2-teal-ink); background: var(--v2-teal-soft); }
+
+/* 3. KPI strip, 4. business model tiles, plan boxes */
+.st-root.v2 .v2-kpis, .st-root.v2 .v2-tiles, .st-root.v2 .v2-boxes { list-style: none; margin: 0; padding: 0; display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.st-root.v2 .v2-kpi, .st-root.v2 .v2-tile { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px;
+  border-radius: 12px; border: 2px solid var(--v2-navy); background: #fff; min-width: 0; }
+.st-root.v2 .v2-kpi { border: 1px solid var(--rule); background: var(--v2-navy-soft); }
+.st-root.v2 .v2-kpi .v, .st-root.v2 .v2-tile .v { font-size: 28px; font-weight: 800; color: var(--v2-navy); line-height: 1.1;
+  overflow-wrap: anywhere; }
+.st-root.v2 .v2-kpi .l, .st-root.v2 .v2-tile .l { font-size: 14px; color: var(--ink); }
+.st-root.v2 .v2-kpi .s, .st-root.v2 .v2-tile .s { font-size: 12.5px; color: var(--mute); }
+.st-root.v2 .v2-tile.proj { border: 2px dashed var(--v2-gold); background: var(--v2-gold-soft); }
+.st-root.v2 .v2-tile.proj .v { color: var(--v2-gold-ink); }
+.st-root.v2 .v2-proj-tag { display: inline-flex; align-items: center; width: max-content; height: 22px; padding: 0 8px;
+  border-radius: 999px; border: 1px dashed var(--v2-gold); background: var(--v2-gold-soft); color: var(--v2-gold-ink);
+  font-size: 12px; font-weight: 700; vertical-align: middle; }
+.st-root.v2 h2 .v2-proj-tag { margin-left: 6px; }
+
+/* 5. Problem / solution / steps */
+.st-root.v2 .v2-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.st-root.v2 .v2-card { border-radius: 12px; padding: 16px; }
+.st-root.v2 .v2-card p { margin: 0; line-height: 1.5; }
+.st-root.v2 .v2-card-problem { background: #FDF2E9; }
+.st-root.v2 .v2-card-solution { background: var(--v2-teal-soft); }
+.st-root.v2 .v2-steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.st-root.v2 .v2-step { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--rule); border-radius: 12px; }
+.st-root.v2 .v2-step .n { width: 34px; height: 34px; border-radius: 50%; background: var(--v2-navy); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
+.st-root.v2 .v2-step .t { font-weight: 800; color: var(--v2-navy); font-size: 16px; }
+.st-root.v2 .v2-step .d { font-size: 14px; color: var(--ink-2, #334155); }
+.st-root.v2 .v2-step .o { margin-top: 6px; font-size: 13.5px; color: var(--v2-teal-ink); background: var(--v2-teal-soft);
+  border-radius: 8px; padding: 6px 8px; }
+
+/* Charts */
+.st-root.v2 .v2-chartbox { width: 100%; }
+.st-root.v2 .v2-chart { display: block; width: 100%; height: auto; }
+.st-root.v2 .v2-chart.v2-sm { display: none; }
+
+/* 7. Market */
+.st-root.v2 .v2-market { display: grid; grid-template-columns: minmax(200px, 300px) 1fr; gap: 20px; align-items: center; }
+.st-root.v2 .v2-scroll { overflow-x: auto; }
+.st-root.v2 .v2-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.st-root.v2 .v2-table th, .st-root.v2 .v2-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--rule);
+  vertical-align: top; }
+.st-root.v2 .v2-table thead th { font-size: 12.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--mute); }
+.st-root.v2 .v2-def { display: block; font-weight: 400; font-size: 12.5px; color: var(--mute); }
+
+/* 8. Competition */
+.st-root.v2 .v2-comp .me { background: var(--v2-teal-soft); color: var(--v2-teal-ink); font-weight: 700; }
+.st-root.v2 .v2-comp thead .me { border-top: 3px solid var(--v2-teal); }
+
+/* 9. Proof and team */
+.st-root.v2 .v2-proofteam { display: grid; grid-template-columns: 3fr 2fr; gap: 24px; }
+.st-root.v2 .v2-ev { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; margin-right: 6px; border-radius: 999px;
+  background: var(--v2-teal-soft); color: var(--v2-teal-ink); font-size: 12px; font-weight: 700; }
+.st-root.v2 .v2-team { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.st-root.v2 .v2-person { display: flex; gap: 10px; align-items: center; color: var(--ink); text-decoration: none; }
+.st-root.v2 a.v2-person:hover b { text-decoration: underline; }
+.st-root.v2 .v2-person img, .st-root.v2 .v2-av { width: 48px; height: 48px; border-radius: 50%; flex: none; object-fit: cover; }
+.st-root.v2 .v2-av { background: var(--v2-navy); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
+.st-root.v2 .v2-person > span:last-child { display: flex; flex-direction: column; font-size: 13.5px; color: var(--mute); }
+.st-root.v2 .v2-person b { color: var(--ink); font-size: 15px; }
+
+/* 10. Plan */
+.st-root.v2 .v2-boxes { margin-top: 14px; }
+.st-root.v2 .v2-assume { margin: 0; padding-left: 1.2rem; line-height: 1.6; }
+
+/* 11. CTA band, contact */
+.st-root.v2 .v2-cta { background: var(--v2-navy); color: #fff; border-radius: 14px; padding: 24px; margin: 0 0 16px;
+  display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+.st-root.v2 .v2-cta p { margin: 0; font-size: 20px; font-weight: 800; }
+.st-root.v2 .v2-cta .v2-actions { margin: 0; }
+.st-root.v2 .v2-btn-gold { background: var(--v2-gold); color: #1A1204; border-color: var(--v2-gold); }
+.st-root.v2 .v2-btn-light { background: #fff; color: var(--v2-navy); border-color: #fff; }
+.st-root.v2 .v2-contact { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; align-items: start; margin-bottom: 24px; }
+
+/* Investor-view blocks reused from the old page */
+.st-root.v2 .st-sec { background: #fff; border: 1px solid var(--rule); border-radius: 14px; padding: 24px; margin: 0 0 16px; }
+.st-root.v2 .st-num { display: none; }
+
+/* 12. Footer */
+.st-root.v2 .v2-foot .st-wrap { display: block; }
+.st-root.v2 .v2-disc { font-size: 13px; color: var(--ink-2, #334155); margin: 0 0 8px; max-width: 70em; }
+.st-root.v2 .v2-footrow { display: flex; flex-wrap: wrap; gap: 10px 20px; justify-content: space-between; align-items: center; margin: 12px 0 0; }
+
+@media (max-width: 760px) {
+  .st-root.v2 .v2-pair, .st-root.v2 .v2-steps, .st-root.v2 .v2-market, .st-root.v2 .v2-proofteam,
+  .st-root.v2 .v2-contact { grid-template-columns: 1fr; }
+  .st-root.v2 .v2-circles { max-width: 280px; margin: 0 auto; }
+}
+@media (max-width: 560px) {
+  .st-root.v2 .v2-chart.v2-lg { display: none; }
+  .st-root.v2 .v2-chart.v2-sm { display: block; }
+  .st-root.v2 .v2-mtable thead { display: none; }
+  .st-root.v2 .v2-mtable tr { display: grid; grid-template-columns: repeat(3, auto); gap: 2px 10px; padding: 10px 0;
+    border-bottom: 1px solid var(--rule); }
+  .st-root.v2 .v2-mtable th[scope=row] { grid-column: 1 / -1; padding: 0; border: 0; }
+  .st-root.v2 .v2-mtable td { padding: 0; border: 0; }
+  .st-root.v2 .v2-mtable td::before { content: attr(data-label); display: block; font-size: 11.5px; color: var(--mute); }
+}
+@media (max-width: 480px) {
+  .st-root.v2 .v2-sec, .st-root.v2 .v2-over { padding: 16px; }
+  .st-root.v2 .v2-id h1 { font-size: 28px; }
+  .st-root.v2 .v2-pitch { font-size: 17px; }
+  .st-root.v2 .v2-kpis, .st-root.v2 .v2-tiles, .st-root.v2 .v2-boxes { grid-template-columns: 1fr 1fr; }
+  .st-root.v2 .v2-kpi .v, .st-root.v2 .v2-tile .v { font-size: 22px; }
+}

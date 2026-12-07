@@ -801,6 +801,16 @@ def publish(page, user, commit: bool = True):
     missing = missing_for_publish(page)
     if missing:
         raise PageError('Fill in %s before publishing.' % ', '.join(missing))
+    try:
+        from app.services import founder_feature
+        v2_on = founder_feature.page_v2(page)
+    except Exception:
+        v2_on = False
+    if v2_on:                       # redesign (sql/089): consistency checks and the assumptions rule
+        from app.services import startup_page_v2_service as v2s
+        problems = v2s.publish_problems(page)
+        if problems:
+            raise PageError(' '.join(problems))
     page.status = 'published'
     page.published_at = _now()
     page.publish_approved_by = user.id

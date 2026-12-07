@@ -93,6 +93,14 @@ def _render_investor(page, access=None, link=None):
     ctx = sas.investor_context(page, access, link)
     sps.record_visit(page, request, view='investor', investor_link_id=getattr(link, 'id', None) or
                      getattr(access, 'investor_link_id', None), user=current_user)
+    from app.services import founder_feature
+    if founder_feature.page_v2(page):
+        # Redesign (sql/089): the same investor template, on the new layout.
+        from app.services import startup_page_v2_service as v2s
+        return _no_store((render_template('startup/investor_view.html', p=ctx, seo=_seo(ctx), preview=False,
+                                          is_live=True, investor_view=True, emails=sas.session_emails(),
+                                          refund_days=sas.refund_window_days(), v2_base='startup/page_v2.html',
+                                          v2=v2s.context(page, investor=True), investor_gate=False), 200))
     return _no_store((render_template('startup/investor_view.html', p=ctx, seo=_seo(ctx), preview=False,
                                       is_live=True, investor_view=True, emails=sas.session_emails(),
                                       refund_days=sas.refund_window_days()), 200))

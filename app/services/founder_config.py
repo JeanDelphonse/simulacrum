@@ -39,6 +39,7 @@ CC_MAX_UPLOAD_MB = 20        # same ceiling as self-serve uploads (founder_intak
 FEE_MODES = ('one_time', 'recurring')
 FEE_MODES_BUILT = ('one_time',)          # 'recurring' is rejected until it is built
 WATCH_CADENCES = ('off', 'weekly', 'biweekly', 'monthly')
+PLAN_VISIBILITY = ('investor', 'public')
 
 # key -> (type, default, extra). Types: int, str, choice, json, datetime.
 _SPEC = {
@@ -124,6 +125,18 @@ _SPEC = {
     'fnd_customer_rate_min_sends': ('int', 20, (1, 10000)),
     'fnd_customer_rate_window_days': ('int', 30, (1, 365)),
     'fnd_csv_max_rows': ('int', 500, (1, 5000)),
+    # Startup page redesign (sql/089, founder_startup_v2). Limits and rules the
+    # new layout applies; nothing here is shown while the switch is off.
+    'fnd_spv2_pitch_max': ('int', 140, (40, 300)),            # one-line pitch length on the new page
+    'fnd_spv2_why_now_max': ('int', 200, (40, 240)),
+    'fnd_spv2_highlights_max': ('int', 5, (1, 8)),
+    'fnd_spv2_kpi_max': ('int', 4, (1, 4)),
+    'fnd_spv2_traction_min_months': ('int', 3, (2, 24)),     # actual months before Traction shows
+    'fnd_spv2_plan_months': ('int', 18, (6, 36)),            # length of the founders' plan chart
+    'fnd_spv2_min_assumptions': ('int', 2, (1, 5)),          # a projection needs this many assumptions
+    'fnd_spv2_match_tolerance_pct': ('int', 0, (0, 50)),     # consistency checks: allowed difference
+    # Where the plan chart and projected business-model tiles show.
+    'fnd_spv2_plan_visibility': ('choice', 'investor', PLAN_VISIBILITY),
 }
 
 DEFAULTS = {k: v[1] for k, v in _SPEC.items()}

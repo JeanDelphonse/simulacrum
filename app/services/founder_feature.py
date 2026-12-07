@@ -14,6 +14,10 @@ Keys:
                     admins with an 'allowed' override pass, never members, and
                     the mode is off or allowlist (never on). Independent of
                     founder_track, so ventures can be onboarded before launch.
+  founder_startup_v2 The redesigned /startup/<slug> page (sql/089). Default off:
+                    the page renders exactly as before. A page uses the new
+                    layout while the switch is on, or (allowlist) when one of
+                    its venture's active members is enabled. See page_v2().
 """
 from __future__ import annotations
 
@@ -26,8 +30,9 @@ TRACK = 'founder_track'
 PITCH = 'founder_pitch'
 INVESTOR = 'founder_investor'
 CONCIERGE = 'founder_concierge'
+STARTUP_V2 = 'founder_startup_v2'
 
-DEFAULT_MODES = {TRACK: 'off', PITCH: 'on', INVESTOR: 'off', CONCIERGE: 'allowlist'}
+DEFAULT_MODES = {TRACK: 'off', PITCH: 'on', INVESTOR: 'off', CONCIERGE: 'allowlist', STARTUP_V2: 'off'}
 MODES = ('off', 'allowlist', 'on')
 STATES = ('follow_global', 'allowed', 'blocked')
 
@@ -94,6 +99,40 @@ def _concierge_allowed(user) -> bool:
     except Exception as exc:
         logger.error('concierge permission failed closed for %s: %s', getattr(user, 'id', '?'), exc)
         return False
+
+
+def page_v2(page) -> bool:
+    """Whether this startup page renders the redesign. Page-level, so every
+    visitor of a page sees the same layout: on = every page; allowlist = pages
+    whose venture has an active member enabled for founder_startup_v2 (admins
+    pass); off = none. Fails closed."""
+    try:
+        m = mode(STARTUP_V2)
+        if m == 'off' or page is None:
+            return False
+        if m == 'on':
+            return True
+        from app.models.founder import VentureMember
+        from app.models.user import User
+        for row in VentureMember.query.filter_by(venture_id=page.venture_id, status='active').all():
+            u = User.query.get(row.user_id) if row.user_id else None
+            if u is not None and _v2_user(u):
+                return True
+        return False
+    except Exception as exc:
+        logger.error('startup page v2 switch failed closed for %s: %s', getattr(page, 'id', '?'), exc)
+        return False
+
+
+def _v2_user(user) -> bool:
+    """is_enabled() for founder_startup_v2 without the session check (members
+    are looked up, not signed in)."""
+    if getattr(user, 'is_admin', False):
+        return True
+    from app.models.mail_crm import UserFeatureOverride
+    row = UserFeatureOverride.query.filter_by(user_id=user.id, feature_key=STARTUP_V2).first()
+    state = row.state if row else 'follow_global'
+    return state != 'blocked' and (mode(STARTUP_V2) == 'on' or state == 'allowed')
 
 
 def public_pages_enabled() -> bool:

@@ -72,7 +72,24 @@ def page_editor(venture_id):
                            stats=sps.analytics(page), stages=sps.STAGE_LABELS, labels=sps.FIELD_LABELS,
                            supported=sps.supported_fields(v), traction_max=sps.TRACTION_MAX,
                            field_max=sps.FIELD_MAX, nav=venture_nav(v), agent_choices=sps.agent_choices(page),
-                           agent_sections=sps.AGENT_SECTION_TITLES)
+                           agent_sections=sps.AGENT_SECTION_TITLES, **_v2_editor(page))
+
+
+def _v2_editor(page) -> dict:
+    """The redesign's editor data, only while the page uses it (sql/089)."""
+    from app.services import founder_feature
+    if not founder_feature.page_v2(page):
+        return {'v2_on': False}
+    from app.services import founder_config as fc
+    from app.services import startup_page_v2_service as v2s
+    return {'v2_on': True, 'v2_edit': v2s.editor_data(page), 'v2_checks': v2s.checks(page),
+            'v2_options': v2s.highlight_options(page), 'v2_kpi_labels': v2s.KPI_LABELS,
+            'v2_cfg': {'pitch_max': fc.get('fnd_spv2_pitch_max'), 'why_now_max': fc.get('fnd_spv2_why_now_max'),
+                       'highlights_max': fc.get('fnd_spv2_highlights_max'), 'kpi_max': fc.get('fnd_spv2_kpi_max'),
+                       'traction_min': fc.get('fnd_spv2_traction_min_months'),
+                       'plan_months': fc.get('fnd_spv2_plan_months'),
+                       'min_assumptions': fc.get('fnd_spv2_min_assumptions'),
+                       'plan_visibility': fc.get('fnd_spv2_plan_visibility')}}
 
 
 @founder_bp.route('/founder/v/<venture_id>/page/preview')
@@ -107,6 +124,44 @@ def page_save(venture_id):
     if page.name_check != 'clear':
         msg += ' ' + sps.name_check_message(page)
     return jsonify(dict(_state(v, page), changes=changes, message=msg))
+
+
+@founder_bp.route('/api/founder/v/<venture_id>/page/v2', methods=['POST'])
+@founder_required
+def page_v2_save(venture_id):
+    """Save the redesigned page's sections (sql/089). 404 while the page
+    doesn't use the redesign."""
+    from app.services import founder_feature
+    from app.services import startup_page_v2_service as v2s
+    v, page = _load(venture_id, api=True)
+    if not founder_feature.page_v2(page):
+        abort(404)
+    try:
+        changed = v2s.save(page, request.get_json(silent=True) or {}, current_user)
+    except v2s.V2Error as exc:
+        from app.extensions import db
+        db.session.rollback()
+        return jsonify({'error': str(exc)}), 400
+    checks = v2s.checks(page)
+    open_n = len([c for c in checks if not c['confirmed']])
+    return jsonify({'ok': True, 'changed': changed, 'checks': checks,
+                    'message': 'Saved.' + (' %d thing%s to check before publishing.' % (open_n, '' if open_n == 1 else 's')
+                                           if open_n else '')})
+
+
+@founder_bp.route('/api/founder/v/<venture_id>/page/v2/confirm', methods=['POST'])
+@founder_required
+def page_v2_confirm(venture_id):
+    """The founder confirms a consistency mismatch is right as it stands."""
+    from app.services import founder_feature
+    from app.services import startup_page_v2_service as v2s
+    v, page = _load(venture_id, api=True)
+    if not founder_feature.page_v2(page):
+        abort(404)
+    key = str((request.get_json(silent=True) or {}).get('key') or '')
+    if not v2s.confirm_check(page, key):
+        return jsonify({'error': 'That check no longer applies. Reload the page.'}), 400
+    return jsonify({'ok': True})
 
 
 @founder_bp.route('/api/founder/v/<venture_id>/page/suggestion/dismiss', methods=['POST'])
