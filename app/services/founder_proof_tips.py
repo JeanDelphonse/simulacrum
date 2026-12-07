@@ -177,8 +177,8 @@ SYSTEM_PAGE = (
     'a source only if the briefing names it, else use [competitor] or [source].\n'
     '- Describe the customer\'s situation only as the briefing supports it.\n'
     '- Plain words, second person, no hype, no promises. Never mention investor returns, valuations or that the '
-    'public may invest. For the ask, use placeholders for amounts. Avoid the words guarantee, guaranteed, '
-    'risk-free and promise.\n'
+    'public may invest. For the ask, use placeholders for amounts. Never claim certainty: no words that assure '
+    'results or say there is no risk.\n'
     '- Examples are short: what the founder would actually type in the field.\n'
     'Answer by calling deliver_tips.'
 )

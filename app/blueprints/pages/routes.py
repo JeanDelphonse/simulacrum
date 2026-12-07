@@ -627,6 +627,13 @@ def settings_profile():
     resume = Resume.query.filter_by(user_id=current_user.id).order_by(
         Resume.created_at.desc()
     ).first()
+    # The bio is written from the readiness source (the chosen one, else the
+    # newest with enough detail); show and prefill from that same source.
+    from app.services import bio_readiness
+    _bio_state = bio_readiness.readiness(current_user.id)
+    bio_source = _bio_state.get('source_resume')
+    if bio_source:
+        resume = Resume.query.get(bio_source['id']) or resume
     has_source_data = (
         resume is not None
         or Simulation.query.filter_by(user_id=current_user.id).first() is not None
@@ -658,6 +665,8 @@ def settings_profile():
         profile=profile,
         has_source_data=has_source_data,
         resume_text=resume_text,
+        bio_source=bio_source,
+        bio_source_kind=_bio_state.get('source'),
         completeness_breakdown=completeness_breakdown,
         sme_expert=sme_expert,
         sme_opted_out=sme_opted_out,
@@ -947,7 +956,27 @@ def resumes_view():
     from app.models.platform_settings import PlatformSetting
     resumes = Resume.query.filter_by(user_id=current_user.id).order_by(Resume.created_at.desc()).all()
     linkedin_enabled = PlatformSetting.get('linkedin_integration_enabled') == 'on'
-    return render_template('resumes/list.html', resumes=resumes, linkedin_enabled=linkedin_enabled)
+    from app.services import bio_readiness
+    state = bio_readiness.readiness(current_user.id)
+    return render_template('resumes/list.html', resumes=resumes, linkedin_enabled=linkedin_enabled,
+                           bio_source=state.get('source_resume'), bio_source_kind=state.get('source'),
+                           bio_preferred_id=state.get('preferred_id'), bio_preferred_note=state.get('preferred_note'),
+                           bio_ok=bio_readiness.source_verdicts(current_user.id))
+
+
+@pages_bp.route('/api/resumes/bio-source', methods=['POST'])
+@login_required
+def resumes_bio_source():
+    """Choose the source the bio is written from ({resume_id}), or automatic ({resume_id: null})."""
+    from flask import jsonify, request
+    from app.services import bio_readiness
+    rid = (request.get_json(silent=True) or {}).get('resume_id') or None
+    try:
+        bio_readiness.set_bio_source(current_user.id, rid)
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 404
+    state = bio_readiness.readiness(current_user.id)
+    return jsonify({'ok': True, 'source': state.get('source_resume'), 'note': state.get('preferred_note')})
 
 
 @pages_bp.route('/resumes/<resume_id>')

@@ -504,6 +504,10 @@
           {% endif %}
         </div>
         <div id="bioGenErr" class="form-error hidden" style="margin-top:.5rem"></div>
+        <p class="bio-meta" style="margin:.5rem 0 0">
+          {% if bio_source %}Written from <b>{{ bio_source.label }}</b> ({{ 'LinkedIn import' if bio_source.kind == 'linkedin' else 'uploaded resume' }}, {{ bio_source.date }}).
+          {% elif bio_source_kind == 'manual' %}Written from the career history you entered below.
+          {% endif %}<a href="{{ url_for('pages.resumes_view') }}">Choose the source</a></p>
       </div>
 
       {# ── Section 3: Booking & Contact ── #}

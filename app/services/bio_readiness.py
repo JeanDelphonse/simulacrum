@@ -326,7 +326,11 @@ def readiness(user_id):
     resumes = (Resume.query.filter_by(user_id=user_id)
                .order_by(Resume.created_at.desc()).all())
 
-    best, latest = None, None
+    # The source the bio is written from: the one the member chose on Career
+    # Sources (bio_page.sections['bio_source_resume_id']) when it has enough
+    # detail, otherwise the newest source that does.
+    preferred_id = (bio_page.sections or {}).get(BIO_SOURCE_KEY) if bio_page else None
+    best, latest, preferred = None, None, None
     for resume in resumes:
         verdict = assess_resume_text(resume.parsed_text)
         verdict['resume_id'] = resume.id
@@ -334,9 +338,12 @@ def readiness(user_id):
         verdict['kind'] = 'linkedin' if resume.source == 'linkedin' else 'resume'
         if latest is None:
             latest = verdict
-        if verdict['sufficient']:
+        if resume.id == preferred_id:
+            preferred = (resume, verdict)
+        if verdict['sufficient'] and best is None:
             best = (resume, verdict)
-            break
+    if preferred and preferred[1]['sufficient']:
+        best = preferred
 
     manual = qualifying_career_entries(profile)
     manual_needed = setting('bio_ready_min_manual_roles')
@@ -364,8 +371,23 @@ def readiness(user_id):
             'with an employer and a role.' % (len(manual), manual_needed))
 
     override = override_for(bio_page)
+    source_resume = None
+    if best and source in ('resume', 'linkedin'):
+        r = best[0]
+        source_resume = {'id': r.id, 'label': r.label, 'kind': best[1]['kind'],
+                         'date': r.created_at.strftime('%b %d, %Y') if r.created_at else '',
+                         'chosen': bool(preferred and preferred[0].id == r.id)}
+    preferred_note = None
+    if preferred_id and not (preferred and preferred[1]['sufficient']):
+        preferred_note = ('The source you chose for your bio is no longer available, so the newest source with '
+                          'enough detail is used.' if preferred is None else
+                          '"%s" doesn\'t have enough career detail for a bio yet, so the newest source that does '
+                          'is used.' % preferred[0].label)
     return {
         'ready':        source is not None,
+        'source_resume': source_resume,
+        'preferred_id': preferred_id,
+        'preferred_note': preferred_note,
         'can_publish':  source is not None or override is not None,
         'source':       source,
         'override':     override,
@@ -385,6 +407,38 @@ def readiness(user_id):
         ],
         'source_text':  source_text,
     }
+
+
+BIO_SOURCE_KEY = 'bio_source_resume_id'
+
+
+def set_bio_source(user_id, resume_id=None) -> None:
+    """Choose the resume or LinkedIn import the bio is written from; None goes
+    back to automatic (the newest source with enough detail). Commits."""
+    from app.extensions import db
+    from app.models.bio_page import BioPage
+    from app.models.resume import Resume
+    if resume_id is not None and Resume.query.filter_by(id=resume_id, user_id=user_id).first() is None:
+        raise ValueError('That source was not found.')
+    bio_page = BioPage.query.filter_by(user_id=user_id).first()
+    if bio_page is None:
+        from app.blueprints.bio.routes import _get_or_create_bio_page
+        from app.models.user import User
+        bio_page = _get_or_create_bio_page(db.session.get(User, user_id))
+    sections = dict(bio_page.sections or {})
+    if resume_id:
+        sections[BIO_SOURCE_KEY] = resume_id
+    else:
+        sections.pop(BIO_SOURCE_KEY, None)
+    bio_page.sections = sections
+    db.session.commit()
+
+
+def source_verdicts(user_id) -> dict:
+    """{resume_id: sufficient} for the Career Sources list."""
+    from app.models.resume import Resume
+    return {r.id: assess_resume_text(r.parsed_text)['sufficient']
+            for r in Resume.query.filter_by(user_id=user_id).all()}
 
 
 def public(state):

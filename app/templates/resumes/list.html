@@ -38,15 +38,33 @@
 
   {% if resumes %}
   <h2 class="section-title">Uploaded Sources</h2>
+  <div class="bio-src-note" role="status">
+    {% if bio_source %}
+      Your bio is written from <b>{{ bio_source.label }}</b>
+      ({{ 'LinkedIn import' if bio_source.kind == 'linkedin' else 'uploaded resume' }}, {{ bio_source.date }}).
+      {% if bio_source.chosen %}You chose it. <button type="button" class="bio-src-link" data-bio-src="">Go back to automatic</button>
+      {% else %}SimiSI uses the newest source with enough career detail. Choose another with <b>Use for my bio</b>.{% endif %}
+    {% elif bio_source_kind == 'manual' %}
+      Your bio is written from the career history you entered in Settings, because none of these sources has enough career detail yet.
+    {% else %}
+      None of these sources has enough career detail for a bio yet (dated roles with employers).
+    {% endif %}
+    {% if bio_preferred_note %}<span class="bio-src-warn">{{ bio_preferred_note }}</span>{% endif %}
+  </div>
   <div class="source-list">
     {% for r in resumes %}
     <div class="source-item">
       <div class="source-icon">{{ '💼' if r.source == 'linkedin' else '📄' }}</div>
       <div class="source-info">
-        <span class="source-label">{{ r.label }}</span>
+        <span class="source-label">{{ r.label }}
+          {% if bio_source and bio_source.id == r.id %}<span class="bio-src-badge">Used for your bio</span>{% endif %}</span>
         <span class="source-meta">{{ r.source.title() }} · {{ r.file_type or 'Profile' }} · {{ r.created_at.strftime('%b %d, %Y') }}</span>
       </div>
       <div class="source-actions">
+        {% if not (bio_source and bio_source.id == r.id) %}
+          {% if bio_ok.get(r.id) %}<button type="button" class="btn btn-ghost btn-sm" data-bio-src="{{ r.id }}">Use for my bio</button>
+          {% else %}<span class="bio-src-thin" title="A bio needs dated roles with employers">Not enough detail for a bio</span>{% endif %}
+        {% endif %}
         <a href="{{ url_for('pages.resume_detail', resume_id=r.id) }}" class="btn btn-ghost btn-sm">Open</a>
       </div>
     </div>
@@ -320,3 +338,26 @@ document.addEventListener('keydown', (e) => {
 });
 </script>
 {% endblock %}
+
+<style>
+  .bio-src-note { margin: 0 0 1rem; padding: .75rem 1rem; border-radius: 10px; background: #F1F5F9; border: 1px solid var(--rule, #E2E8F0);
+    font-size: .92rem; line-height: 1.5; color: var(--ink, #0F172A); }
+  .bio-src-warn { display: block; margin-top: .3rem; color: #7A4B00; }
+  .bio-src-link { background: none; border: 0; padding: 0; font: inherit; color: var(--teal-ink, #0B5F5A); text-decoration: underline; cursor: pointer; }
+  .bio-src-badge { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; margin-left: .4rem; border-radius: 999px;
+    background: #DCFCE7; color: #14532D; font-size: .75rem; font-weight: 700; vertical-align: middle; }
+  .bio-src-thin { font-size: .8rem; color: var(--mute, #64748B); align-self: center; }
+  .source-actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+</style>
+<script>
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-bio-src]');
+  if (!b) return;
+  b.disabled = true;
+  fetch('/api/resumes/bio-source', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({resume_id: b.getAttribute('data-bio-src') || null})})
+    .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+    .then(function (x) { if (x.ok) location.reload(); else { b.disabled = false; alert(x.d.error || 'That did not go through.'); } })
+    .catch(function () { b.disabled = false; });
+});
+</script>
