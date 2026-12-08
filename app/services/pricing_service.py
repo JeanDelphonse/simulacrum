@@ -201,6 +201,28 @@ def get_prospect_tier_config() -> dict:
     }
 
 
+VOICE_TRAINING_DEFAULT_CENTS = 499
+
+
+def voice_training_price_cents() -> int:
+    """The one-time voice training price (Admin -> Voice training price,
+    platform setting voice_training_price_cents). 0 = free."""
+    from app.models.platform_settings import PlatformSetting
+    try:
+        raw = PlatformSetting.get('voice_training_price_cents')
+        return max(0, int(raw)) if raw not in (None, '') else VOICE_TRAINING_DEFAULT_CENTS
+    except (TypeError, ValueError):
+        return VOICE_TRAINING_DEFAULT_CENTS
+    except Exception:
+        return VOICE_TRAINING_DEFAULT_CENTS
+
+
+def voice_training_price_label() -> str:
+    """'$4.99', or 'Free' when the admin sets 0."""
+    cents = voice_training_price_cents()
+    return format_price_usd(cents) if cents else 'Free'
+
+
 def format_price_usd(cents: int) -> str:
     """Format cents as a USD string, e.g. 1595 → '$15.95', 69500 → '$695'."""
     return f'${cents // 100:,}' if cents % 100 == 0 else f'${cents / 100:,.2f}'

@@ -444,6 +444,27 @@ def update_prospect_tier_config():
     return jsonify(get_prospect_tier_config()), 200
 
 
+@admin_bp.route('/voice-training-price', methods=['GET', 'PUT'])
+@login_required
+@admin_required
+def voice_training_price_route():
+    """The one-time voice training price in cents (0 = free)."""
+    from app.services.pricing_service import voice_training_price_cents
+    if request.method == 'PUT':
+        data = request.get_json() or {}
+        try:
+            cents = int(data.get('voice_training_price_cents'))
+        except (TypeError, ValueError):
+            return jsonify({'error': 'Enter a price in cents (0 for free).'}), 400
+        if cents < 0 or (0 < cents < 50) or cents > 100000:
+            return jsonify({'error': 'The price must be 0 (free), or between $0.50 and $1,000.'}), 400
+        old = voice_training_price_cents()
+        PlatformSetting.set('voice_training_price_cents', str(cents), updated_by=current_user.id)
+        AuditLog.log('voice_training_price_updated', user_id=current_user.id, metadata={'from': old, 'to': cents})
+        db.session.commit()
+    return jsonify({'voice_training_price_cents': voice_training_price_cents()}), 200
+
+
 @admin_bp.route('/revenue', methods=['GET'])
 @login_required
 @admin_required

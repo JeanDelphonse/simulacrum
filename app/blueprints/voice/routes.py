@@ -47,11 +47,19 @@ def debug_key():
 @voice_bp.route('/api/voice/checkout', methods=['POST'])
 @login_required
 def voice_checkout():
-    """Create a $4.99 Stripe Checkout Session for voice training."""
+    """Start voice training at the admin price: a Stripe Checkout Session, or
+    straight in when the price is set to 0."""
     from app.models.user import User
     user = User.query.get(current_user.id)
     if user and user.voice_training_paid_at:
         return jsonify({'error': 'Already purchased'}), 400
+    from app.services.pricing_service import voice_training_price_cents
+    if voice_training_price_cents() == 0 and user is not None:
+        user.voice_training_paid_at = datetime.utcnow()
+        from app.models.audit_log import AuditLog
+        AuditLog.log('voice_training_free', user_id=user.id)
+        db.session.commit()
+        return jsonify({'free': True, 'redirect': '/settings/voice'})
     from app.services.stripe_service import create_voice_training_checkout
     base_url = current_app.config.get('BASE_URL', request.host_url.rstrip('/'))
     result = create_voice_training_checkout(

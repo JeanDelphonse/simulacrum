@@ -149,7 +149,9 @@ def create_prospect_tier_checkout_session(
 
 
 def create_voice_training_checkout(user_id: str, success_url: str, cancel_url: str) -> dict:
-    """Create a $4.99 Stripe Checkout Session for voice training add-on."""
+    """A Stripe Checkout Session for the voice training add-on, at the admin
+    price (pricing_service.voice_training_price_cents)."""
+    from app.services.pricing_service import voice_training_price_cents
     s = _stripe()
     session = s.checkout.Session.create(
         payment_method_types=['card'],
@@ -157,7 +159,7 @@ def create_voice_training_checkout(user_id: str, success_url: str, cancel_url: s
             'price_data': {
                 'currency': 'usd',
                 'product_data': {'name': 'Voice Training — SimiSI'},
-                'unit_amount': 499,
+                'unit_amount': voice_training_price_cents(),
             },
             'quantity': 1,
         }],

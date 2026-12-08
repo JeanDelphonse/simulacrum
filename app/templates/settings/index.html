@@ -2173,7 +2173,7 @@
           <div style="width:40px;height:40px;border-radius:50%;background:rgba(15,123,114,.2);display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0">🎙️</div>
           <div>
             <div style="font-weight:700;font-size:.95rem">Train Your Voice</div>
-            <div style="font-size:.78rem;color:#6B7280;margin-top:.1rem">One-time · $4.99 · Unlimited videos after</div>
+            <div style="font-size:.78rem;color:#6B7280;margin-top:.1rem">{% if voice_price() == 'Free' %}Free{% else %}One-time · {{ voice_price() }}{% endif %} · Unlimited videos after</div>
           </div>
         </div>
         <p style="font-size:.83rem;color:#374151;line-height:1.6;margin-bottom:1.25rem">Create narrated videos of your simulation results in your own voice. Read 8 short paragraphs — takes about 3 minutes. Generate unlimited videos from then on.</p>
@@ -2184,7 +2184,7 @@
           </div>
           {% endfor %}
         </div>
-        <button onclick="startVoiceCheckout(this)" class="btn btn-teal" style="width:100%;justify-content:center">Get started — $4.99</button>
+        <button onclick="startVoiceCheckout(this)" class="btn btn-teal" style="width:100%;justify-content:center">Get started{% if voice_price() != 'Free' %} — {{ voice_price() }}{% endif %}</button>
         <p style="font-size:.72rem;color:#6B7280;margin-top:1rem;line-height:1.5">Your voice model is stored securely and never shared. It is used only for your simulation videos. You can delete it anytime.</p>
       </div>
 
@@ -4511,7 +4511,8 @@ async function startVoiceCheckout(btn) {
   const res = await fetch('/api/voice/checkout', {method:'POST', headers:{'Content-Type':'application/json'}});
   const d = await res.json();
   if (d.checkout_url) { window.location.href = d.checkout_url; }
-  else { btn.disabled = false; btn.textContent = 'Get started — $4.99'; showToast(d.error || 'Error', 'error'); }
+  else if (d.free) { window.location.href = d.redirect || '/settings/voice'; }
+  else { btn.disabled = false; btn.textContent = {{ ('Get started' + ('' if voice_price() == 'Free' else ' — ' + voice_price()))|tojson }}; showToast(d.error || 'Error', 'error'); }
 }
 
 document.getElementById('voiceConsentCheck') && document.getElementById('voiceConsentCheck').addEventListener('change', function() {

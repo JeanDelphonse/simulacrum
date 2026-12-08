@@ -182,6 +182,24 @@
     </div>
   </section>
 
+  <!-- Voice training price -->
+  <section class="admin-section">
+    <h2>Voice Training Price</h2>
+    <p style="font-size:.85rem;color:var(--ink-2);margin-bottom:1.25rem;">
+      The one-time price members pay to train their voice for video overviews (Settings → Voice). Set 0 to make it free.
+      Stripe's minimum card charge is $0.50. Takes effect for new purchases right away.
+    </p>
+    <div id="voicePriceStatus" style="display:none;margin-bottom:.75rem;font-size:.82rem;"></div>
+    <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;">
+      <div>
+        <label for="voicePrice" style="font-size:.75rem;color:var(--mute);display:block;margin-bottom:4px;">Price (USD)</label>
+        <input type="number" id="voicePrice" min="0" step="0.01"
+          style="width:160px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);">
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="saveVoicePrice()">Save Voice Price</button>
+    </div>
+  </section>
+
   <!-- ── Outreach Email Test ─────────────────────────────────────────────── -->
   <section class="admin-section">
     <h2>Outreach Email Test</h2>
@@ -812,6 +830,27 @@ async function saveProspectTierConfig() {
 }
 
 loadProspectTierConfig();
+
+// Voice training price
+async function loadVoicePrice() {
+  try {
+    const r = await fetch(ROOT + '/api/admin/voice-training-price');
+    const d = await r.json();
+    document.getElementById('voicePrice').value = (d.voice_training_price_cents / 100).toFixed(2);
+  } catch (e) {}
+}
+async function saveVoicePrice() {
+  const el = document.getElementById('voicePriceStatus');
+  const r = await fetch(ROOT + '/api/admin/voice-training-price', {
+    method: 'PUT', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({voice_training_price_cents: Math.round(parseFloat(document.getElementById('voicePrice').value || '0') * 100)}),
+  });
+  const d = await r.json().catch(() => ({}));
+  el.style.display = 'block';
+  if (r.ok) { el.style.color = '#0B6B63'; el.textContent = 'Saved!'; setTimeout(() => { el.style.display = 'none'; }, 2500); }
+  else { el.style.color = '#B91C1C'; el.textContent = d.error || 'Save failed'; }
+}
+loadVoicePrice();
 
 // ── User management ──────────────────────────────────────────────────────────
 async function openUserEdit(uid) {

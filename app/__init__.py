@@ -218,6 +218,9 @@ def create_app(config_name=None):
     # One source for legal and claims wording (COMPLIANCE_PLAN): {{ legal('key') }}.
     from app.services import legal_text as _legal_text
     app.jinja_env.globals['legal'] = _legal_text.get
+    # Voice training price from Admin, for the pages that show it: {{ voice_price() }}.
+    from app.services.pricing_service import voice_training_price_label as _voice_price
+    app.jinja_env.globals['voice_price'] = _voice_price
     from app.services.claims import mentions_results as _mentions_results
     app.jinja_env.tests['mentions_results'] = _mentions_results
     from app.services import l5_feature as _l5_feature
