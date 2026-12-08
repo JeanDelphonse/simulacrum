@@ -1164,7 +1164,7 @@ def get_pyramid(sim_id):
         })
 
     from app.services.pricing_service import get_prospect_tier_config, format_price_usd
-    _ptcfg = get_prospect_tier_config()
+    _ptcfg = get_prospect_tier_config(effective=True)
     _tier = sim.prospect_tier or 1
     _tier_counts = {1: _ptcfg['tier1_count'], 2: _ptcfg['tier2_count'], 3: _ptcfg['tier3_count']}
     _tier_prices = {1: 0, 2: _ptcfg['tier2_price_cents'], 3: _ptcfg['tier3_price_cents']}
@@ -1439,7 +1439,7 @@ def get_prospect_tier(sim_id):
         return jsonify({'error': 'Not found'}), 404
 
     from app.services.pricing_service import get_prospect_tier_config, format_price_usd
-    cfg = get_prospect_tier_config()
+    cfg = get_prospect_tier_config(effective=True)
     tier = sim.prospect_tier or 1
     tier_counts = {1: cfg['tier1_count'], 2: cfg['tier2_count'], 3: cfg['tier3_count']}
     tier_prices = {1: 0, 2: cfg['tier2_price_cents'], 3: cfg['tier3_price_cents']}
@@ -1491,7 +1491,7 @@ def upgrade_prospect_tier(sim_id):
         return jsonify({'error': 'Already at this tier or higher'}), 400
 
     from app.services.pricing_service import get_prospect_tier_config, format_price_usd
-    cfg = get_prospect_tier_config()
+    cfg = get_prospect_tier_config(effective=True)
     tier_prices = {2: cfg['tier2_price_cents'], 3: cfg['tier3_price_cents']}
     tier_counts = {1: cfg['tier1_count'], 2: cfg['tier2_count'], 3: cfg['tier3_count']}
     already_paid = tier_prices.get(current_tier, 0)

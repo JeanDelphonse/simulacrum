@@ -57,6 +57,9 @@ def pricing_context() -> dict:
         logger.warning('site pricing unavailable: %s', exc)
         return {'available': False, 'original_price': None, 'current_price': None,
                 'discount_pct': 0, 'is_discounted': False, 'label': None, 'expires_at': None}
+    if p.get('paywall_off'):           # Admin -> Paywalls: simulations are free
+        return {'available': True, 'original_price': 'Free', 'current_price': 'Free', 'discount_pct': 0,
+                'is_discounted': False, 'label': 'Free', 'expires_at': None, 'free': True}
     return {
         'available': True,
         'original_price': format_price_usd(p['base_price_cents']),

@@ -232,7 +232,8 @@ def checkout_page(venture_id):
     v = _owner_venture(venture_id)
     if (v.track or '') == 'concierge':
         return _concierge_refused(v)
-    if v.paid_at is not None:
+    from app.services import founder_ventures
+    if founder_ventures.is_paid(v):            # paid, or the Founder Track paywall is off
         return redirect(_report_url(v.id))
     notice = 'Checkout was cancelled. Nothing was charged.' if request.args.get('cancelled') else None
     return _page(v, notice=notice)
@@ -245,7 +246,8 @@ def checkout_start(venture_id):
     v = _owner_venture(venture_id)
     if (v.track or '') == 'concierge':
         return _concierge_refused(v)
-    if v.paid_at is not None:
+    from app.services import founder_ventures
+    if founder_ventures.is_paid(v):            # paid, or the Founder Track paywall is off
         return redirect(_report_url(v.id))
     if not current_app.config.get('STRIPE_SECRET_KEY'):
         return _page(v, error='Payments are not available right now. Please try again later.', code=503)

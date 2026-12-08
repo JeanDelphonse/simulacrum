@@ -1200,6 +1200,12 @@ def _invite_audit(action, case, admin, now, **extra):
 
 def _require_payable_fee(case):
     from app.blueprints.founder.admin import CARD_MINIMUM_CENTS
+    from app.services import paywall
+    if not paywall.founder_on():               # Admin -> Paywalls: accepted without payment
+        if not track_open():
+            raise ConciergeError('The Founder Track is switched off, so the founder could not open the venture after '
+                                 'accepting. Turn it on (allowlist or on) first.')
+        return
     if not _cfg('fnd_concierge_active'):
         raise ConciergeError('The consultation fee is not active: turn it on in Admin > Founder Track > Pricing '
                              'before sharing.')
@@ -1409,9 +1415,11 @@ def top_gaps(venture, n: int = TOP_GAPS) -> list:
 
 def can_accept(case, now=None) -> bool:
     from app.blueprints.founder.admin import CARD_MINIMUM_CENTS
+    from app.services import paywall
     now = now or datetime.utcnow()
-    return bool(case.state in ACCEPT_STATES and case.expires_at and case.expires_at > now
-                and _cfg('fnd_concierge_active') and effective_fee_cents(case) >= CARD_MINIMUM_CENTS and track_open())
+    fee_ok = (not paywall.founder_on()
+              or (_cfg('fnd_concierge_active') and effective_fee_cents(case) >= CARD_MINIMUM_CENTS))
+    return bool(case.state in ACCEPT_STATES and case.expires_at and case.expires_at > now and fee_ok and track_open())
 
 
 def preview_data(venture, case, now=None) -> dict:
@@ -1421,7 +1429,8 @@ def preview_data(venture, case, now=None) -> dict:
     now = now or datetime.utcnow()
     run = fes.latest_run(venture, done_only=True)
     score = getattr(run, 'overall_score', None)
-    fee = effective_fee_cents(case)
+    from app.services import paywall
+    fee = effective_fee_cents(case) if paywall.founder_on() else 0     # free while the paywall is off
     pricing = founder_config.concierge_pricing()
     currency = (pricing.get('currency') or 'usd').lower()
     fee_display = money(fee, currency) if fee else ''
@@ -1450,6 +1459,7 @@ def preview_data(venture, case, now=None) -> dict:
                       'at': m['at'].strftime('%Y-%m-%d %H:%M') + ' UTC'} for m in messages(case)],
         'actions': {
             'accept': can_accept(case, now),
+            'accept_free': not paywall.founder_on(),
             'revise': open_ and case.state in ('viewed', 'revision_requested'),
             'decline': open_ and case.state in ('viewed', 'revision_requested'),
             'reopen': open_ and case.state == 'declined',
@@ -1706,6 +1716,35 @@ def fulfil(session) -> bool:
     db.session.commit()
     logger.info('concierge case %s accepted and paid (%d cents)', case.id, amount)
     _after_payment(venture, case, user, session)
+    return True
+
+
+def accept_free(case, user) -> bool:
+    """Accept a shared case without payment while the Founder Track paywall
+    is off (Admin -> Paywalls): the same steps as fulfil(), then the
+    ownership transfer. Raises ConciergeError."""
+    from app.extensions import db
+    from app.models.audit_log import AuditLog
+    from app.models.founder import FounderVenture
+    from app.services import paywall
+    if paywall.founder_on():
+        raise ConciergeError('The consultation fee applies; accept through checkout.')
+    if not can_accept(case):
+        raise ConciergeError('This evaluation cannot be accepted right now.')
+    venture = db.session.get(FounderVenture, case.venture_id)
+    try:
+        if case.state == 'shared':
+            case = transition(case, 'viewed', user.id, note='viewed', commit=False)
+        case = transition(case, 'accepted_paid', user.id, note='accepted without payment (Founder Track paywall off)',
+                          commit=False)
+    except ConciergeError:
+        db.session.rollback()
+        raise
+    case.accepted_user_id, case.payment_intent_id, case.amount_cents = user.id, None, 0
+    case.updated_at = datetime.utcnow()
+    AuditLog.log('concierge_accepted_free', user_id=user.id, resource_id=case.venture_id, metadata={'case': case.id})
+    db.session.commit()
+    _after_payment(venture, case, user, None)
     return True
 
 

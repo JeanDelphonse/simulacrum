@@ -449,7 +449,10 @@ def update_prospect_tier_config():
 @admin_required
 def voice_training_price_route():
     """The one-time voice training price in cents (0 = free)."""
-    from app.services.pricing_service import voice_training_price_cents
+    from app.services.pricing_service import voice_training_price_cents as _vp
+
+    def voice_training_price_cents():
+        return _vp(effective=False)
     if request.method == 'PUT':
         data = request.get_json() or {}
         try:
@@ -463,6 +466,23 @@ def voice_training_price_route():
         AuditLog.log('voice_training_price_updated', user_id=current_user.id, metadata={'from': old, 'to': cents})
         db.session.commit()
     return jsonify({'voice_training_price_cents': voice_training_price_cents()}), 200
+
+
+@admin_bp.route('/paywalls', methods=['GET', 'PUT'])
+@login_required
+@admin_required
+def paywalls_route():
+    """The members and Founder Track paywall switches ({paywall_members,
+    paywall_founder}: true = on, members pay)."""
+    from app.services import paywall
+    if request.method == 'PUT':
+        data = request.get_json() or {}
+        changed = [k for k in paywall.KEYS if k in data]
+        if not changed:
+            return jsonify({'error': 'Nothing to change.'}), 400
+        for k in changed:
+            paywall.set_switch(k, bool(data[k]), current_user.id)
+    return jsonify(paywall.state()), 200
 
 
 @admin_bp.route('/revenue', methods=['GET'])

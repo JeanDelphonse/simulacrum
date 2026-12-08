@@ -206,6 +206,13 @@ def concierge_accept(case_id):
         return resp
     if c.state in ('accepted_paid', 'active'):
         return redirect('/founder/v/%s' % v.id, code=303)
+    from app.services import paywall
+    if not paywall.founder_on():               # Admin -> Paywalls: no consultation fee
+        try:
+            cs.accept_free(c, current_user)
+        except cs.ConciergeError:
+            return _back(c.id, 'unavailable')
+        return redirect('/founder/v/%s' % v.id, code=303)
     if not cs.can_accept(c) or not current_app.config.get('STRIPE_SECRET_KEY'):
         return _back(c.id, 'unavailable')
     amount = cs.effective_fee_cents(c)

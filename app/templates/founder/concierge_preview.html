@@ -103,7 +103,7 @@
         <div class="ccp-actions">
           {% if p.actions.accept %}
           <form method="post" action="/founder/concierge/{{ case_id }}/accept" id="ccpAccept">
-            <button class="btn primary btn-lg" type="submit">Accept and pay</button>
+            <button class="btn primary btn-lg" type="submit">{{ 'Accept' if p.actions.accept_free else 'Accept and pay' }}</button>
           </form>
           {% elif p.actions.reopen %}
           <button class="btn primary" type="button" id="ccpReopen">I changed my mind: reopen it</button>

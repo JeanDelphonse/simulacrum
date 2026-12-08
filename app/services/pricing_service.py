@@ -24,6 +24,13 @@ def get_current_price() -> dict:
     except Exception:
         base = int(current_app.config.get('SIMULATION_PRICE_CENTS', 69500))
 
+    # Admin -> Paywalls: with the members paywall off a simulation costs
+    # nothing. Shown as a 100% price cut so a member's comp is never spent.
+    from app.services import paywall
+    if not paywall.members_on():
+        return {'base_price_cents': base, 'discounted_price_cents': 0, 'discount_percentage': 100,
+                'is_discounted': False, 'label': 'Free', 'expires_at': None, 'paywall_off': True}
+
     discount = SimulationDiscount.get_active()
     if discount:
         discounted = int(base * (1 - discount.discount_percentage / 100))
@@ -178,7 +185,7 @@ def redeem_user_discount(user_id: str, sim, pricing: dict) -> bool:
         return False
 
 
-def get_prospect_tier_config() -> dict:
+def get_prospect_tier_config(effective: bool = False) -> dict:
     """Return the admin-configurable prospect tier settings.
 
     Keys: tier1_count, tier2_count, tier2_price_cents, tier3_count, tier3_price_cents.
@@ -192,22 +199,34 @@ def get_prospect_tier_config() -> dict:
         except Exception:
             return default
 
-    return {
+    cfg = {
         'tier1_count':        _int('prospect_tier1_count', 5),
         'tier2_count':        _int('prospect_tier2_count', 10),
         'tier2_price_cents':  _int('prospect_tier2_price_cents', 500),
         'tier3_count':        _int('prospect_tier3_count', 15),
         'tier3_price_cents':  _int('prospect_tier3_price_cents', 1000),
     }
+    # effective: what a member pays now. Admin reads the configured prices.
+    if effective:
+        from app.services import paywall
+        if not paywall.members_on():
+            cfg['tier2_price_cents'] = cfg['tier3_price_cents'] = 0
+    return cfg
 
 
 VOICE_TRAINING_DEFAULT_CENTS = 499
 
 
-def voice_training_price_cents() -> int:
+def voice_training_price_cents(effective: bool = True) -> int:
     """The one-time voice training price (Admin -> Voice training price,
-    platform setting voice_training_price_cents). 0 = free."""
+    platform setting voice_training_price_cents). 0 = free. effective: what a
+    member pays now (0 while the members paywall is off); False: the price
+    Admin set."""
     from app.models.platform_settings import PlatformSetting
+    if effective:
+        from app.services import paywall
+        if not paywall.members_on():
+            return 0
     try:
         raw = PlatformSetting.get('voice_training_price_cents')
         return max(0, int(raw)) if raw not in (None, '') else VOICE_TRAINING_DEFAULT_CENTS

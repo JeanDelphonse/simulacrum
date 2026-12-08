@@ -86,7 +86,14 @@ def require_member(venture_id: str, user):
 
 
 def is_paid(venture) -> bool:
-    return bool(venture is not None and venture.paid_at is not None)
+    """Paid, or (Admin -> Paywalls, Founder Track paywall off) an owned
+    venture: a concierge case still under SimiSI's review has no owner yet."""
+    if venture is None:
+        return False
+    if venture.paid_at is not None:
+        return True
+    from app.services import paywall
+    return bool(venture.owner_user_id) and not paywall.founder_on()
 
 
 def create_venture(user, name: str, one_liner: str = '', stage: str = 'idea'):
