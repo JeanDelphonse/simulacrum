@@ -62,7 +62,8 @@ FIELD_DIMENSION = {'problem': 'problem', 'customer': 'customer', 'solution': 'so
                    'why_now': 'environment'}
 FIELD_LABELS = {'name': 'Name', 'one_liner': 'One-line pitch', 'problem': 'Problem', 'customer': 'Customer',
                 'solution': 'Solution', 'market': 'Market', 'market_method': 'Sizing method',
-                'business_model': 'Business model', 'demo_url': 'Demo video', 'traction': 'Traction',
+                'business_model': 'Business model', 'demo_url': 'Demo video', 'website_url': 'Website',
+                'traction': 'Traction',
                 'competition': 'Competition', 'why_now': 'Why now'}
 FIELD_MAX = {'name': 200, 'one_liner': 300, 'problem': 2000, 'customer': 2000, 'solution': 2000,
              'market': 1500, 'market_method': 800, 'business_model': 1500, 'use_of_funds': 2000,
@@ -373,6 +374,23 @@ def dismiss_suggestion(page, field: str, commit: bool = True) -> bool:
     return True
 
 
+def website_url(raw) -> str:
+    """The startup's website as a safe https/http URL, or ''. A bare domain
+    gets https://; anything else (javascript:, mailto:, a site path, spaces)
+    is refused."""
+    from utils.validators import safe_url
+    v = safe_url(raw)
+    if not v or not re.match(r'^https?://[^/\s<>"]+\.[^/\s<>"]+', v, re.I) or len(v) > 500:
+        return ''
+    return v
+
+
+def website_label(url) -> str:
+    """'https://www.pze-charging.com/about' -> 'pze-charging.com'."""
+    m = re.match(r'^https?://(?:www\.)?([^/?#:]+)', url or '', re.I)
+    return m.group(1) if m else ''
+
+
 def supported_fields(venture) -> set:
     return {k for k, (_t, ok) in _evidence(venture).items() if ok}
 
@@ -617,6 +635,15 @@ def update(page, data: dict, user=None, commit: bool = True):
         if stage != page.stage:
             page.stage = stage
             changes.append('stage')
+
+    if 'website_url' in data:
+        raw = (data.get('website_url') or '').strip()
+        url = website_url(raw)
+        if raw and not url:
+            raise PageError('Enter the website as a web address, for example https://example.com.')
+        if (url or None) != page.website_url:
+            page.website_url = url or None
+            changes.append('website_url')
 
     if 'demo_url' in data:
         url = (data.get('demo_url') or '').strip()
@@ -924,6 +951,8 @@ def public_context(page) -> dict:
         'logo': bool(page.logo_path),
         'sections': sections,
         'demo': demo_embed(page.demo_url),
+        'website': ({'url': page.website_url, 'label': website_label(page.website_url)}
+                    if website_url(page.website_url) else None),
         'metrics': metrics,
         'rung': rung,
         'ladder': ladder,

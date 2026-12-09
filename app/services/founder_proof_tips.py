@@ -76,6 +76,8 @@ SYSTEM = (
 PAGE_FIELDS = {
     'name': ('Company name', 'The name investors will remember. Your company, not a tagline.',
              ['LoopLedger', 'Bay Area Experiences']),
+    'website_url': ('The startup\'s own website', 'Your company\'s own website, if you have one. Leave it empty rather '
+                    'than linking a placeholder or a social profile.', ['https://[yourstartup].com']),
     'stage': ('Stage: idea, pre-seed, seed or series A', 'Idea: no product yet. Pre-seed: building, first users or '
               'pilots. Seed: early revenue and a repeatable way to win customers. Series A: growth you can show.',
               ['Pre-seed: a working pilot with two customers', 'Seed: paying customers every month']),

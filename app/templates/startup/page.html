@@ -91,6 +91,7 @@
       <div class="st-hero-actions">
         <a class="btn primary" href="#contact">Request an introduction</a>
         {% if p.demo %}<a class="btn" href="#solution">Watch the demo</a>{% endif %}
+        {% if p.website %}<a class="btn" href="{{ p.website.url }}" target="_blank" rel="noopener nofollow ugc">{{ p.website.label }} <span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a>{% endif %}
       </div>
       {% if p.metrics %}
       <div class="st-strip">

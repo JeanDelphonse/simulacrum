@@ -72,6 +72,7 @@
     <div class="v2-actions">
       <a class="btn primary" href="#contact">Request an introduction</a>
       <a class="btn" href="/startup/{{ p.slug }}/onepager.pdf">One-pager (PDF)</a>
+      {% if p.website %}<a class="btn" href="{{ p.website.url }}" target="_blank" rel="noopener nofollow ugc">{{ p.website.label }} <span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a>{% endif %}
     </div>
   </section>
 

@@ -485,6 +485,7 @@ class StartupPage(db.Model):
     customer = db.Column(db.Text, nullable=True)
     solution = db.Column(db.Text, nullable=True)
     demo_url = db.Column(db.String(500), nullable=True)
+    website_url = db.Column(db.String(500), nullable=True)   # sql/090: the startup's own website, optional
     market = db.Column(db.Text, nullable=True)
     market_method = db.Column(db.Text, nullable=True)
     business_model = db.Column(db.Text, nullable=True)
@@ -510,7 +511,8 @@ class StartupPage(db.Model):
         return {'id': self.id, 'venture_id': self.venture_id, 'slug': self.slug, 'status': self.status,
                 'name': self.name, 'one_liner': self.one_liner, 'logo_path': self.logo_path, 'stage': self.stage,
                 'problem': self.problem, 'customer': self.customer, 'solution': self.solution,
-                'demo_url': self.demo_url, 'market': self.market, 'market_method': self.market_method,
+                'demo_url': self.demo_url, 'website_url': self.website_url,
+                'market': self.market, 'market_method': self.market_method,
                 'business_model': self.business_model, 'traction': self.traction or [],
                 'competition': self.competition, 'why_now': self.why_now,
                 'story_suggestions': self.story_suggestions or {},

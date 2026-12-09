@@ -136,6 +136,9 @@
           <div class="pe-row"><label for="f-slug">Page address {{ ft.tip('slug', 'Page address') }}</label>
             <div class="pe-slug"><span>/startup/</span><input type="text" id="f-slug" name="slug" value="{{ d.slug }}" maxlength="60" autocapitalize="off" spellcheck="false" aria-describedby="slugHint"></div>
             <p class="pe-hint" id="slugHint">Lowercase letters, numbers and hyphens. Old addresses keep redirecting here.</p></div>
+          <div class="pe-row"><label for="f-website">Website (optional) {{ ft.tip('website_url', 'Website') }}</label>
+            <input type="url" id="f-website" name="website_url" value="{{ d.website_url or '' }}" maxlength="500" placeholder="https://yourstartup.com" inputmode="url" autocapitalize="off" spellcheck="false" aria-describedby="webHint">
+            <p class="pe-hint" id="webHint">Shown as a link on your startup page.</p></div>
           <div class="pe-row"><span class="pe-lab" id="logoLab">Logo</span>
             <div class="pe-logo">
               {% if d.logo_path %}<img src="/startup/{{ d.slug }}/logo?v={{ d.updated_at }}" alt="Current logo" id="logoImg">{% else %}<span class="ph" aria-hidden="true" id="logoImg">{{ (d.name or '?')[:1]|upper }}</span>{% endif %}
@@ -308,7 +311,7 @@
   }
   function collect() {
     var data = {};
-    ['name', 'stage', 'one_liner', 'slug', 'problem', 'customer', 'solution', 'demo_url', 'market', 'market_method',
+    ['name', 'stage', 'one_liner', 'slug', 'website_url', 'problem', 'customer', 'solution', 'demo_url', 'market', 'market_method',
      'business_model', 'competition', 'why_now', 'ask_round', 'ask_amount', 'use_of_funds'].forEach(function (k) { data[k] = form.elements[k].value; });
     data.traction = [];
     form.querySelectorAll('[data-met]').forEach(function (row) {
