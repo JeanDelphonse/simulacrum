@@ -2143,6 +2143,24 @@ def events(run, after_seq: int = 0) -> list:
             .order_by(SdvaStepLog.seq).all()]
 
 
+WORKING_FRESH_SECONDS = 3 * HEARTBEAT_SECONDS
+
+
+def activity(run) -> dict:
+    """Is a worker alive on this run right now (fresh heartbeat), and how long
+    since the last log entry. Drives the live view's progress bar."""
+    from sqlalchemy import func
+    from app.models.sdva import SdvaStepLog
+    now = _now()
+    hb_age = (now - run.heartbeat_at).total_seconds() if run.heartbeat_at else None
+    working = bool(run.status == 'running' and run.worker_token and hb_age is not None
+                   and hb_age < WORKING_FRESH_SECONDS)
+    last = (_db().session.query(func.max(SdvaStepLog.created_at))
+            .filter(SdvaStepLog.sdva_run_id == run.id).scalar())
+    return {'working': working, 'idle_s': max(0, int((now - last).total_seconds())) if last else None,
+            'stale_minutes': HEARTBEAT_STALE_MINUTES}
+
+
 def state_dict(run) -> dict:
     cap, spent = float(run.budget_usd or 0), float(run.spent_usd or 0)
     try:
@@ -2154,7 +2172,7 @@ def state_dict(run) -> dict:
                 for i, k in enumerate(TIMELINE)]
     return {'id': run.id, 'status': run.status, 'status_label': STATUS_LABELS.get(run.status, run.status),
             'step': run.step, 'step_label': STEP_LABELS.get(run.step, run.step), 'cycle': run.cycle,
-            'timeline': timeline, 'error': run.error,
+            'timeline': timeline, 'error': run.error, 'activity': activity(run),
             'budget': {'cap': cap, 'spent': round(spent, 6), 'pct': round(100 * spent / cap, 1) if cap else 0,
                        'warn_pct': int(_cfg('sdva_warn_pct')), 'warned': run.warned_at is not None},
             'verdict': run.verdict, 'verdict_reason': run.verdict_reason,

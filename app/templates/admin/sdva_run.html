@@ -29,6 +29,17 @@
 .sr-strike { text-decoration: line-through; opacity: .6; }
 .sr-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .sr-table th, .sr-table td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.sr-work { margin-top: .8rem; }
+.sr-prog { height: 10px; border-radius: 999px; background: var(--alt); overflow: hidden; }
+.sr-prog > i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--gold, #c9a227); transition: width .6s ease; }
+.sr-prog.working > i { background-image: linear-gradient(45deg, rgba(255,255,255,.35) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.35) 50%, rgba(255,255,255,.35) 75%, transparent 75%, transparent); background-size: 1rem 1rem; animation: sr-stripes .8s linear infinite; }
+.sr-prog.done > i { background: var(--teal-ink, #0f766e); }
+.sr-prog.stopped > i { background: #9ca3af; }
+@keyframes sr-stripes { from { background-position: 1rem 0; } to { background-position: 0 0; } }
+.sr-work-text { margin: .35rem 0 0; font-size: 13px; color: var(--ink-2); display: flex; align-items: center; gap: .45rem; }
+.sr-spin { width: .8rem; height: .8rem; border: 2px solid var(--rule); border-top-color: var(--gold, #c9a227); border-radius: 50%; animation: sr-spin .8s linear infinite; flex: none; }
+@keyframes sr-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sr-prog.working > i, .sr-spin { animation: none; } }
 .sr-tip { position: relative; display: inline-block; margin-left: .35rem; vertical-align: middle; }
 .sr-tip-btn { width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 1px solid var(--rule); background: #fff; color: var(--ink-2); font-size: 12px; font-weight: 700; line-height: 1; cursor: help; padding: 0; }
 .sr-tip-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -57,6 +68,10 @@
   <section class="fa-card" aria-labelledby="h-prog">
     <h2 id="h-prog">Progress <span class="fa-badge" id="srStatus"></span> <span class="fa-badge" id="srTier"></span></h2>
     <ul class="sr-tl" id="srTimeline"></ul>
+    <div class="sr-work" id="srWork">
+      <div class="sr-prog" id="srProg" role="progressbar" aria-label="Run progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      <p class="sr-work-text" id="srWorkText"></p>
+    </div>
     <div style="margin-top:.8rem">
       <div class="fa-row" style="justify-content:space-between;margin:0 0 .3rem"><span class="fa-lbl" style="min-width:auto">Budget</span><span id="srBudgetText" class="fa-note" style="margin:0"></span></div>
       <div class="sr-bar" id="srBar" role="meter" aria-label="Budget used" aria-valuemin="0" aria-valuemax="100"><i></i><b></b></div>
@@ -128,7 +143,44 @@
     if (snap.page) c.push('<a class="btn" href="/admin/sdva/run/' + RUN + '/preview">Page preview</a>');
     c.push('<a class="btn" href="/admin/observability">Observability</a>');
     $('srControls').innerHTML = c.join('');
+    renderWork(st);
   }
+  var lastActivityMs = null, workState = null, workPoll = null;
+  function ago(s) { s = Math.max(0, Math.round(s)); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm'; }
+  function renderWork(st) {
+    workState = st;
+    var a = st.activity || {};
+    if (a.idle_s != null) lastActivityMs = Date.now() - a.idle_s * 1000;
+    var tl = st.timeline || [], done = tl.filter(function (t) { return t.state === 'done'; }).length,
+        cur = tl.some(function (t) { return t.state === 'current'; });
+    var finished = st.status === 'published' || st.step === 'done';
+    var pct = finished ? 100 : Math.min(99, Math.round(100 * (done + (cur ? 0.5 : 0)) / Math.max(1, tl.length)));
+    var bar = $('srProg'), stopped = ['killed', 'incomplete', 'cancelled'].indexOf(st.status) >= 0;
+    bar.className = 'sr-prog' + (a.working ? ' working' : '') + (finished ? ' done' : '') + (stopped ? ' stopped' : '');
+    bar.querySelector('i').style.width = pct + '%';
+    bar.setAttribute('aria-valuenow', pct); bar.setAttribute('aria-valuetext', pct + '% · ' + (st.step_label || ''));
+    clearInterval(workPoll); workPoll = null;
+    if (a.working) workPoll = setInterval(refresh, 30000);
+    tickWork();
+  }
+  function tickWork() {
+    var st = workState; if (!st) return;
+    var a = st.activity || {}, idle = lastActivityMs ? (Date.now() - lastActivityMs) / 1000 : null, t;
+    if (a.working) {
+      t = '<span class="sr-spin" aria-hidden="true"></span><span>Working on <b>' + esc(st.step_label) + '</b>' +
+        (idle != null ? ' · last activity ' + ago(idle) + ' ago' : '') +
+        (idle != null && idle > 90 ? ' · a long model call is in progress; the worker is still alive' : '') + '</span>';
+    } else if (st.status === 'running') {
+      t = 'Queued: no worker is on this run right now. The cron (every 10 minutes) picks it up once the last heartbeat is ' +
+        a.stale_minutes + ' minutes old.' + (idle != null ? ' Last activity ' + ago(idle) + ' ago.' : '');
+    } else if (st.status === 'awaiting_approval') t = 'Waiting for your approval (see Approvals).';
+    else if (st.status === 'testing') t = 'Test running: waiting for results (see Tests and kill rules).';
+    else if (st.status === 'paused') t = 'Paused.' + (st.error ? ' See the error above.' : ' Resume to continue.');
+    else if (st.status === 'published') t = 'Done: published.';
+    else t = 'Stopped: ' + esc(st.status_label) + '.';
+    $('srWorkText').innerHTML = t;
+  }
+  setInterval(tickWork, 1000);
   function evHtml(e) {
     var meta = [];
     if (e.model) meta.push(esc(e.model));
@@ -340,7 +392,7 @@
   function connect() {
     if (!window.EventSource) { setInterval(refresh, 5000); return; }
     es = new EventSource('/admin/sdva/run/' + RUN + '/stream?after=' + lastSeq);
-    es.addEventListener('log', function (m) { var ev = JSON.parse(m.data); appendEvents([ev]); if (ev.kind !== 'model_call') refresh(); });
+    es.addEventListener('log', function (m) { var ev = JSON.parse(m.data); appendEvents([ev]); lastActivityMs = Date.now(); if (ev.kind !== 'model_call') refresh(); });
     es.addEventListener('state', function (m) { var st = JSON.parse(m.data); snap.run = Object.assign(snap.run, st); renderState(st); });
     es.onopen = function () { $('srLive').textContent = '· live'; };
     es.onerror = function () { $('srLive').textContent = '· reconnecting'; es.close(); setTimeout(connect, 3000); };

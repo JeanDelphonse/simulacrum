@@ -347,6 +347,19 @@ def full_run(ctx):
     check('snapshot has budget, timeline, artifacts, evidence and approvals',
           snap['run']['budget']['cap'] == 10.0 and len(snap['run']['timeline']) == 9 and len(snap['artifacts']) == 4
           and snap['approvals'] and snap['evidence'] == [])
+    act = snap['run']['activity']
+    check('activity: a run waiting on approval shows no live worker, with time since last log entry',
+          act['working'] is False and isinstance(act['idle_s'], int) and act['stale_minutes'] == ss.HEARTBEAT_STALE_MINUTES)
+    keep = (run.status, run.worker_token, run.heartbeat_at)
+    run.status, run.worker_token, run.heartbeat_at = 'running', 'tok', ss._now()
+    fresh = ss.activity(run)['working']
+    run.heartbeat_at = ss._now() - timedelta(seconds=ss.WORKING_FRESH_SECONDS + 5)
+    stale = ss.activity(run)['working']
+    run.worker_token = None; run.heartbeat_at = ss._now()
+    released = ss.activity(run)['working']
+    run.status, run.worker_token, run.heartbeat_at = keep
+    check('activity: working only with a claimed worker and a fresh heartbeat',
+          fresh is True and stale is False and released is False, (fresh, stale, released))
     gen = ss.stream(run.id, after_seq=0, max_seconds=1, poll_seconds=0, sleep=lambda s: None)
     first = next(gen)
     check('SSE replays the log from the start', first.startswith('event: log') and '"seq": 1' in first)
