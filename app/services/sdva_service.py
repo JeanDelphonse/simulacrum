@@ -309,15 +309,34 @@ def _tool_input(resp) -> dict:
     return {}
 
 
+def _reattach(run_id: str):
+    """After a long call: clear a connection the server dropped, then reload the run."""
+    from sqlalchemy import text
+    db = _db()
+    try:
+        db.session.execute(text('SELECT 1'))
+    except Exception:
+        db.session.rollback()
+    return get_run(run_id)
+
+
 def call(run, role: str, system: str, user_text: str, tool: dict, max_tokens: int, what: str) -> dict:
     """One forced-tool model call inside the run's budget. Returns the tool input."""
     tier, model = model_for(role)
     chars = len(system) + len(user_text) + len(json.dumps(tool))
     est, _tin = estimate_usd(tier, chars, max_tokens)
     check_budget(run, est, what)
+    run_id = run.id
+    # A call can take minutes. No database connection may stay checked out
+    # (inside an open transaction) that long: MySQL drops idle connections
+    # and SQLAlchemy then refuses to continue (PendingRollbackError). Commit
+    # now so the connection goes back to the pool; the writes below check out
+    # a fresh one (pool_pre_ping). Same rule as founder_evaluation_service.
+    _db().session.commit()
     resp = _client().messages.create(model=model, max_tokens=int(max_tokens), temperature=0.5, system=system,
                                      tools=[tool], tool_choice={'type': 'tool', 'name': tool['name']},
                                      messages=[{'role': 'user', 'content': user_text}])
+    run = _reattach(run_id)
     usd, tin, tout = actual_usd(tier, getattr(resp, 'usage', None))
     add_spend(run, usd)
     rid = _obs(run, 'sdva_' + run.step, what, model=model, tokens_in=tin, tokens_out=tout, cost_usd=usd)

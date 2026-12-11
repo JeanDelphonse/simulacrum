@@ -79,11 +79,14 @@ class FakeClaude(object):
         self.messages = self
         self.ideas = IDEAS_A
         self.test = {'min_sample': 5, 'kill_below_pct': 10, 'persevere_at_pct': 30}
+        self.db, self.open_tx = None, []
 
     def create(self, **kw):
         tool = (kw.get('tools') or [{}])[0].get('name')
         with self.lock:
             self.calls.append(tool)
+        if tool != 'evaluate_dimension' and self.db is not None:
+            self.open_tx.append((tool, self.db.session().in_transaction()))
         usage = SimpleNamespace(input_tokens=1200, output_tokens=300, cache_read_input_tokens=0,
                                 cache_creation_input_tokens=0)
         out = {}
@@ -181,6 +184,7 @@ def run_all(app, db):
                 s.pop('_user_id', None)
 
     fake = FakeClaude()
+    fake.db = db
     ss.AI_CLIENT = fake
     fes.AI_CLIENT = fake
     ss.RUN_INLINE = True
@@ -323,6 +327,8 @@ def full_run(ctx):
           len(calls) >= 6 and all(c.model and c.cost_usd is not None and c.tokens_in is not None for c in calls))
     check('spending matches the logged calls', abs(float(run.spent_usd) - sum(float(c.cost_usd) for c in calls))
           < 1e-6, (float(run.spent_usd), sum(float(c.cost_usd) for c in calls)))
+    check('no database transaction is open during a model call (MySQL drops idle connections)',
+          fake.open_tx and not any(t for _n, t in fake.open_tx), [n for n, t in fake.open_tx if t])
     check('model routing per role: scan on Haiku, drafting on Sonnet',
           any('haiku' in (c.model or '') and 'Discovery' in c.summary for c in calls) and
           any('sonnet' in (c.model or '') and 'Draft' in c.summary for c in calls))
