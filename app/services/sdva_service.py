@@ -472,6 +472,35 @@ def _release(run_id: str, token: str) -> None:
         _db().session.rollback()
 
 
+HEARTBEAT_SECONDS = 60
+
+
+def _keep_alive(run_id: str, token: str):
+    """Beat every minute from a side thread while a long step (the evaluation
+    takes several minutes) runs, so cron never mistakes a busy worker for a
+    dead one and starts a second. Returns the Event that stops it."""
+    stop = threading.Event()
+    try:
+        from flask import current_app
+        app = current_app._get_current_object()
+    except Exception:
+        return stop
+
+    def _loop():
+        with app.app_context():
+            while not stop.wait(HEARTBEAT_SECONDS):
+                try:
+                    if not _beat(run_id, token):
+                        return
+                except Exception as exc:
+                    _db().session.rollback()
+                    logger.warning('sdva heartbeat for %s failed: %s', run_id, exc)
+                finally:
+                    _db().session.remove()
+    threading.Thread(target=_loop, daemon=True).start()
+    return stop
+
+
 def advance(run_id: str) -> bool:
     """Run steps until a gate, a test, a pause or the end. False when another
     worker holds the run."""
@@ -479,6 +508,7 @@ def advance(run_id: str) -> bool:
     token = _claim(run_id)
     if token is None:
         return False
+    stop = _keep_alive(run_id, token)
     try:
         for _ in range(MAX_STEPS_PER_WORKER):
             db.session.expire_all()
@@ -505,6 +535,7 @@ def advance(run_id: str) -> bool:
                       % (STEP_LABELS.get(run.step, run.step), run.error[:300]), agent_key='sdva_error')
                 break
     finally:
+        stop.set()
         _release(run_id, token)
     return True
 

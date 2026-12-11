@@ -251,6 +251,7 @@
     if (confirm('Override the verdict? This is logged with your reason.')) act('/admin/sdva/api/run/' + RUN + '/verdict', formVals(f), f.querySelector('.fa-msg'));
   });
   renderAll();
+  $('srLog').scrollTop = $('srLog').scrollHeight;        // open on the newest entries
   var es = null;
   function connect() {
     if (!window.EventSource) { setInterval(refresh, 5000); return; }
