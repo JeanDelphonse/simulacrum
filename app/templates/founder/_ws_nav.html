@@ -4,9 +4,24 @@
                border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap; }
   .fv-tabs a:hover, .fv-tabs a:focus-visible { color: var(--ink); }
   .fv-tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--gold); }
+  /* Training video: a tab-styled button that opens the video in a centered dialog. */
+  .fv-tabs .fv-train { display: inline-flex; align-items: center; gap: .35rem; padding: .55rem .85rem; margin-bottom: -1px;
+                       background: none; border: 0; border-bottom: 3px solid transparent; font: inherit; font-weight: 600;
+                       color: var(--ink-2); white-space: nowrap; cursor: pointer; }
+  .fv-tabs .fv-train:hover, .fv-tabs .fv-train:focus-visible { color: var(--ink); }
+  .fv-tabs .fv-train:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+  .fv-train svg { flex: none; color: var(--gold); }
+  .ftv-modal { position: fixed; inset: 0; margin: auto; height: fit-content; padding: 0; border: 0; border-radius: 14px;
+               width: min(1100px, 94vw); background: #000; overflow: hidden; }
+  .ftv-modal::backdrop { background: rgba(5,10,25,.78); }
+  .ftv-modal video { display: block; width: 100%; height: auto; max-height: 86vh; }
+  .ftv-close { position: absolute; top: 10px; right: 10px; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: 0;
+               background: rgba(255,255,255,.92); color: #0D1B3E; font-size: 24px; line-height: 1; cursor: pointer;
+               box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  .ftv-close:focus-visible { outline: 3px solid #E3B85A; outline-offset: 2px; }
   @media (max-width: 640px) {
     .fv-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
-    .fv-tabs a { padding: .5rem .65rem; }
+    .fv-tabs a, .fv-tabs .fv-train { padding: .5rem .65rem; }
   }
 </style>
 <nav aria-label="Venture sections">
@@ -14,5 +29,29 @@
     {% for key, label, href in nav %}
     <li><a href="{{ href }}" {% if key == active %}aria-current="page"{% endif %}>{{ label }}</a></li>
     {% endfor %}
+    <li><button type="button" class="fv-train" id="ftvBtn" aria-haspopup="dialog" title="Set up and publish your startup (6½ min)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Training video</button></li>
   </ul>
 </nav>
+<dialog class="ftv-modal" id="ftvModal" aria-label="Training: set up and publish your startup">
+  <button type="button" class="ftv-close" id="ftvClose" aria-label="Close">&times;</button>
+  <video id="ftvVideo" controls playsinline preload="none"
+         poster="{{ url_for('static', filename='media/simisi_founder_training_full.jpg') }}">
+    <source src="{{ url_for('static', filename='media/simisi_founder_training_full.mp4') }}" type="video/mp4">
+  </video>
+</dialog>
+<script>
+(function () {
+  var dlg = document.getElementById('ftvModal'), v = document.getElementById('ftvVideo'), btn = document.getElementById('ftvBtn');
+  if (!dlg || !btn) return;
+  if (typeof dlg.showModal !== 'function') {
+    btn.addEventListener('click', function () { window.open(v.querySelector('source').src, '_blank'); });
+    return;
+  }
+  btn.addEventListener('click', function () { dlg.showModal(); v.currentTime = 0; v.play().catch(function () {}); });
+  var close = function () { v.pause(); if (dlg.open) dlg.close(); };
+  document.getElementById('ftvClose').addEventListener('click', close);
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) close(); });
+  dlg.addEventListener('cancel', function () { v.pause(); });
+})();
+</script>
