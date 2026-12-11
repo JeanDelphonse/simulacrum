@@ -554,7 +554,25 @@ def sale(ctx):
           VentureMember.query.filter_by(venture_id=v.id, user_id=ctx.buyer.id, role='owner').count() == 1 and
           DecisionRight.query.filter_by(venture_id=v.id).count() == len(DecisionRight.DECISION_TYPES))
     check('listing marked Sold', listing.status == 'sold' and listing.sold_at is not None)
+    from app.models.founder import StartupPage
+    from app.services import startup_page_service as sps
+    pg = db.session.get(StartupPage, ctx.page.id)
     ctx.login(None)
+    gone = ctx.client.get('/startup/%s' % ctx.page.slug).status_code
+    directory = ctx.client.get('/startups').get_data(as_text=True)
+    check('after sale: the page is unpublished, out of the directory and no longer public',
+          pg.status == 'unpublished' and not pg.show_in_directory and gone == 404
+          and ctx.page.slug not in directory, (pg.status, pg.show_in_directory, gone))
+    check('buy and payment pages tell the buyer the page comes off /startups',
+          'comes off /startups' in io.open(os.path.join(ROOT, 'app/templates/sdva/buy.html'), encoding='utf-8').read()
+          and 'taken off /startups' in io.open(os.path.join(ROOT, 'app/templates/sdva/buy_pending.html'),
+                                               encoding='utf-8').read())
+    try:
+        sps.publish(pg, ctx.buyer)
+        republished = pg.status == 'published'
+    except sps.PageError as exc:
+        republished = str(exc)
+    check('the buyer holds the publish right and can republish', republished is True, republished)
     body = ctx.client.get('/startup/%s' % ctx.page.slug).get_data(as_text=True)
     check('after sale: Sold and "Originated by SDVA"; badge and Founder: SimiSI removed; tier kept',
           'Sold' in body and 'Originated by' in body and 'SDVA venture</span>' not in body and

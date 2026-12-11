@@ -8,6 +8,7 @@
     Price <b>{{ price }}</b>. SimiSI keeps a <b>{{ '%g'|format(listing.stake_pct) }}%</b> equity stake.
     <a href="/startup/{{ page.slug }}">View the startup page</a>.
   </p>
+  <p style="color:var(--ink-2);line-height:1.6;margin:0 0 1.2rem">When the sale completes, the startup page comes off /startups and becomes a private draft in your workspace. Rename it and edit it as your own, then publish it again when you are ready.</p>
   {% if cancelled %}<div class="flash flash-info" role="status" style="margin:0 0 1rem">Checkout was cancelled. Nothing was charged.</div>{% endif %}
   {% if sold %}<div class="flash flash-info" role="status" style="margin:0 0 1rem">This venture has been sold.</div>
   {% elif error %}<div class="flash flash-error" role="alert" style="margin:0 0 1rem">{{ error }}</div>{% endif %}

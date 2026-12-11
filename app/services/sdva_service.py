@@ -2021,7 +2021,7 @@ def transfer_venture(listing, t, user, payment_intent_id) -> None:
     ledger and aggregate results go with it; test sign-ups (personal data)
     never do."""
     from app.models.audit_log import AuditLog
-    from app.models.founder import DecisionRight, FounderVenture, VenturePlanStep, VentureMember
+    from app.models.founder import DecisionRight, FounderVenture, StartupPage, VenturePlanStep, VentureMember
     from app.services import founder_ventures
     db = _db()
     now = _now()
@@ -2043,6 +2043,14 @@ def transfer_venture(listing, t, user, payment_intent_id) -> None:
     VenturePlanStep.query.filter_by(venture_id=venture.id, owner_member_id=None).update(
         {'owner_member_id': owner.id}, synchronize_session=False)
     listing.status, listing.sold_at = 'sold', now
+    page = db.session.get(StartupPage, listing.startup_page_id)
+    if page is not None and page.status != 'unpublished':
+        # Off /startups the moment it is sold; the buyer republishes it when
+        # ready (they hold the publish right) and opts back into the directory.
+        from app.services import startup_page_service as sps
+        was = page.status
+        page.status, page.show_in_directory, page.updated_at = 'unpublished', False, now
+        sps._log(page, 'unpublished', 'sold to the buyer (SDVA sale), was %s' % was, user)
     t.status, t.transferred_at, t.stripe_payment_id = 'transferred', now, payment_intent_id
     founder_ventures.log_event(venture.id, 'paid', 'sdva_purchase %s cents (transfer %s)' % (t.amount_cents, t.id),
                                user_id=user.id)
