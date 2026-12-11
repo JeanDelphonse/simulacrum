@@ -234,6 +234,50 @@ DEFAULTS = {
         'Concierge: admin access after transfer (R3)',
         'After you accept, SimiSI staff can view your venture read-only to support you. They can change it only if '
         'you turn on support access.'),
+    # Self-Directed Venture Agent (SIM-PRD-SDVA-001)
+    'sdva_concept_test_disclosure': (
+        'SDVA: disclosure on every concept-test landing page',
+        'This is a concept test run by SimiSI. The product described on this page does not exist yet. We are '
+        'measuring interest before anyone builds it. Nothing is for sale here and nothing will be charged.'),
+    'sdva_test_privacy': (
+        'SDVA: privacy note under the concept-test sign-up form',
+        'If you leave your email, SimiSI uses it only to tell you whether this product goes ahead. It is never '
+        'shared or sold, never passed to a future owner of the venture, and is deleted within {retention_days} '
+        'days.'),
+    'sdva_page_disclaimer': (
+        'SDVA: no-warranty disclaimer on SDVA startup pages',
+        'This venture was originated by SimiSI\'s Self-Directed Venture Agent. Its plans, documents and team design '
+        'are hypotheses written by AI, not facts. Only the entries in the evidence ledger come from real tests, and '
+        'they are small early samples. SimiSI gives no warranty about the venture, its market, its results or its '
+        'value. This page is not an offer of securities or investment advice.'),
+    'sdva_page_disclaimer_sold': (
+        'SDVA: note on a sold SDVA startup page',
+        'Originated by SimiSI\'s Self-Directed Venture Agent.'),
+    'sdva_transfer_agreement': (
+        'SDVA: venture transfer agreement shown before purchase (draft for counsel)',
+        'Venture transfer agreement for {venture_name}.\n\n'
+        '1. What you receive. On payment of {price}, SimiSI assigns to you all of its rights, including '
+        'intellectual property, in the venture\'s startup page and address, its documents, team configuration, '
+        'plan, evidence ledger and aggregate test results. You receive no personal data of anyone who took part '
+        'in a test.\n\n'
+        '2. SimiSI\'s stake. In return SimiSI keeps a {stake_pct}% equity stake in the venture, issued when the '
+        'venture is incorporated or through the instrument counsel chooses ({instrument}). You agree to sign '
+        'the documents needed to issue it.\n\n'
+        '3. No warranty. The venture is provided as is. Its documents were written by AI and are hypotheses. '
+        'SimiSI makes no warranty about the venture, its market, its results, its value, or that it does not '
+        'infringe any right.\n\n'
+        '4. Limitation of liability. SimiSI\'s total liability under this agreement is limited to the amount '
+        'you paid. SimiSI is not liable for indirect or consequential loss.\n\n'
+        '5. Refunds. {refund_policy}\n\n'
+        '6. One buyer. The venture is sold once. If another buyer completes payment first, your payment is '
+        'refunded in full.'),
+    'sdva_refund_none': (
+        'SDVA: refund policy (no refunds after transfer)',
+        'No refund is given once ownership has been transferred to you.'),
+    'sdva_refund_window': (
+        'SDVA: refund policy (refund window)',
+        'You may ask for a full refund within {refund_days} days of the transfer; the venture then returns to '
+        'SimiSI.'),
 }
 
 

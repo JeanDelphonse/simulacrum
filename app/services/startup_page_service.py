@@ -970,6 +970,10 @@ def public_context(page) -> dict:
         ctx['one_liner'] = contact_masking.mask_deep(ctx['one_liner'], force=True)
     except Exception as exc:
         logger.warning('startup page masking failed: %s', exc)
+    ctx['sdva'] = None
+    if getattr(page, 'origin', 'human') == 'sdva':       # SIM-PRD-SDVA-001 labels and sections
+        from app.services import sdva_service
+        ctx['sdva'] = sdva_service.page_labels(page)
     return ctx
 
 
@@ -1247,7 +1251,10 @@ def directory_pages() -> list:
             .order_by(StartupPage.published_at.desc()).limit(DIRECTORY_LIMIT).all())
 
 
-def directory(stage_filter: str = None) -> dict:
+ORIGINS = ('human', 'sdva')
+
+
+def directory(stage_filter: str = None, origin_filter: str = None) -> dict:
     """The directory grouped by stage, in ladder order (idea first). Cards carry
     public facts only: never the ask, never a founder's contact details."""
     groups = {k: [] for k in STAGE_LABELS}
@@ -1260,14 +1267,24 @@ def directory(stage_filter: str = None) -> dict:
         stage = page.stage or getattr(venture, 'stage', None)
         if stage_filter and stage != stage_filter:
             continue
+        origin = getattr(page, 'origin', None) or 'human'
+        if origin_filter in ORIGINS and origin != origin_filter:
+            continue
         rung = int(getattr(venture, 'rung', 1) or 1)
         metrics = [m for m in (page.traction or []) if m.get('show', True)][:2]
         card = {'page': page, 'slug': page.slug, 'name': page.name, 'one_liner': page.one_liner or '',
                 'logo': bool(page.logo_path), 'initial': (page.name or '?')[:1].upper(),
                 'stage': stage, 'stage_label': STAGE_LABELS.get(stage, ''),
                 'rung': rung, 'rung_label': ladder.get(rung, ''),
-                'metrics': metrics, 'one_liner_stated': 'one_liner' in set(page.founder_stated or [])}
+                'metrics': metrics, 'one_liner_stated': 'one_liner' in set(page.founder_stated or []),
+                'sdva': None}
+        if origin == 'sdva':
+            from app.services import sdva_service
+            card['sdva'] = sdva_service.card_labels(page)
         (groups[stage] if stage in groups else other).append(card)
+    # Founders' ventures first, in published order; SDVA ventures after them, by evidence tier.
+    for cards in list(groups.values()) + [other]:
+        cards.sort(key=lambda c: (1, -c['sdva']['tier_rank']) if c.get('sdva') else (0, 0))
     out = [{'key': k, 'label': STAGE_LABELS[k], 'cards': groups[k]} for k in STAGE_LABELS if groups[k]]
     if other:
         out.append({'key': 'other', 'label': 'Stage not given', 'cards': other})

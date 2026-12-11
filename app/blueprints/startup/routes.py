@@ -78,8 +78,10 @@ def directory():
     from app.services import startup_page_service as sps
     stage = (request.args.get('stage') or '').strip().lower()
     stage = stage if stage in sps.STAGE_LABELS else None
-    data = sps.directory(stage)
-    totals = sps.directory()['counts'] if stage else data['counts']
+    origin = (request.args.get('origin') or '').strip().lower()
+    origin = origin if origin in sps.ORIGINS else None
+    data = sps.directory(stage, origin)
+    totals = sps.directory(None, origin)['counts'] if stage else data['counts']
     try:
         from app.services import startup_access_service as sas
         price = sas.price_cents()
@@ -97,8 +99,10 @@ def directory():
                 c['unlock_open'] = c['has_access'] = False
     any_unlock = any(c['unlock_open'] for g in data['groups'] for c in g['cards'])
     from app.services import bio_seo, founder_config
+    any_sdva = any(c.get('sdva') for g in data['groups'] for c in g['cards']) or origin == 'sdva'
     return render_template('startup/directory.html', data=data, stage=stage, stages=sps.STAGE_LABELS,
-                           totals=totals, price_cents=price, any_unlock=any_unlock,
+                           totals=totals, price_cents=price, any_unlock=any_unlock, origin=origin,
+                           any_sdva=any_sdva,
                            refund_days=founder_config.get('fnd_refund_window_days'),
                            canonical_origin=bio_seo.canonical_origin(request.url_root))
 
@@ -144,6 +148,10 @@ def page_request(slug):
     page, moved = sps.resolve_slug(slug)
     if page is None or not sps.is_public(page):
         return jsonify({'error': 'Not found.'}), 404
+    from app.services import sdva_service
+    if sdva_service.owned_by_simisi(page):         # SDVA venture for sale: no founders to introduce
+        return jsonify({'error': 'This venture is offered for sale by SimiSI. Use "Buy this venture" on the '
+                                 'page.'}), 409
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         data = request.form.to_dict()

@@ -1,0 +1,16 @@
+{# SIM-PRD-SDVA-001: labels for a venture originated by SimiSI's Self-Directed Venture Agent. Needs p.sdva. #}
+<style>
+  .sdva-labels { display: flex; flex-wrap: wrap; gap: .4rem .5rem; align-items: center; margin: .6rem 0 0; font-size: .85rem; }
+  .sdva-chip { display: inline-block; padding: .15rem .55rem; border: 1px solid currentColor; border-radius: 999px; }
+  .sdva-chip.badge { background: #1d2a44; color: #e9c46a; border-color: #e9c46a; font-weight: 600; }
+  .sdva-chip.sale { border-color: #e9c46a; }
+  .sdva-small { font-size: .78rem; opacity: .75; margin: .35rem 0 0; }
+</style>
+<div class="sdva-labels" aria-label="About this venture">
+  {% if p.sdva.badge %}<span class="sdva-chip badge" title="Originated and offered by SimiSI's Self-Directed Venture Agent">SDVA venture</span>{% endif %}
+  {% if p.sdva.founder_label %}<span class="sdva-chip">Founder: {{ p.sdva.founder_label }}</span>{% endif %}
+  <span class="sdva-chip" title="Evidence tier">Evidence: {{ p.sdva.tier_label }}</span>
+  {% if p.sdva.sold %}<span class="sdva-chip">Sold</span>
+  {% elif p.sdva.for_sale %}<span class="sdva-chip sale">For sale: {{ p.sdva.price }} · SimiSI equity stake {{ p.sdva.stake_pct }}%</span>{% endif %}
+</div>
+{% if p.sdva.sold %}<p class="sdva-small">{{ p.sdva.disclaimer }}</p>{% endif %}

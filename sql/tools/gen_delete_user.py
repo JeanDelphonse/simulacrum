@@ -34,6 +34,7 @@ KEEP = {
     'integration_audit_log': 'admin audit trail',
     'feature_changes': 'admin audit trail',
     'email_suppressions': 'global opt-out list: an opt-out must outlive the account',
+    'sdva_transfer': 'SDVA sale record: agreement acceptance, payment and stake (legal / financial)',
 }
 # Platform tables with no per-user rows.
 GLOBAL = {'admin_stage_rules', 'calibration_audit', 'calibration_configs', 'discovery_profiles',
@@ -47,7 +48,11 @@ GLOBAL = {'admin_stage_rules', 'calibration_audit', 'calibration_configs', 'disc
           'sme_guides',            # the guide catalogue
           'legal_texts',           # site-wide legal wording
           'investor_profile',      # Founder Track investor directory (admin-curated)
-          'founder_alert_rule'}    # Founder Track alert thresholds
+          'founder_alert_rule',    # Founder Track alert thresholds
+          # SDVA (SIM-PRD-SDVA-001): SimiSI's own agent runs, ledger and listings, not a member's
+          # data; a buyer deleting their account does not delete SimiSI's record of the run.
+          'sdva_run', 'sdva_step_log', 'sdva_assumption', 'sdva_kill_rule', 'sdva_evidence',
+          'sdva_approval', 'sdva_listing', 'sdva_test_event'}
 
 # Columns that hold THE user's id: rows matching are the user's data -> delete.
 USER_COLS = {'user_id', 'owner_user_id', 'author_user_id', 'profile_user_id', 'client_user_id',
@@ -189,6 +194,7 @@ TABLE_ACTOR_COLS = {
     ('concierge_case', 'accepted_user_id'), ('concierge_edit', 'by_user_id'), ('concierge_message', 'by_user_id'),
     ('venture_contact', 'added_by'), ('venture_contact', 'approved_by'), ('venture_email_message', 'approved_by'),
     ('venture_email_message', 'sender_user_id'), ('venture_suppression', 'added_by'),
+    ('sdva_run', 'started_by'), ('sdva_step_log', 'actor_user_id'), ('sdva_evidence', 'recorded_by'),
 }
 
 deletes, nulls, unknown = {}, [], []

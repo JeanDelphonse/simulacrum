@@ -504,6 +504,7 @@ class StartupPage(db.Model):
     competition = db.Column(db.Text, nullable=True)
     why_now = db.Column(db.Text, nullable=True)
     story_suggestions = db.Column(db.JSON, nullable=True)   # {field: {text, agent_key, output_id, at}}
+    origin = db.Column(db.String(8), nullable=False, default='human')   # human | sdva (sql/091)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 

@@ -61,6 +61,7 @@
       <div>
         <h1 id="st-name">{{ p.name }}</h1>
         {% if v2.pitch %}<p class="v2-pitch">{{ v2.pitch }}</p>{% endif %}
+        {% if p.sdva %}{% include 'startup/_sdva_labels.html' %}{% endif %}
       </div>
     </div>
     <ul class="v2-chips" aria-label="Stage, sectors and evidence">
@@ -70,7 +71,8 @@
     </ul>
     {% if v2.why_now %}<p class="v2-why"><b>Why now:</b> {{ v2.why_now }}</p>{% endif %}
     <div class="v2-actions">
-      <a class="btn primary" href="#contact">Request an introduction</a>
+      {% if p.sdva and not p.sdva.sold %}{% if p.sdva.for_sale %}<a class="btn primary" href="#contact">Buy this venture</a>{% endif %}
+      {% else %}<a class="btn primary" href="#contact">Request an introduction</a>{% endif %}
       <a class="btn" href="/startup/{{ p.slug }}/onepager.pdf">One-pager (PDF)</a>
       {% if p.website %}<a class="btn" href="{{ p.website.url }}" target="_blank" rel="noopener nofollow ugc">{{ p.website.label }} <span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a>{% endif %}
     </div>
@@ -234,6 +236,7 @@
   </section>
   {% endif %}
 
+  {% if p.sdva and not p.sdva.sold %}{% include 'startup/_sdva_sections.html' %}{% endif %}
   {% block st_ask %}{% endblock %}
   {% block st_investor_extra %}{% endblock %}
 
@@ -242,12 +245,13 @@
     <p>{{ 'Want the full picture?' if not investor_view else 'Talk to the founders' }}</p>
     <div class="v2-actions">
       {% if not investor_view and investor_gate %}<a class="btn v2-btn-gold" href="/startup/{{ p.slug }}/unlock">Unlock investor view</a>{% endif %}
-      <a class="btn v2-btn-light" href="#contact">Request an introduction</a>
+      <a class="btn v2-btn-light" href="#contact">{{ 'Buy this venture' if (p.sdva and not p.sdva.sold) else 'Request an introduction' }}</a>
     </div>
   </section>
 
   <div class="v2-contact">
     {% block st_contact %}
+    {% if p.sdva and not p.sdva.sold %}{% include 'startup/_sdva_buy.html' %}{% else %}
     <section class="st-panel contact" id="contact" aria-labelledby="h-contact">
       <h2 id="h-contact">Request an introduction</h2>
       <p>Your request goes to the founders of {{ p.name }}. They decide whether to reply.</p>
@@ -263,6 +267,7 @@
         <p class="st-msg" id="stReqMsg" role="status" aria-live="polite"></p>
       </form>
     </section>
+    {% endif %}
     {% endblock %}
     {% if investor_gate and not investor_view %}
     <section class="st-panel" aria-labelledby="h-investor">

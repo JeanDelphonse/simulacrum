@@ -173,6 +173,11 @@ def gate_open(page=None) -> bool:
         m = founder_feature.mode(founder_feature.INVESTOR)
         if m == 'off' or not founder_config.counsel_signed_off():
             return False
+        if page is not None and getattr(page, 'origin', 'human') == 'sdva':
+            # SDVA (SIM-PRD-SDVA-001): never promoted to investors while SimiSI owns it.
+            from app.services import sdva_service
+            if sdva_service.owned_by_simisi(page):
+                return False
         if page is not None and m == 'allowlist':
             from app.extensions import db
             from app.models.user import User

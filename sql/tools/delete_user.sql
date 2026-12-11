@@ -1,5 +1,5 @@
 -- delete_user.sql — permanently delete ONE user and everything that is theirs.
--- Generated from the models (all 200 tables reviewed). MySQL 5.7+/MariaDB.
+-- Generated from the models (all 215 tables reviewed). MySQL 5.7+/MariaDB.
 --
 -- BEFORE RUNNING
 --   1. Back up the database (cPanel > Backup, or mysqldump). This cannot be undone.
@@ -22,6 +22,7 @@
 --   integration_audit_log    admin audit trail
 --   feature_changes          admin audit trail
 --   email_suppressions       global opt-out list: an opt-out must outlive the account
+--   sdva_transfer            SDVA sale record: agreement acceptance, payment and stake (legal / financial)
 -- Other users' rows that merely mention this user as the actor (created_by,
 -- decided_by, granted_by …) are kept with that column set to NULL.
 -- If the user is the admin of a corporate account, that organisation and its
@@ -200,6 +201,7 @@ INSERT INTO zz_del_preview SELECT 'venture_contact_access', COUNT(*) FROM ventur
 INSERT INTO zz_del_preview SELECT 'venture_contact', COUNT(*) FROM venture_contact WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 INSERT INTO zz_del_preview SELECT 'venture_artifact', COUNT(*) FROM venture_artifact WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 INSERT INTO zz_del_preview SELECT 'venture_agent_output', COUNT(*) FROM venture_agent_output WHERE venture_id IN (SELECT id FROM zz_del_ventures);
+INSERT INTO zz_del_preview SELECT 'vendor_dependency', COUNT(*) FROM vendor_dependency WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 INSERT INTO zz_del_preview SELECT 'user_integrations', COUNT(*) FROM user_integrations WHERE user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'user_guide_prefs', COUNT(*) FROM user_guide_prefs WHERE user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'user_feature_overrides', COUNT(*) FROM user_feature_overrides WHERE user_id = @uid;
@@ -214,6 +216,8 @@ INSERT INTO zz_del_preview SELECT 'suppression_list', COUNT(*) FROM suppression_
 INSERT INTO zz_del_preview SELECT 'suggestion_blends', COUNT(*) FROM suggestion_blends WHERE share_id IN (SELECT id FROM zz_del_shares);
 INSERT INTO zz_del_preview SELECT 'startup_slug_history', COUNT(*) FROM startup_slug_history WHERE startup_page_id IN (SELECT id FROM zz_del_spages);
 INSERT INTO zz_del_preview SELECT 'startup_page_visit', COUNT(*) FROM startup_page_visit WHERE startup_page_id IN (SELECT id FROM zz_del_spages);
+INSERT INTO zz_del_preview SELECT 'startup_page_v2', COUNT(*) FROM startup_page_v2 WHERE startup_page_id IN (SELECT id FROM zz_del_spages);
+INSERT INTO zz_del_preview SELECT 'startup_page_month', COUNT(*) FROM startup_page_month WHERE startup_page_id IN (SELECT id FROM zz_del_spages);
 INSERT INTO zz_del_preview SELECT 'startup_page', COUNT(*) FROM startup_page WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 INSERT INTO zz_del_preview SELECT 'social_post_queue', COUNT(*) FROM social_post_queue WHERE artifact_id IN (SELECT id FROM zz_del_actions) OR simulation_id IN (SELECT id FROM zz_del_sims) OR user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'sme_turns', COUNT(*) FROM sme_turns WHERE session_id IN (SELECT id FROM zz_del_smesess);
@@ -226,6 +230,7 @@ INSERT INTO zz_del_preview SELECT 'simi_conversations', COUNT(*) FROM simi_conve
 INSERT INTO zz_del_preview SELECT 'signing_documents', COUNT(*) FROM signing_documents WHERE action_id IN (SELECT id FROM zz_del_actions) OR simulation_id IN (SELECT id FROM zz_del_sims) OR user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'sender_signals', COUNT(*) FROM sender_signals WHERE account_id IN (SELECT id FROM zz_del_mail);
 INSERT INTO zz_del_preview SELECT 'review_items', COUNT(*) FROM review_items WHERE account_id IN (SELECT id FROM zz_del_mail) OR contact_id IN (SELECT id FROM zz_del_contacts) OR user_id = @uid;
+INSERT INTO zz_del_preview SELECT 'regulatory_item', COUNT(*) FROM regulatory_item WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 INSERT INTO zz_del_preview SELECT 'reciprocity_ledger', COUNT(*) FROM reciprocity_ledger WHERE peer_user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'published_pages', COUNT(*) FROM published_pages WHERE action_id IN (SELECT id FROM zz_del_actions) OR simulation_id IN (SELECT id FROM zz_del_sims) OR user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'prospect_research_runs', COUNT(*) FROM prospect_research_runs WHERE action_id IN (SELECT id FROM zz_del_actions) OR simulation_id IN (SELECT id FROM zz_del_sims) OR user_id = @uid;
@@ -262,6 +267,7 @@ INSERT INTO zz_del_preview SELECT 'finding_rating', COUNT(*) FROM finding_rating
 INSERT INTO zz_del_preview SELECT 'execution_runs', COUNT(*) FROM execution_runs WHERE obs_run_id IN (SELECT id FROM zz_del_runs) OR plan_id IN (SELECT id FROM zz_del_plans) OR user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'evaluation_run', COUNT(*) FROM evaluation_run WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 INSERT INTO zz_del_preview SELECT 'evaluation_finding', COUNT(*) FROM evaluation_finding WHERE venture_id IN (SELECT id FROM zz_del_ventures);
+INSERT INTO zz_del_preview SELECT 'environment_signal', COUNT(*) FROM environment_signal WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 INSERT INTO zz_del_preview SELECT 'email_campaigns', COUNT(*) FROM email_campaigns WHERE action_id IN (SELECT id FROM zz_del_actions) OR simulation_id IN (SELECT id FROM zz_del_sims);
 INSERT INTO zz_del_preview SELECT 'email_accounts', COUNT(*) FROM email_accounts WHERE user_id = @uid;
 INSERT INTO zz_del_preview SELECT 'decision_right', COUNT(*) FROM decision_right WHERE venture_id IN (SELECT id FROM zz_del_ventures);
@@ -277,6 +283,7 @@ INSERT INTO zz_del_preview SELECT 'concierge_edit', COUNT(*) FROM concierge_edit
 INSERT INTO zz_del_preview SELECT 'concierge_case', COUNT(*) FROM concierge_case WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 INSERT INTO zz_del_preview SELECT 'compliance_profile', COUNT(*) FROM compliance_profile WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 INSERT INTO zz_del_preview SELECT 'compliance_events', COUNT(*) FROM compliance_events WHERE user_id = @uid;
+INSERT INTO zz_del_preview SELECT 'competitor', COUNT(*) FROM competitor WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 INSERT INTO zz_del_preview SELECT 'coaching_sessions', COUNT(*) FROM coaching_sessions WHERE seat_id IN (SELECT id FROM zz_del_seats);
 INSERT INTO zz_del_preview SELECT 'coaching_notes', COUNT(*) FROM coaching_notes WHERE session_id IN (SELECT id FROM zz_del_csess);
 INSERT INTO zz_del_preview SELECT 'calibration_runs', COUNT(*) FROM calibration_runs WHERE action_id IN (SELECT id FROM zz_del_actions) OR simulation_id IN (SELECT id FROM zz_del_sims);
@@ -410,6 +417,7 @@ DELETE FROM venture_contact_access WHERE venture_id IN (SELECT id FROM zz_del_ve
 DELETE FROM venture_contact WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 DELETE FROM venture_artifact WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 DELETE FROM venture_agent_output WHERE venture_id IN (SELECT id FROM zz_del_ventures);
+DELETE FROM vendor_dependency WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 DELETE FROM user_integrations WHERE user_id = @uid;
 DELETE FROM user_guide_prefs WHERE user_id = @uid;
 DELETE FROM user_feature_overrides WHERE user_id = @uid;
@@ -426,6 +434,8 @@ DELETE FROM suppression_list WHERE user_id = @uid;
 DELETE FROM suggestion_blends WHERE share_id IN (SELECT id FROM zz_del_shares);
 DELETE FROM startup_slug_history WHERE startup_page_id IN (SELECT id FROM zz_del_spages);
 DELETE FROM startup_page_visit WHERE startup_page_id IN (SELECT id FROM zz_del_spages);
+DELETE FROM startup_page_v2 WHERE startup_page_id IN (SELECT id FROM zz_del_spages);
+DELETE FROM startup_page_month WHERE startup_page_id IN (SELECT id FROM zz_del_spages);
 DELETE FROM startup_page WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 DELETE FROM social_post_queue WHERE artifact_id IN (SELECT id FROM zz_del_actions)
     OR simulation_id IN (SELECT id FROM zz_del_sims)
@@ -448,6 +458,7 @@ DELETE FROM sender_signals WHERE account_id IN (SELECT id FROM zz_del_mail);
 DELETE FROM review_items WHERE account_id IN (SELECT id FROM zz_del_mail)
     OR contact_id IN (SELECT id FROM zz_del_contacts)
     OR user_id = @uid;
+DELETE FROM regulatory_item WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 DELETE FROM reciprocity_ledger WHERE peer_user_id = @uid;
 DELETE FROM published_pages WHERE action_id IN (SELECT id FROM zz_del_actions)
     OR simulation_id IN (SELECT id FROM zz_del_sims)
@@ -511,6 +522,7 @@ DELETE FROM execution_runs WHERE obs_run_id IN (SELECT id FROM zz_del_runs)
     OR user_id = @uid;
 DELETE FROM evaluation_run WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 DELETE FROM evaluation_finding WHERE venture_id IN (SELECT id FROM zz_del_ventures);
+DELETE FROM environment_signal WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 DELETE FROM email_campaigns WHERE action_id IN (SELECT id FROM zz_del_actions)
     OR simulation_id IN (SELECT id FROM zz_del_sims);
 DELETE FROM email_accounts WHERE user_id = @uid;
@@ -536,6 +548,7 @@ DELETE FROM concierge_edit WHERE case_id IN (SELECT id FROM zz_del_ccases);
 DELETE FROM concierge_case WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 DELETE FROM compliance_profile WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 DELETE FROM compliance_events WHERE user_id = @uid;
+DELETE FROM competitor WHERE venture_id IN (SELECT id FROM zz_del_ventures);
 DELETE FROM coaching_sessions WHERE seat_id IN (SELECT id FROM zz_del_seats);
 DELETE FROM coaching_notes WHERE session_id IN (SELECT id FROM zz_del_csess);
 DELETE FROM calibration_runs WHERE action_id IN (SELECT id FROM zz_del_actions)
@@ -617,6 +630,10 @@ UPDATE investor_update SET approved_by = NULL WHERE approved_by = @uid;
 UPDATE layer_income_records SET voided_by_id = NULL WHERE voided_by_id = @uid;
 UPDATE legal_texts SET updated_by = NULL WHERE updated_by = @uid;
 UPDATE outreach_templates SET updated_by = NULL WHERE updated_by = @uid;
+UPDATE sdva_approval SET decided_by = NULL WHERE decided_by = @uid;
+UPDATE sdva_evidence SET recorded_by = NULL WHERE recorded_by = @uid;
+UPDATE sdva_run SET started_by = NULL WHERE started_by = @uid;
+UPDATE sdva_step_log SET actor_user_id = NULL WHERE actor_user_id = @uid;
 UPDATE startup_page SET publish_approved_by = NULL WHERE publish_approved_by = @uid;
 UPDATE transition_cohorts SET created_by = NULL WHERE created_by = @uid;
 UPDATE user_discounts SET granted_by = NULL WHERE granted_by = @uid;

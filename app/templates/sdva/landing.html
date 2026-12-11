@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{ c.headline or 'Concept test' }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/system.css') }}">
+  <style>
+    body { margin: 0; background: #f7f6f2; color: #1b1f2a; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .lp { max-width: 640px; margin: 0 auto; padding: 2.5rem 1.25rem 3rem; }
+    .lp-disclose { font-size: .85rem; background: #fff7e0; border: 1px solid #e9c46a; border-radius: 8px; padding: .6rem .8rem; margin: 0 0 1.75rem; }
+    .lp h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 .75rem; }
+    .lp .sub { font-size: 1.1rem; line-height: 1.55; margin: 0 0 1.25rem; color: #3a4152; }
+    .lp ul { line-height: 1.7; padding-left: 1.2rem; margin: 0 0 1.75rem; }
+    .lp form { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .lp input[type=email] { flex: 1 1 16rem; padding: .7rem .8rem; border: 1px solid #c9c6bb; border-radius: 6px; font-size: 1rem; }
+    .lp button { padding: .7rem 1.1rem; border: 0; border-radius: 6px; background: #1d2a44; color: #fff; font-size: 1rem; cursor: pointer; }
+    .lp .hp { position: absolute; left: -9999px; }
+    .lp .privacy { font-size: .8rem; color: #5b6170; margin: .75rem 0 0; }
+    .lp .msg { margin: 1rem 0 0; font-weight: 600; }
+  </style>
+</head>
+<body>
+<main class="lp">
+  <p class="lp-disclose" role="note">{{ legal('sdva_concept_test_disclosure') }}</p>
+  <h1>{{ c.headline }}</h1>
+  {% if c.subheadline %}<p class="sub">{{ c.subheadline }}</p>{% endif %}
+  {% if c.bullets %}<ul>{% for b in c.bullets %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}
+  {% if state == 'thanks' %}
+  <p class="msg" role="status">Thank you. We will email you only if this goes ahead.</p>
+  {% elif not is_open %}
+  <p class="msg" role="status">This concept test has ended. Thank you for your interest.</p>
+  {% else %}
+  <form method="post" action="/try/{{ token }}">
+    <label class="sr" for="lpEmail">Email</label>
+    <input id="lpEmail" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com">
+    <label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+    <button type="submit">{{ c.cta or 'Tell me when it is ready' }}</button>
+  </form>
+  {% if state == 'bad_email' %}<p class="msg" role="alert">Please enter a valid email address.</p>{% endif %}
+  <p class="privacy">{{ legal('sdva_test_privacy', retention_days=retention_days) }}</p>
+  {% endif %}
+</main>
+</body>
+</html>

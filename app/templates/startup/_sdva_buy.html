@@ -1,0 +1,12 @@
+{# SIM-PRD-SDVA-001: replaces the intro request while SimiSI owns the venture. Needs p.sdva. #}
+<section class="st-panel contact" id="contact" aria-labelledby="h-sdva-buy">
+  <h2 id="h-sdva-buy">{% if p.sdva.for_sale %}Buy this venture{% else %}Not for sale right now{% endif %}</h2>
+  {% if p.sdva.for_sale %}
+  <p>SimiSI offers {{ p.name }} for <b>{{ p.sdva.price }}</b> and keeps a <b>{{ p.sdva.stake_pct }}%</b> equity stake.</p>
+  <p>You receive the page and its address, the documents, the agent team and plan, the evidence ledger and the aggregate test results. Buying needs a Founder Track account; you review the transfer agreement before you pay.</p>
+  {% if preview %}<p class="st-msg">Buying is switched off in the preview.</p>
+  {% else %}<p><a class="btn primary btn-full" href="/founder/buy/{{ p.sdva.listing_id }}">Review the agreement</a></p>{% endif %}
+  {% else %}
+  <p>This SDVA venture is not offered for sale at the moment.</p>
+  {% endif %}
+</section>

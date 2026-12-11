@@ -1,0 +1,197 @@
+{% extends 'base.html' %}
+{% from 'partials/_admin_subnav.html' import admin_subnav %}
+{% block title %}SDVA — Admin{% endblock %}
+{% block head %}
+{% include 'admin/_concierge_style.html' %}
+<style>
+.sd-tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--rule); margin: 0 0 1rem; }
+.sd-tabs a { padding: .55rem .7rem; font-size: 14px; color: var(--ink-2); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.sd-tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--gold); font-weight: 600; }
+.sd-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sd-table th, .sd-table td { text-align: left; padding: .5rem .45rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.sd-table th { font-size: 12px; color: var(--mute); text-transform: uppercase; letter-spacing: .04em; }
+.sd-set { display: grid; grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); gap: .45rem 1rem; align-items: start; margin: .5rem 0; }
+.sd-set label { font-size: 14px; color: var(--ink); }
+.sd-set .fa-note { margin: .1rem 0 0; }
+.sd-set textarea { width: 100%; min-height: 7rem; }
+@media (max-width: 760px) { .sd-set { grid-template-columns: 1fr; } .sd-scroll { overflow-x: auto; } }
+</style>
+{% endblock %}
+{% block content %}
+{{ admin_subnav('sdva') }}
+<div class="fa">
+  <div class="fa-head">
+    <div>
+      <h1>Self-Directed Venture Agent</h1>
+      <p class="fa-sub">SDVA finds an idea, drafts its documents, runs the Founder Track evaluation and team, tests the
+        riskiest assumption with a real test you approve, gives a verdict from the evidence and, with your approval,
+        lists the venture on /startups for sale. It may write hypotheses and plans; it never writes evidence.</p>
+    </div>
+    <a class="btn" href="{{ url_for('pages.admin_observability_view') }}">Observability</a>
+  </div>
+
+  <nav class="sd-tabs" aria-label="SDVA sections">
+    {% for key, label in tabs %}
+    <a href="{{ url_for('sdva.admin_page', tab=key) }}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if tab == 'runs' %}
+  <section class="fa-card" aria-labelledby="h-run">
+    <h2 id="h-run">Run SDVA</h2>
+    <form id="sdStart" class="fa-row" autocomplete="off">
+      <label for="sdArea" class="fa-lbl" style="min-width:auto">Functional area (optional)</label>
+      <input id="sdArea" name="area" type="text" list="sdAreas" maxlength="120" placeholder="Let SDVA choose" style="flex:1 1 18rem">
+      <datalist id="sdAreas">{% for a in areas %}<option value="{{ a }}">{% endfor %}</datalist>
+      <button class="btn primary" type="submit">Run SDVA</button>
+    </form>
+    <p class="fa-note">Budget per idea: <b>${{ '%.2f'|format(budget) }}</b> in model tokens (hard cap; no outside spend).
+      {{ executing }} of {{ max_concurrent }} concurrent run{{ '' if max_concurrent == 1 else 's' }} executing.
+      Change these under Settings.</p>
+    <p class="fa-msg" id="sdStartMsg" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="fa-card" aria-labelledby="h-runs">
+    <h2 id="h-runs">Runs</h2>
+    {% if runs %}
+    <div class="sd-scroll">
+    <table class="sd-table">
+      <thead><tr><th scope="col">Started</th><th scope="col">Idea</th><th scope="col">Area</th><th scope="col">Status</th><th scope="col">Step</th><th scope="col">Tier</th><th scope="col">Spent</th></tr></thead>
+      <tbody>
+        {% for r in runs %}
+        <tr>
+          <td><a href="{{ url_for('sdva.admin_run', run_id=r.id) }}">{{ r.created_at.strftime('%Y-%m-%d %H:%M') }}</a></td>
+          <td>{{ r.idea_title or '—' }}{% if r.cycle > 1 %} <span class="fa-badge">pivot {{ r.cycle - 1 }}</span>{% endif %}</td>
+          <td>{{ r.area or r.area_requested or '—' }}</td>
+          <td><span class="fa-badge{{ ' on' if r.status in ('published',) else (' lock' if r.status in ('awaiting_approval','testing','paused') else (' bad' if r.status in ('killed',) else '')) }}">{{ status_labels.get(r.status, r.status) }}</span></td>
+          <td>{{ step_labels.get(r.step, r.step) }}</td>
+          <td>{{ tier_labels.get(r.evidence_tier, r.evidence_tier) }}</td>
+          <td>${{ '%.4f'|format(r.spent_usd or 0) }} / ${{ '%.2f'|format(r.budget_usd or 0) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="fa-note">No runs yet.</p>
+    {% endif %}
+  </section>
+
+  {% elif tab == 'settings' %}
+  <form id="sdSettings" autocomplete="off">
+    {% for g in settings %}
+    <section class="fa-card" aria-labelledby="h-set-{{ loop.index }}">
+      <h2 id="h-set-{{ loop.index }}">{{ g.group }}</h2>
+      {% for s in g.rows %}
+      <div class="sd-set">
+        <div><label for="set-{{ s.key }}">{{ s.label }}</label>{% if s.help %}<p class="fa-note">{{ s.help }}</p>{% endif %}</div>
+        <div>
+          {% if s.type == 'choice' %}
+          <select id="set-{{ s.key }}" name="{{ s.key }}">{% for c in s.choices %}<option value="{{ c }}"{{ ' selected' if c == s.value }}>{{ c }}</option>{% endfor %}</select>
+          {% elif s.type == 'json' %}
+          <textarea id="set-{{ s.key }}" name="{{ s.key }}">{{ s.value }}</textarea>
+          {% elif s.type == 'date' %}
+          <input id="set-{{ s.key }}" name="{{ s.key }}" type="date" value="{{ s.value }}">
+          {% elif s.type in ('int', 'float') %}
+          <input id="set-{{ s.key }}" name="{{ s.key }}" type="number" step="{{ '1' if s.type == 'int' else 'any' }}" value="{{ s.value }}">
+          {% else %}
+          <input id="set-{{ s.key }}" name="{{ s.key }}" type="text" value="{{ s.value }}" style="width:100%">
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </section>
+    {% endfor %}
+    <p><button class="btn primary" type="submit">Save settings</button> <span class="fa-msg" id="sdSetMsg" role="status" aria-live="polite"></span></p>
+  </form>
+  {% if not sales_open %}<p class="fa-banner">Sales are closed until both "SimiSI incorporated on" and "Counsel sign-off" are set.</p>{% endif %}
+
+  {% else %}
+  <section class="fa-card" aria-labelledby="h-port">
+    <h2 id="h-port">Portfolio</h2>
+    {% if not sales_open %}<p class="fa-banner">Sales are closed until SimiSI's incorporation date and the counsel sign-off are set under Settings.</p>{% endif %}
+    {% if portfolio %}
+    <div class="sd-scroll">
+    <table class="sd-table">
+      <thead><tr><th scope="col">Venture</th><th scope="col">Tier</th><th scope="col">Listing</th><th scope="col">Price</th><th scope="col">Stake</th><th scope="col">Buyer</th><th scope="col">Incorporation</th><th scope="col">Stake issued</th><th scope="col"></th></tr></thead>
+      <tbody>
+        {% for row in portfolio %}
+        {% set l = row.listing %}{% set t = row.transfer %}
+        <tr data-listing="{{ l.id }}"{% if t %} data-transfer="{{ t.id }}"{% endif %}>
+          <td>{% if row.page %}<a href="/startup/{{ row.page.slug }}">{{ row.venture.name if row.venture else row.page.name }}</a>{% else %}{{ row.venture.name if row.venture else l.venture_id }}{% endif %}
+            <br><a class="fa-note" href="{{ url_for('sdva.admin_run', run_id=l.sdva_run_id) }}">Run</a>
+            {% if row.payment_problems %}<br><span class="fa-badge bad">{{ row.payment_problems }} payment problem{{ '' if row.payment_problems == 1 else 's' }}</span>{% endif %}</td>
+          <td>{{ row.tier_label }}</td>
+          <td>{{ l.status.replace('_', ' ') }} · {{ l.visibility }}</td>
+          <td>{{ row.price }}</td>
+          <td>{{ '%g'|format(l.stake_pct) }}%</td>
+          <td>{{ row.buyer or '—' }}</td>
+          <td>{% if t %}<select name="incorporation_status">{% for s in ('pending', 'incorporated') %}<option value="{{ s }}"{{ ' selected' if t.incorporation_status == s }}>{{ s }}</option>{% endfor %}</select>{% else %}—{% endif %}</td>
+          <td>{% if t %}<input type="date" name="stake_issued_on" value="{{ t.stake_issued_at.strftime('%Y-%m-%d') if t.stake_issued_at else '' }}"><input type="text" name="stake_instrument" placeholder="Instrument" value="{{ t.stake_instrument or '' }}" style="margin-top:.3rem">{% else %}—{% endif %}</td>
+          <td>{% if t %}<button class="btn sd-save-t" type="button">Save</button>
+              {% elif l.status != 'sold' %}
+              <select name="visibility">{% for v in ('listed', 'unlisted') %}<option value="{{ v }}"{{ ' selected' if l.visibility == v }}>{{ v }}</option>{% endfor %}</select>
+              <input type="number" name="price_dollars" step="0.01" min="0.5" value="{{ '%.2f'|format(l.price_cents / 100) }}" aria-label="Price in dollars">
+              <input type="number" name="stake_pct" step="0.1" min="0" max="100" value="{{ l.stake_pct }}" aria-label="Stake percent">
+              <button class="btn sd-save-l" type="button">Save</button>
+              {% if l.status == 'for_sale' %}<button class="btn sd-withdraw" type="button">Withdraw</button>{% endif %}
+              {% endif %}
+              <span class="fa-msg" role="status"></span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="fa-note">Nothing listed yet.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  function post(url, body) {
+    return fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
+                       body: JSON.stringify(body || {})})
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error || 'Failed'); return d; }); });
+  }
+  var start = document.getElementById('sdStart');
+  if (start) start.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var msg = document.getElementById('sdStartMsg');
+    msg.className = 'fa-msg'; msg.textContent = 'Starting…';
+    post('/admin/sdva/api/runs', {area: document.getElementById('sdArea').value})
+      .then(function (d) { window.location = d.url; })
+      .catch(function (err) { msg.className = 'fa-msg err'; msg.textContent = err.message; });
+  });
+  var set = document.getElementById('sdSettings');
+  if (set) set.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var changes = {}, msg = document.getElementById('sdSetMsg');
+    Array.prototype.forEach.call(set.elements, function (el) { if (el.name) changes[el.name] = el.value; });
+    msg.className = 'fa-msg'; msg.textContent = 'Saving…';
+    post('/admin/sdva/api/settings', {changes: changes})
+      .then(function (d) { msg.textContent = Object.keys(d.saved).length ? 'Saved ' + Object.keys(d.saved).length + ' setting(s).' : 'No changes.'; })
+      .catch(function (err) { msg.className = 'fa-msg err'; msg.textContent = err.message; });
+  });
+  function rowVals(tr) {
+    var o = {}; tr.querySelectorAll('input,select').forEach(function (el) { o[el.name] = el.value; }); return o;
+  }
+  document.querySelectorAll('.sd-save-t, .sd-save-l, .sd-withdraw').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var tr = b.closest('tr'), msg = tr.querySelector('.fa-msg'), v = rowVals(tr), url;
+      if (b.classList.contains('sd-save-t')) url = '/admin/sdva/api/transfer/' + tr.dataset.transfer;
+      else {
+        url = '/admin/sdva/api/listing/' + tr.dataset.listing;
+        if (b.classList.contains('sd-withdraw')) { if (!confirm('Withdraw this venture from sale?')) return; v = {withdraw: true}; }
+      }
+      msg.className = 'fa-msg'; msg.textContent = 'Saving…';
+      post(url, v).then(function () { msg.textContent = 'Saved.'; if (v.withdraw) location.reload(); })
+        .catch(function (err) { msg.className = 'fa-msg err'; msg.textContent = err.message; });
+    });
+  });
+})();
+</script>
+{% endblock %}

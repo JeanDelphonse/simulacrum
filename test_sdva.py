@@ -1,0 +1,710 @@
+"""Self-Directed Venture Agent (SIM-PRD-SDVA-001).
+
+Schema and migration, settings, the budgeted model calls (estimate first, no
+call past the cap), the full run through the admin API with a faked Claude
+(discover with the 37% rule, draft, the Founder Track evaluation, assumptions
+and forces, team, kill rules), the approval gate, the concept-test landing
+page as the only automatic evidence, locked kill rules and their logged
+override, the append-only ledger, tiers, kill / pivot / persevere, publish
+and the /startups labels, the buyer agreement and Stripe fulfilment (one
+buyer), personal-data purge, no rediscovery of archived ideas, and that a
+human founder's page is unchanged. In-memory SQLite; network blocked.
+
+    python test_sdva.py
+"""
+import io
+import os
+import re
+import sys
+import threading
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+
+os.environ.setdefault('DATABASE_URL', 'sqlite:///:memory:')
+os.environ.setdefault('SECRET_KEY', 'test-only')
+ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, ROOT)
+
+PASS, FAIL = [], []
+
+NEW_PY = ['app/models/sdva.py', 'app/services/sdva_service.py', 'app/services/sdva_config.py',
+          'app/blueprints/sdva/__init__.py', 'app/blueprints/sdva/routes.py']
+SDVA_TABLES = ('sdva_run', 'sdva_step_log', 'sdva_assumption', 'sdva_kill_rule', 'sdva_evidence', 'sdva_approval',
+               'sdva_listing', 'sdva_transfer', 'sdva_test_event')
+
+
+def check(label, condition, detail=''):
+    (PASS if condition else FAIL).append(label)
+    line = '  {} {}{}'.format('ok  ' if condition else 'FAIL', label, ('  -- ' + str(detail)) if detail else '')
+    enc = sys.stdout.encoding or 'ascii'
+    print(line.encode(enc, 'replace').decode(enc))
+
+
+def sql_columns(path):
+    out = {}
+    txt = io.open(path, encoding='utf-8').read()
+    for m in re.finditer(r'CREATE TABLE (\w+) \((.*?)\n\) ENGINE', txt, re.S):
+        cols = {}
+        for line in m.group(2).splitlines():
+            line = line.strip()
+            mm = re.match(r'(\w+)\s+([A-Z]+)', line)
+            if not mm or mm.group(1) in ('UNIQUE', 'KEY', 'CONSTRAINT', 'PRIMARY', 'COMMENT'):
+                continue
+            cols[mm.group(1)] = 'NOT NULL' in line or 'PRIMARY KEY' in line
+        out[m.group(1)] = cols
+    return out
+
+
+IDEAS_A = [
+    {'title': 'Shift Swap Desk', 'one_liner': 'Shift swaps for clinic front desks', 'problem': 'Clinic managers '
+     'spend hours each week covering front desk shifts by phone.', 'customer': 'Managers of small clinics',
+     'score': 50},
+    {'title': 'Invoice Nudge', 'one_liner': 'Polite overdue invoice reminders', 'problem': 'Small agencies chase '
+     'late invoices by hand.', 'customer': 'Agency owners', 'score': 70},
+    {'title': 'Vendor Pulse', 'one_liner': 'Vendor risk alerts for buyers', 'problem': 'Procurement teams learn '
+     'about vendor problems too late.', 'customer': 'Procurement leads', 'score': 60},
+    {'title': 'Onboard Kit', 'one_liner': 'First-week onboarding packs for new hires at small firms',
+     'problem': 'New hires at small firms wait days for laptops, accounts and a plan.',
+     'customer': 'Operations managers at firms of 20 to 200 people', 'score': 80},
+    {'title': 'Quote Tidy', 'one_liner': 'Clean quotes for trades', 'problem': 'Trades lose jobs to slow quotes.',
+     'customer': 'Plumbers and electricians', 'score': 65},
+]
+
+
+class FakeClaude(object):
+    """Answers each forced tool. Records every call."""
+
+    def __init__(self):
+        self.calls, self.lock = [], threading.Lock()
+        self.messages = self
+        self.ideas = IDEAS_A
+        self.test = {'min_sample': 5, 'kill_below_pct': 10, 'persevere_at_pct': 30}
+
+    def create(self, **kw):
+        tool = (kw.get('tools') or [{}])[0].get('name')
+        with self.lock:
+            self.calls.append(tool)
+        usage = SimpleNamespace(input_tokens=1200, output_tokens=300, cache_read_input_tokens=0,
+                                cache_creation_input_tokens=0)
+        out = {}
+        if tool == 'evaluate_dimension':
+            first = kw['messages'][0]['content']
+            dim = re.search(r'dimension "([a-z_]+)"', first[1]['text']).group(1)
+            out = {'covered': True, 'score': 55, 'findings': []}
+            if dim in ('customer', 'team'):
+                out['findings'] = [{'ftype': 'gap', 'severity': 'high', 'title': 'Unproven %s' % dim,
+                                    'detail': 'Stated, not shown.',
+                                    'citation_text': 'Every figure and claim below is an assumption',
+                                    'confidence': 0.8}]
+        elif tool == 'propose_ideas':
+            out = {'ideas': self.ideas}
+        elif tool == 'draft_documents':
+            out = {k: 'Onboard Kit %s. Assumption: managers will pay 40 per hire. ' % k + 'word ' * 50
+                   for k in ('startup_plan', 'exec_summary', 'ops_plan', 'pitch_transcript')}
+        elif tool == 'rank_assumptions':
+            out = {'assumptions': [
+                {'category': 'desirability', 'statement': 'Operations managers want ready-made onboarding packs',
+                 'importance': 5, 'uncertainty': 5, 'is_wtp': False, 'methods': ['landing_page', 'interviews']},
+                {'category': 'viability', 'statement': 'Firms will pay 40 dollars per new hire',
+                 'importance': 5, 'uncertainty': 4, 'is_wtp': True, 'methods': ['interviews', 'outreach']},
+                {'category': 'feasibility', 'statement': 'Packs can be assembled in under a day',
+                 'importance': 3, 'uncertainty': 2, 'is_wtp': False, 'methods': ['interviews']}],
+                'forces': {k: {'assessment': '%s assessment, a hypothesis.' % k, 'risk': 'medium'}
+                           for k in ('customers', 'competitors', 'suppliers', 'government', 'global_environment')},
+                'pivot_change': 'Focus on remote hires only.'}
+        elif tool == 'human_roles':
+            out = {'roles': [{'title': 'Founder-seller', 'layer': 3, 'why': 'Agents cannot close the first deals.'}]}
+        elif tool == 'design_test':
+            out = dict(self.test, metric='Visitors who leave an email',
+                       content={'headline': 'Onboarding packs, ready on day one', 'subheadline': 'Not built yet.',
+                                'bullets': ['Laptop checklist', 'Accounts list'], 'cta': 'Tell me',
+                                'channel': 'LinkedIn', 'text': 'Would you use this?', 'audience': 'Ops managers',
+                                'questions': ['How do you onboard today?'], 'success_signal': 'Asks for a trial',
+                                'subject': 'Quick question', 'body': 'Would this help?'})
+        elif tool == 'explain_verdict':
+            out = {'explanation': 'The locked rule and the sample decide this.'}
+        block = SimpleNamespace(type='tool_use', id='tu', name=tool, input=out)
+        return SimpleNamespace(content=[block], usage=usage, model=kw.get('model'))
+
+
+def main():
+    import requests
+    requests.post = requests.get = lambda *a, **k: (_ for _ in ()).throw(AssertionError('network'))
+
+    print('\n1. New files are Python 3.9 safe')
+    missing = [f for f in NEW_PY if 'from __future__ import annotations' not in
+               io.open(os.path.join(ROOT, f), encoding='utf-8').read()]
+    check('every new .py file has "from __future__ import annotations"', not missing, missing)
+
+    from app import create_app
+    from app.extensions import db
+    app = create_app('testing')
+    app.config.update(SQLALCHEMY_DATABASE_URI='sqlite:///:memory:', WTF_CSRF_ENABLED=False, SERVER_NAME='simisi.test',
+                      STRIPE_SECRET_KEY='sk_test_x')
+    with app.app_context():
+        db.create_all()
+        run_all(app, db)
+    print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))
+    return 1 if FAIL else 0
+
+
+def run_all(app, db):
+    from flask import g
+    from app.models.user import User
+    from utils.id_gen import generate_id
+    from app.services import founder_evaluation_service as fes
+    from app.services import founder_feature as ff
+    from app.services import sdva_service as ss
+    now = datetime.utcnow()
+
+    def user(email, admin=False):
+        u = User(id=generate_id(), email=email, full_name=email.split('@')[0].title(), password_hash='x',
+                 is_admin=admin, email_verified=True, onboarding_completed_at=now)
+        db.session.add(u)
+        db.session.commit()
+        return u
+
+    admin = user('sdva-admin@x.com', admin=True)
+    buyer = user('buyer@x.com')
+    buyer2 = user('buyer2@x.com')
+    founder = user('human-founder@x.com')
+    client = app.test_client()
+    for verb in ('get', 'post'):
+        orig = getattr(client, verb)
+        setattr(client, verb, (lambda o: lambda *a, **k: (g.pop('_login_user', None), o(*a, **k))[1])(orig))
+
+    def login(uid):
+        with client.session_transaction() as s:
+            if uid:
+                s['_user_id'], s['_fresh'] = uid, True
+            else:
+                s.pop('_user_id', None)
+
+    fake = FakeClaude()
+    ss.AI_CLIENT = fake
+    fes.AI_CLIENT = fake
+    ss.RUN_INLINE = True
+    ss._rng.seed(7)
+    ss.visitor_hash = lambda req: req.headers.get('X-Test-Visitor') or 'anon'
+    ff.set_mode(ff.TRACK, 'on', admin.id)
+    ctx = SimpleNamespace(app=app, db=db, admin=admin, buyer=buyer, buyer2=buyer2, founder=founder, client=client,
+                          login=login, fake=fake, ss=ss)
+
+    schema(ctx)
+    settings(ctx)
+    budget_math(ctx)
+    full_run(ctx)
+    gate_and_landing(ctx)
+    publish_and_labels(ctx)
+    sale(ctx)
+    pivot_kill_and_rediscovery(ctx)
+    budget_exhaustion(ctx)
+    controls_and_purge(ctx)
+    human_unchanged(ctx)
+    compliance(ctx)
+
+
+def schema(ctx):
+    db = ctx.db
+    print('\n2. Migration 091 matches the models')
+    path = os.path.join(ROOT, 'sql', '091_sdva.sql')
+    sql = sql_columns(path)
+    for t in SDVA_TABLES:
+        table = db.metadata.tables[t]
+        model = {c.name: not c.nullable for c in table.columns}
+        check('%s: SQL and model have the same columns and nullability' % t, sql.get(t) == model,
+              (set(model) ^ set(sql.get(t) or {}), [c for c in model if sql.get(t, {}).get(c) != model[c]]))
+    txt = io.open(path, encoding='utf-8').read()
+    check('091 adds startup_page.origin NOT NULL DEFAULT human',
+          "ADD COLUMN origin VARCHAR(8) NOT NULL DEFAULT 'human'" in txt)
+    check('no run_id / step_id / session_id column names (delete-user mapping)',
+          not any(c.name in ('run_id', 'step_id', 'session_id') for t in SDVA_TABLES
+                  for c in db.metadata.tables[t].columns))
+    gen = io.open(os.path.join(ROOT, 'sql', 'tools', 'gen_delete_user.py'), encoding='utf-8').read()
+    check('every SDVA table is classified for delete-user', all("'%s'" % t in gen for t in SDVA_TABLES))
+
+
+def settings(ctx):
+    from app.services import sdva_config as sc
+    print('\n3. Settings (Admin -> SDVA -> Settings), nothing hardcoded')
+    check('defaults: $10 budget, 80% warning, 1 concurrent run, 70% explore, Early signal to publish',
+          (sc.get('sdva_budget_usd'), sc.get('sdva_warn_pct'), sc.get('sdva_max_concurrent'),
+           sc.get('sdva_explore_pct'), sc.get('sdva_min_publish_tier')) == (10.0, 80, 1, 70, 'early_signal'))
+    check('refund default: none after transfer', sc.get('sdva_refund_policy') == 'none_after_transfer')
+    for key, bad in (('sdva_budget_usd', 'lots'), ('sdva_warn_pct', 150), ('sdva_model_scan', 'gpt'),
+                     ('sdva_methods', 'carrier_pigeon'), ('sdva_incorporated_on', '12/11/2026')):
+        try:
+            sc.set(key, bad, ctx.admin.id)
+            check('%s rejects %r' % (key, bad), False)
+        except sc.SdvaConfigError:
+            check('%s rejects %r' % (key, bad), True)
+    ctx.client.post  # noqa
+    ctx.login(ctx.admin.id)
+    r = ctx.client.post('/admin/sdva/api/settings', json={'changes': {
+        'sdva_min_sample': '5', 'sdva_early_signal_sample': '5', 'sdva_validated_sample': '20',
+        'sdva_explore_pct': '100'}})
+    check('admin saves settings through the API', r.status_code == 200 and sc.get('sdva_min_sample') == 5, r.data[:200])
+    from app.models.audit_log import AuditLog
+    check('a settings change is audited', AuditLog.query.filter_by(action='sdva_setting').count() >= 4)
+    ctx.login(ctx.buyer.id)
+    r = ctx.client.post('/admin/sdva/api/settings', json={'changes': {'sdva_budget_usd': 1}})
+    check('a non-admin cannot change settings', r.status_code == 403)
+    r = ctx.client.get('/admin/sdva')
+    check('a non-admin cannot open /admin/sdva', r.status_code == 403)
+    ctx.login(ctx.admin.id)
+    r = ctx.client.get('/admin/sdva?tab=settings')
+    check('the settings tab renders every setting', r.status_code == 200 and all(
+        ('name="%s"' % k) in r.get_data(as_text=True) for k in sc._SPEC))
+
+
+def budget_math(ctx):
+    ss = ctx.ss
+    print('\n4. Budget: estimate before the call, actual cost after')
+    usd, tin = ss.estimate_usd('sonnet', 3500, 1000)
+    check('estimate = chars/3.5 tokens at the input price + max_tokens at the output price',
+          tin == 1000 and abs(usd - (1000 * 3 + 1000 * 15) / 1e6) < 1e-9, (usd, tin))
+    usd, a, b = ss.actual_usd('haiku', SimpleNamespace(input_tokens=1000, output_tokens=100,
+                                                        cache_read_input_tokens=0, cache_creation_input_tokens=0))
+    check('actual cost from usage', abs(usd - (1000 * 1 + 100 * 5) / 1e6) < 1e-9 and (a, b) == (1000, 100))
+    check('37% rule: looks at 2 of 5, then takes the first that beats the bar',
+          ss.optimal_stop([50, 70, 60, 80, 65]) == {'index': 3, 'looked': 2, 'bar': 70})
+    check('37% rule: none beats the bar -> the last one', ss.optimal_stop([90, 10, 20])['index'] == 2)
+    check('similarity: same idea scores high, different idea low',
+          ss.similarity('Onboard Kit first-week onboarding packs new hires',
+                        'Onboard Kit onboarding packs for new hires first week') > 0.5 and
+          ss.similarity('Onboard Kit onboarding packs', 'Quote Tidy plumbers quotes') < 0.2)
+
+
+def full_run(ctx):
+    db, ss, fake = ctx.db, ctx.ss, ctx.fake
+    from app.models.founder import AgentBlueprint, FounderRunMeta, FounderVenture, VentureArtifact
+    from app.models.sdva import SdvaApproval, SdvaAssumption, SdvaKillRule, SdvaRun, SdvaStepLog
+    print('\n5. Run SDVA: discover -> draft -> evaluate -> assumptions -> team -> kill rules -> gate')
+    ctx.login(ctx.admin.id)
+    r = ctx.client.post('/admin/sdva/api/runs', json={'area': 'Human resources and hiring'})
+    check('Run SDVA starts a run', r.status_code == 200, r.data[:300])
+    run = db.session.get(SdvaRun, r.get_json()['run_id'])
+    ctx.run = run
+    check('the run stops at the first approval gate', run.status == 'awaiting_approval' and run.step == 'test',
+          (run.status, run.step, run.error))
+    check('area chosen by the admin is used', run.area == 'Human resources and hiring' and run.area_mode == 'chosen')
+    check('37% rule picked the 4th idea (beats the first two)', run.idea_title == 'Onboard Kit', run.idea_title)
+    v = db.session.get(FounderVenture, run.venture_id)
+    check('the venture is ownerless with status sdva (kept out of founder jobs)',
+          v.owner_user_id is None and v.status == 'sdva' and v.track == 'sdva')
+    arts = VentureArtifact.query.filter_by(venture_id=v.id, is_current=True).all()
+    check('four artifacts drafted', sorted(a.kind for a in arts) ==
+          ['exec_summary', 'ops_plan', 'pitch_transcript', 'startup_plan'])
+    check('every artifact says it is a hypothesis, not evidence',
+          all(a.text_content.startswith('Hypothesis document drafted by SimiSI') for a in arts))
+    check('the Founder Track evaluation ran (13 dimensions per artifact)',
+          fake.calls.count('evaluate_dimension') == 4 * 13, fake.calls.count('evaluate_dimension'))
+    check('assumptions ranked by risk (importance x uncertainty)',
+          [a.risk_rank for a in SdvaAssumption.query.filter_by(sdva_run_id=run.id)
+           .order_by(SdvaAssumption.risk_rank)] == [1, 2, 3] and
+          SdvaAssumption.query.filter_by(sdva_run_id=run.id, risk_rank=1).first().statement.startswith('Operations'))
+    check('five outside forces assessed', sorted(run.forces) ==
+          ['competitors', 'customers', 'global_environment', 'government', 'suppliers'])
+    check('team accepted (no recommended blueprints left) and human roles named',
+          AgentBlueprint.query.filter_by(venture_id=v.id, status='accepted').count() > 0 and
+          AgentBlueprint.query.filter_by(venture_id=v.id, status='recommended').count() == 0 and
+          run.human_roles and run.human_roles[0]['title'] == 'Founder-seller')
+    rule = SdvaKillRule.query.filter_by(sdva_run_id=run.id).first()
+    check('shortest job first: the riskiest assumption gets the cheapest method (landing page)',
+          rule.method == 'landing_page' and rule.assumption_id ==
+          SdvaAssumption.query.filter_by(sdva_run_id=run.id, risk_rank=1).first().id)
+    check('thresholds written before the test; not locked yet', rule.status == 'draft' and rule.locked_at is None
+          and (rule.min_sample, rule.kill_below_pct, rule.persevere_at_pct) == (5, 10.0, 30.0))
+    ap = SdvaApproval.query.filter_by(sdva_run_id=run.id, status='pending').first()
+    check('the approval shows the exact content', ap.kind == 'landing_page' and
+          ap.payload['content']['headline'] == 'Onboarding packs, ready on day one')
+    calls = SdvaStepLog.query.filter_by(sdva_run_id=run.id, kind='model_call').all()
+    check('every model call logged with model, tokens and USD',
+          len(calls) >= 6 and all(c.model and c.cost_usd is not None and c.tokens_in is not None for c in calls))
+    check('spending matches the logged calls', abs(float(run.spent_usd) - sum(float(c.cost_usd) for c in calls))
+          < 1e-6, (float(run.spent_usd), sum(float(c.cost_usd) for c in calls)))
+    check('model routing per role: scan on Haiku, drafting on Sonnet',
+          any('haiku' in (c.model or '') and 'Discovery' in c.summary for c in calls) and
+          any('sonnet' in (c.model or '') and 'Draft' in c.summary for c in calls))
+    check('SDVA calls recorded for observability (FounderRunMeta sdva_*)',
+          FounderRunMeta.query.filter(FounderRunMeta.agent_key.like('sdva_%')).count() > 0)
+    seqs = [e.seq for e in SdvaStepLog.query.filter_by(sdva_run_id=run.id).order_by(SdvaStepLog.seq)]
+    check('the step log is ordered and complete (replayable)', seqs == list(range(1, len(seqs) + 1)))
+    r = ctx.client.get('/admin/sdva/run/%s' % run.id)
+    body = r.get_data(as_text=True)
+    check('the live view renders with the snapshot', r.status_code == 200 and 'srSnap' in body and 'Onboard Kit' in body)
+    snap = ctx.client.get('/admin/sdva/api/run/%s' % run.id).get_json()
+    check('snapshot has budget, timeline, artifacts, evidence and approvals',
+          snap['run']['budget']['cap'] == 10.0 and len(snap['run']['timeline']) == 9 and len(snap['artifacts']) == 4
+          and snap['approvals'] and snap['evidence'] == [])
+    gen = ss.stream(run.id, after_seq=0, max_seconds=1, poll_seconds=0, sleep=lambda s: None)
+    first = next(gen)
+    check('SSE replays the log from the start', first.startswith('event: log') and '"seq": 1' in first)
+    r = ctx.client.post('/admin/sdva/api/runs', json={})
+    check('a run waiting at a gate does not count toward the concurrency limit',
+          r.status_code == 200, r.data[:200])
+    other = db.session.get(SdvaRun, r.get_json()['run_id'])
+    ss.cancel(other, ctx.admin, 'test cleanup')
+
+
+def gate_and_landing(ctx):
+    db, ss = ctx.db, ctx.ss
+    from app.models.sdva import SdvaApproval, SdvaEvidence, SdvaKillRule, SdvaStepLog, SdvaTestEvent
+    print('\n6. Gate -> locked kill rule -> landing page -> evidence -> verdict')
+    run = ctx.run
+    ap = SdvaApproval.query.filter_by(sdva_run_id=run.id, status='pending').first()
+    r = ctx.client.post('/admin/sdva/api/approval/%s' % ap.id, json={'action': 'approve'})
+    check('approve the landing page', r.status_code == 200 and '/try/' in (r.get_json().get('landing_url') or ''),
+          r.data[:200])
+    rule = SdvaKillRule.query.filter_by(sdva_run_id=run.id).first()
+    db.session.refresh(run)
+    check('the kill rule locks when the test starts', rule.status == 'locked' and rule.locked_at is not None
+          and run.status == 'testing')
+    r = ctx.client.post('/admin/sdva/api/kill_rule/%s/override' % rule.id, json={'kill_below_pct': 1})
+    check('changing a locked rule without a reason is refused', r.status_code == 400)
+    r = ctx.client.post('/admin/sdva/api/kill_rule/%s/override' % rule.id,
+                        json={'kill_below_pct': 12, 'reason': 'Benchmark from last quarter'})
+    db.session.refresh(rule)
+    check('a locked rule changes only by a logged override with a reason',
+          r.status_code == 200 and rule.kill_below_pct == 12.0 and
+          SdvaStepLog.query.filter_by(sdva_run_id=run.id, kind='override').count() == 1)
+    ctx.login(None)
+    url = '/try/%s' % rule.public_token
+    r = ctx.client.get(url, headers={'X-Test-Visitor': 'v1'})
+    body = r.get_data(as_text=True)
+    check('the landing page discloses it is a SimiSI concept test, with the privacy note',
+          r.status_code == 200 and 'concept test run by SimiSI' in body and 'deleted within' in body
+          and 'noindex' in r.headers.get('X-Robots-Tag', ''))
+    ctx.client.get(url, headers={'X-Test-Visitor': 'v1'})
+    check('a repeat visit is not counted twice', ss.landing_counts(rule)['visitors'] == 1)
+    ctx.client.post(url, data={'email': 'not-an-email'}, headers={'X-Test-Visitor': 'v2'})
+    for vid, em in (('v2', 'a@example.com'), ('v3', 'b@example.com'), ('v4', 'c@example.com')):
+        ctx.client.post(url, data={'email': em}, headers={'X-Test-Visitor': vid})
+    ctx.client.post(url, data={'email': 'spam@example.com', 'website': 'http://x'}, headers={'X-Test-Visitor': 'bot'})
+    check('sign-ups recorded; honeypot ignored', ss.landing_counts(rule)['signups'] == 3 and
+          SdvaTestEvent.query.filter_by(email='spam@example.com').count() == 0)
+    check('no evidence before the sample is reached', SdvaEvidence.query.filter_by(sdva_run_id=run.id).count() == 0)
+    ctx.client.get(url, headers={'X-Test-Visitor': 'v5'})
+    db.session.expire_all()
+    ev = SdvaEvidence.query.filter_by(sdva_run_id=run.id).all()
+    check('reaching the sample closes the test and records evidence gathered by SDVA',
+          len(ev) == 1 and ev[0].gathered_by == 'sdva' and (ev[0].sample_size, ev[0].successes) == (5, 3)
+          and '/try/' in ev[0].source, [(e.sample_size, e.successes) for e in ev])
+    run = ss.get_run(run.id)
+    check('passed (60% >= 30%) -> Early signal -> persevere -> publish gate',
+          run.verdict == 'persevere' and run.evidence_tier == 'early_signal' and run.status == 'awaiting_approval'
+          and run.step == 'publish', (run.verdict, run.evidence_tier, run.status, run.step))
+    r = ctx.client.get(url, headers={'X-Test-Visitor': 'v9'})
+    check('a closed test page says it has ended', 'has ended' in r.get_data(as_text=True))
+    from app.models.sdva import SdvaAssumption
+    a = db.session.get(SdvaAssumption, rule.assumption_id)
+    check('Bayesian confidence updated from evidence only (Beta(1+3, 1+2))', abs(a.confidence - 4 / 7.0) < 1e-9
+          and a.status == 'passed')
+    print('\n7. The ledger is append-only')
+    ctx.login(ctx.admin.id)
+    r = ctx.client.post('/admin/sdva/api/run/%s/evidence' % run.id, json={
+        'kill_rule_id': rule.id, 'sample_size': 5, 'successes': 4, 'result': 'Recount: 4 of 5',
+        'source': 'Server log review', 'supersedes_id': ev[0].id, 'close': '0'})
+    db.session.expire_all()
+    rows = SdvaEvidence.query.filter_by(sdva_run_id=run.id).order_by(SdvaEvidence.created_at).all()
+    check('a correction is a new row that supersedes the old one; the old row is unchanged',
+          r.status_code == 200 and len(rows) == 2 and rows[1].supersedes_id == rows[0].id and rows[0].successes == 3
+          and rows[1].gathered_by == 'admin', r.data[:200])
+    check('current evidence excludes the superseded row', [e.id for e in ss.current_evidence(run)] == [rows[1].id])
+    check('the service has no update or delete path for evidence',
+          not re.search(r'SdvaEvidence\.query[^\n]*\.(update|delete)\(',
+                        io.open(os.path.join(ROOT, 'app/services/sdva_service.py'), encoding='utf-8').read()))
+    r = ctx.client.post('/admin/sdva/api/run/%s/evidence' % run.id, json={
+        'kill_rule_id': rule.id, 'sample_size': 3, 'successes': 5, 'result': 'x', 'source': 'y'})
+    check('successes above the sample are refused', r.status_code == 400)
+
+
+def publish_and_labels(ctx):
+    db, ss = ctx.db, ctx.ss
+    from app.models.founder import StartupPage
+    from app.models.sdva import SdvaApproval, SdvaListing
+    print('\n8. Publish (admin approval) and the /startups labels')
+    run = ss.get_run(ctx.run.id)
+    ap = SdvaApproval.query.filter_by(sdva_run_id=run.id, kind='publish', status='pending').first()
+    check('the publish gate carries the default price and stake', ap.payload['price_cents'] == 250000
+          and ap.payload['stake_pct'] == 10.0)
+    r = ctx.client.post('/admin/sdva/api/approval/%s' % ap.id, json={
+        'action': 'approve', 'visibility': 'listed', 'price_dollars': '1500', 'stake_pct': '12.5'})
+    check('publish approved', r.status_code == 200, r.data[:300])
+    run = ss.get_run(run.id)
+    page = StartupPage.query.filter_by(venture_id=run.venture_id).first()
+    listing = SdvaListing.query.filter_by(sdva_run_id=run.id).first()
+    ctx.page, ctx.listing = page, listing
+    check('page live, origin sdva, in the directory; run published',
+          page.status == 'published' and page.origin == 'sdva' and page.show_in_directory and
+          run.status == 'published' and listing.price_cents == 150000 and listing.stake_pct == 12.5)
+    check('every story field is marked as stated, not evidenced',
+          {'problem', 'customer', 'solution'} <= set(page.founder_stated or []))
+    ctx.login(None)
+    body = ctx.client.get('/startups').get_data(as_text=True)
+    check('/startups card: SDVA badge, Founder: SimiSI, tier, for sale with price and stake',
+          'SDVA venture' in body and 'Founder: SimiSI' in body and 'Evidence: Early signal' in body
+          and '$1,500' in body and '12.5%' in body)
+    body = ctx.client.get('/startups?origin=human').get_data(as_text=True)
+    check('origin filter: founders only hides SDVA ventures', 'Onboard Kit' not in body)
+    r = ctx.client.get('/startup/%s' % page.slug)
+    body = r.get_data(as_text=True)
+    check('page: labels, ledger with source, forces, roles, documents and the no-warranty disclaimer',
+          r.status_code == 200 and 'SDVA venture' in body and 'Evidence ledger' in body and 'Server log review' in body
+          and 'Five outside forces' in body and 'Founder-seller' in body and 'Venture documents' in body
+          and 'gives no warranty' in body, r.status_code)
+    check('page: buy panel instead of the intro request; no investor promotion',
+          'Buy this venture' in body and 'id="stReq"' not in body and '/unlock' not in body)
+    r = ctx.client.post('/startup/%s/request' % page.slug, json={'name': 'A', 'email': 'a@b.co', 'kind': 'intro'})
+    check('intro requests refused while SimiSI owns it', r.status_code == 409)
+    from app.services import startup_access_service as sas
+    from app.services import founder_config
+    founder_config.set('fnd_counsel_signoff_at', '2026-12-01', ctx.admin.id)
+    from app.services import founder_feature as ff
+    ff.set_mode(ff.INVESTOR, 'on', ctx.admin.id)
+    check('investor gate stays off for an SDVA venture SimiSI owns', not sas.gate_open(page))
+    ff.set_mode(ff.INVESTOR, 'off', ctx.admin.id)
+    ctx.login(ctx.admin.id)
+    r = ctx.client.post('/admin/sdva/api/listing/%s' % listing.id, json={'visibility': 'unlisted'})
+    ctx.login(None)
+    check('unlisted: hidden from the public', r.status_code == 200 and
+          ctx.client.get('/startup/%s' % page.slug).status_code == 404)
+    ctx.login(ctx.admin.id)
+    check('unlisted: admins see it through the preview',
+          ctx.client.get('/admin/sdva/run/%s/preview' % run.id).status_code == 200)
+    ctx.client.post('/admin/sdva/api/listing/%s' % listing.id, json={'visibility': 'listed'})
+    db.session.expire_all()
+    check('listed again', db.session.get(StartupPage, page.id).status == 'published')
+
+
+def sale(ctx):
+    db, ss = ctx.db, ctx.ss
+    from app.models.founder import DecisionRight, FounderVenture, VentureMember
+    from app.models.sdva import SdvaListing, SdvaTransfer
+    from app.services import sdva_config as sc, stripe_service
+    print('\n9. Sale: agreement, checkout, one buyer, transfer')
+    listing = db.session.get(SdvaListing, ctx.listing.id)
+    ctx.login(ctx.buyer.id)
+    body = ctx.client.get('/founder/buy/%s' % listing.id).get_data(as_text=True)
+    check('sales closed until incorporation and counsel sign-off are set', 'Sales of SDVA ventures open once' in body)
+    sc.set('sdva_incorporated_on', '2026-12-01', ctx.admin.id)
+    sc.set('sdva_counsel_signoff_at', '2026-12-05', ctx.admin.id)
+    body = ctx.client.get('/founder/buy/%s' % listing.id).get_data(as_text=True)
+    check('agreement shows IP assignment, stake, no warranty, limitation of liability, refund policy and version',
+          'assigns to you all of its rights' in body and '12.5% equity stake' in body and 'No warranty' in body
+          and 'Limitation of liability' in body and 'No refund is given once ownership' in body
+          and 'sdva_transfer_agreement@v1' in body)
+    created = []
+
+    def fake_create(**kw):
+        created.append(kw)
+        return SimpleNamespace(id='cs_test_%d' % len(created), url='https://checkout.stripe.test/%d' % len(created))
+    stripe_service._stripe = lambda: SimpleNamespace(checkout=SimpleNamespace(Session=SimpleNamespace(
+        create=fake_create)))
+    r = ctx.client.post('/founder/buy/%s' % listing.id, data={})
+    check('checkout refused without accepting the agreement', r.status_code == 200 and not created)
+    r = ctx.client.post('/founder/buy/%s' % listing.id, data={'accept': 'yes'})
+    t1 = SdvaTransfer.query.filter_by(buyer_user_id=ctx.buyer.id).first()
+    check('acceptance recorded (account, time, version) before checkout',
+          r.status_code == 303 and t1 is not None and t1.accepted_at and t1.agreement_version ==
+          'sdva_transfer_agreement@v1' and created[0]['metadata']['product'] == 'sdva_purchase'
+          and created[0]['line_items'][0]['price_data']['unit_amount'] == 150000)
+    ctx.login(ctx.buyer2.id)
+    ctx.client.post('/founder/buy/%s' % listing.id, data={'accept': 'yes'})
+    t2 = SdvaTransfer.query.filter_by(buyer_user_id=ctx.buyer2.id).first()
+
+    def session(t, pi):
+        return {'id': t.stripe_checkout_id, 'payment_status': 'paid', 'payment_intent': pi, 'amount_total': 150000,
+                'metadata': {'product': 'sdva_purchase', 'listing_id': listing.id, 'transfer_id': t.id,
+                             'user_id': t.buyer_user_id, 'amount_cents': '150000'}}
+    check('payment fulfils the first buyer', ss.fulfil(session(t1, 'pi_1')) is True)
+    check('a replay is a no-op', ss.fulfil(session(t1, 'pi_1')) is False)
+    check('a second buyer is refused and flagged for a refund', ss.fulfil(session(t2, 'pi_2')) is False and
+          db.session.get(SdvaTransfer, t2.id).status == 'payment_problem')
+    v = db.session.get(FounderVenture, listing.venture_id)
+    listing = db.session.get(SdvaListing, listing.id)
+    check('ownership transferred: owner, active, paid, owner member and decision rights',
+          v.owner_user_id == ctx.buyer.id and v.status == 'active' and v.paid_at is not None and
+          VentureMember.query.filter_by(venture_id=v.id, user_id=ctx.buyer.id, role='owner').count() == 1 and
+          DecisionRight.query.filter_by(venture_id=v.id).count() == len(DecisionRight.DECISION_TYPES))
+    check('listing marked Sold', listing.status == 'sold' and listing.sold_at is not None)
+    ctx.login(None)
+    body = ctx.client.get('/startup/%s' % ctx.page.slug).get_data(as_text=True)
+    check('after sale: Sold and "Originated by SDVA"; badge and Founder: SimiSI removed; tier kept',
+          'Sold' in body and 'Originated by' in body and 'SDVA venture</span>' not in body and
+          'Founder: SimiSI' not in body and 'Evidence: Early signal' in body)
+    check('after sale: the buyer can receive intro requests again', 'id="stReq"' in body)
+    check('personal data never transferred (sign-ups stay with SimiSI, unlinked from the venture)',
+          not hasattr(__import__('app.models.sdva', fromlist=['SdvaTestEvent']).SdvaTestEvent, 'venture_id'))
+    ctx.login(ctx.admin.id)
+    r = ctx.client.post('/admin/sdva/api/transfer/%s' % t1.id, json={
+        'incorporation_status': 'incorporated', 'stake_instrument': 'Common stock', 'stake_issued_on': '2027-01-15'})
+    body = ctx.client.get('/admin/sdva?tab=portfolio').get_data(as_text=True)
+    check('portfolio lists buyer, price, stake, incorporation, stake issued date and tier',
+          r.status_code == 200 and 'Buyer' in body and '$1,500' in body and '12.5%' in body and
+          'incorporated' in body and '2027-01-15' in body and 'Early signal' in body and 'payment problem' in body)
+    payments = io.open(os.path.join(ROOT, 'app/blueprints/payments/routes.py'), encoding='utf-8').read()
+    check('the Stripe webhook dispatches sdva_purchase to fulfil', "'sdva_purchase'" in payments and
+          'sdva_service.fulfil(session)' in payments)
+
+
+def pivot_kill_and_rediscovery(ctx):
+    db, ss, fake = ctx.db, ctx.ss, ctx.fake
+    from app.models.sdva import SdvaApproval, SdvaAssumption, SdvaKillRule, SdvaRun
+    print('\n10. Pivot, then kill; killed ideas are not rediscovered')
+    fake.ideas = [dict(IDEAS_A[0], title='Payroll Peek', problem='Payroll clerks recheck every payslip by hand.',
+                       one_liner='Payslip checks', score=90)]
+    run = ss.start(ctx.admin)
+    run = ss.get_run(run.id)
+
+    def approve_and_visit(run, signups):
+        ap = SdvaApproval.query.filter_by(sdva_run_id=run.id, status='pending').first()
+        ss.decide(ap, True, ctx.admin)
+        rule = db.session.get(SdvaKillRule, ap.kill_rule_id)
+        for i in range(5):
+            if i < signups:
+                ss.landing_signup(rule, 'p%s-%d' % (rule.id, i), 'p%d@example.com' % i)
+            else:
+                ss.landing_visit(rule, 'p%s-%d' % (rule.id, i))
+        return ss.get_run(run.id)
+    run = approve_and_visit(run, 1)               # 20%: between 12 and 30 -> pivot
+    check('between the lines -> pivot: a new cycle from assumption ranking',
+          run.cycle == 2 and run.verdict == 'pivot' and run.status == 'awaiting_approval' and
+          SdvaAssumption.query.filter_by(sdva_run_id=run.id, cycle=2).count() == 3, (run.cycle, run.verdict,
+                                                                                    run.status, run.error))
+    check('the pivot reuses the team (no second team step)', 'Pivot 1' in (run.idea_summary or ''))
+    run = approve_and_visit(run, 0)               # 0%: below the kill line
+    check('below the kill line -> kill; the idea is archived', run.status == 'killed' and run.verdict == 'kill')
+    fake.ideas = [dict(IDEAS_A[0], title='Payroll Peek', problem='Payroll clerks recheck every payslip by hand.',
+                       one_liner='Payslip checks', score=90),
+                  {'title': 'Desk Booker', 'one_liner': 'Desk booking for hybrid teams',
+                   'problem': 'Hybrid teams fight over meeting rooms and desks.', 'customer': 'Office managers',
+                   'score': 40}]
+    run3 = ss.get_run(ss.start(ctx.admin).id)
+    check('a killed idea is skipped in discovery (kept searchable)',
+          run3.idea_title == 'Desk Booker' and run3.discovery['skipped'][0]['similar_to'] == 'Payroll Peek',
+          (run3.idea_title, (run3.discovery or {}).get('skipped')))
+    ss.cancel(run3, ctx.admin)
+    from app.models.sdva import SdvaRun as R
+    check('explore/exploit: the area is recorded with its mode', all(
+        r.area_mode in ('chosen', 'explore', 'exploit') for r in R.query.filter(R.area.isnot(None))))
+
+
+def budget_exhaustion(ctx):
+    ss, fake = ctx.ss, ctx.fake
+    from app.services import sdva_config as sc
+    from app.models.sdva import SdvaStepLog
+    print('\n11. Budget cap: no call past the cap; Incomplete without evidence')
+    sc.set('sdva_budget_usd', 0.1, ctx.admin.id)
+    sc.set('sdva_price_haiku_in', 1000, ctx.admin.id)        # the discovery estimate now exceeds $0.10
+    before = len(fake.calls)
+    run = ss.get_run(ss.start(ctx.admin).id)
+    check('the call that would exceed the cap does not run', len(fake.calls) == before)
+    check('no evidence -> Incomplete, not published', run.status == 'incomplete' and run.verdict == 'incomplete')
+    check('the refusal is logged with the estimate', SdvaStepLog.query.filter_by(sdva_run_id=run.id, kind='budget')
+          .count() >= 1)
+    sc.set('sdva_price_haiku_in', 1, ctx.admin.id)
+    sc.set('sdva_warn_pct', 1, ctx.admin.id)
+    run = ss.get_run(ss.start(ctx.admin).id)
+    check('the budget warning is logged once at the threshold',
+          SdvaStepLog.query.filter_by(sdva_run_id=run.id, kind='warning').count() == 1 and run.warned_at is not None)
+    check('spending never exceeds the cap', float(run.spent_usd) <= float(run.budget_usd) + 1e-9,
+          (float(run.spent_usd), float(run.budget_usd)))
+    if run.status not in ss.TERMINAL:
+        ss.cancel(run, ctx.admin)
+    sc.set('sdva_budget_usd', 10, ctx.admin.id)
+    sc.set('sdva_warn_pct', 80, ctx.admin.id)
+
+
+def controls_and_purge(ctx):
+    db, ss = ctx.db, ctx.ss
+    from app.models.sdva import SdvaRun, SdvaTestEvent
+    print('\n12. Pause / resume / cancel; crash recovery; personal data purge')
+    run = SdvaRun(status='running', step='discover', budget_usd=10, spent_usd=0, created_at=datetime.utcnow(),
+                  updated_at=datetime.utcnow())
+    db.session.add(run)
+    db.session.commit()
+    r = ctx.client.post('/admin/sdva/api/run/%s/pause' % run.id)
+    check('pause', r.status_code == 200 and ss.get_run(run.id).status == 'paused')
+    r = ctx.client.post('/admin/sdva/api/runs', json={})
+    check('max concurrent runs (default 1): a second run is refused while one is executing',
+          r.status_code == 409 and 'limit is 1' in r.get_json()['message'], r.data[:200])
+    ctx.fake.ideas = [{'title': 'Lease Lens', 'one_liner': 'Lease clause alerts', 'problem': 'Tenants miss '
+                       'renewal dates in commercial leases.', 'customer': 'Small retailers', 'score': 60}]
+    r = ctx.client.post('/admin/sdva/api/run/%s/resume' % run.id)
+    check('resume continues server-side to the next gate', r.status_code == 200 and
+          ss.get_run(run.id).status == 'awaiting_approval', ss.get_run(run.id).status)
+    r = ctx.client.post('/admin/sdva/api/run/%s/cancel' % run.id, json={'reason': 'done testing'})
+    check('cancel voids pending approvals', r.status_code == 200 and ss.get_run(run.id).status == 'cancelled')
+    stuck = SdvaRun(status='running', step='discover', budget_usd=10, spent_usd=0, worker_token='dead',
+                    heartbeat_at=datetime.utcnow() - timedelta(minutes=30), created_at=datetime.utcnow(),
+                    updated_at=datetime.utcnow())
+    db.session.add(stuck)
+    db.session.commit()
+    ctx.fake.ideas = [{'title': 'Shelf Sense', 'one_liner': 'Shelf gap photos', 'problem': 'Store staff miss empty '
+                       'shelves.', 'customer': 'Grocery managers', 'score': 60}]
+    check('cron resumes a run whose worker died', ss.resume_stale() >= 1 and
+          ss.get_run(stuck.id).status == 'awaiting_approval')
+    ss.cancel(ss.get_run(stuck.id), ctx.admin)
+    old = SdvaTestEvent(sdva_run_id='X', kill_rule_id='Y', kind='signup', visitor_hash='h', email='old@example.com',
+                        created_at=datetime.utcnow() - timedelta(days=400))
+    db.session.add(old)
+    db.session.commit()
+    n = ss.purge_personal_data()
+    check('sign-up emails past the retention period are deleted', n >= 1 and
+          SdvaTestEvent.query.filter_by(email='old@example.com').count() == 0)
+    check('recent sign-ups are kept', SdvaTestEvent.query.filter(SdvaTestEvent.email.isnot(None)).count() > 0)
+
+
+def human_unchanged(ctx):
+    db = ctx.db
+    from app.models.founder import FounderVenture, StartupPage
+    print('\n13. A human founder\'s venture behaves as before')
+    v = FounderVenture(owner_user_id=ctx.founder.id, name='Human Co', stage='idea', status='active',
+                       paid_at=datetime.utcnow())
+    db.session.add(v)
+    db.session.flush()
+    p = StartupPage(venture_id=v.id, slug='human-co', status='published', name='Human Co', one_liner='Made by hand',
+                    problem='A real problem', name_check='clear', show_in_directory=True,
+                    published_at=datetime.utcnow(), founder_stated=[], traction=[])
+    db.session.add(p)
+    db.session.commit()
+    check('new pages default to origin human', p.origin == 'human')
+    ctx.login(None)
+    body = ctx.client.get('/startup/human-co').get_data(as_text=True)
+    check('a human page keeps the intro request and shows no SDVA labels',
+          'id="stReq"' in body and 'SDVA' not in body and 'Request an introduction' in body)
+    body = ctx.client.get('/startups').get_data(as_text=True)
+    i_h, i_s = body.find('Human Co'), body.find('Onboard Kit')
+    check('/startups lists founders\' ventures before SDVA ventures', 0 <= i_h < i_s or i_s < 0, (i_h, i_s))
+    from app.services import startup_page_service as sps
+    check('public context for a human page has no SDVA block', sps.public_context(p)['sdva'] is None)
+
+
+def compliance(ctx):
+    print('\n14. Wording: no banned phrases in the new files')
+    try:
+        import test_compliance_phrases as tcp
+    except Exception as exc:
+        check('compliance scanner importable', False, exc)
+        return
+    files = NEW_PY + ['app/templates/admin/sdva.html', 'app/templates/admin/sdva_run.html',
+                      'app/templates/sdva/landing.html', 'app/templates/sdva/buy.html',
+                      'app/templates/startup/_sdva_labels.html', 'app/templates/startup/_sdva_sections.html',
+                      'app/templates/startup/_sdva_buy.html']
+    hits = []
+    for f in files:
+        full = os.path.join(ROOT, f)
+        text = tcp.py_strings(full) if f.endswith('.py') else tcp.visible(io.open(full, encoding='utf-8').read())
+        found = tcp.scan(text)
+        if found:
+            hits.append((f, found))
+    from app.services import legal_text
+    for k, (_l, body) in legal_text.DEFAULTS.items():
+        if k.startswith('sdva_') and tcp.scan(body):
+            hits.append((k, tcp.scan(body)))
+    check('no banned phrases', not hits, hits)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

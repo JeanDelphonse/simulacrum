@@ -117,6 +117,16 @@ def stripe_webhook():
                 db.session.rollback()
                 logger.error('Concierge fulfilment failed for %s: %s', session.get('id'), exc)
 
+        elif meta.get('product') == 'sdva_purchase':
+            # Self-Directed Venture Agent sale (SIM-PRD-SDVA-001): transfers
+            # the venture to its one buyer. Idempotent.
+            try:
+                from app.services import sdva_service
+                sdva_service.fulfil(session)
+            except Exception as exc:
+                db.session.rollback()
+                logger.error('SDVA purchase fulfilment failed for %s: %s', session.get('id'), exc)
+
         elif meta.get('product') == 'investor_access':
             # Founder Track investor access (FOUNDER_PLAN.md WP8): idempotent.
             try:

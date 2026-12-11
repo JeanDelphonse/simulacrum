@@ -1,0 +1,266 @@
+{% extends 'base.html' %}
+{% from 'partials/_admin_subnav.html' import admin_subnav %}
+{% block title %}SDVA run {{ run.id }} — Admin{% endblock %}
+{% block head %}
+{% include 'admin/_concierge_style.html' %}
+<style>
+.sr-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 900px) { .sr-grid { grid-template-columns: 1fr; } }
+.sr-bar { height: 12px; background: var(--alt); border-radius: 999px; position: relative; overflow: hidden; }
+.sr-bar > i { display: block; height: 100%; background: var(--teal-ink, #0f766e); }
+.sr-bar.warn > i { background: #c27c0e; } .sr-bar.full > i { background: #b42318; }
+.sr-bar > b { position: absolute; top: 0; bottom: 0; width: 2px; background: #8a5a00; }
+.sr-tl { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.sr-tl li { font-size: 12px; padding: .25rem .6rem; border-radius: 999px; border: 1px solid var(--rule); color: var(--mute); }
+.sr-tl li.done { color: var(--teal-ink); border-color: #9fd8cf; background: #e7f6f4; }
+.sr-tl li.current { color: var(--ink); border-color: var(--gold); font-weight: 600; background: #fffaf0; }
+.sr-log { max-height: 30rem; overflow: auto; font-size: 13px; border: 1px solid var(--rule); border-radius: 6px; background: #fbfbf9; }
+.sr-ev { padding: .45rem .6rem; border-bottom: 1px solid var(--rule); line-height: 1.45; }
+.sr-ev:last-child { border-bottom: 0; }
+.sr-ev .k { display: inline-block; min-width: 6.5rem; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); }
+.sr-ev.model_call .k { color: #1d4ed8; } .sr-ev.gate .k, .sr-ev.override .k { color: #8a5a00; }
+.sr-ev.error .k, .sr-ev.budget .k { color: #b42318; } .sr-ev.evidence .k { color: var(--teal-ink); }
+.sr-ev small { color: var(--mute); }
+.sr-item { border: 1px solid var(--rule); border-radius: 6px; padding: .6rem .7rem; margin: .5rem 0; font-size: 14px; line-height: 1.5; }
+.sr-item pre { white-space: pre-wrap; font: inherit; margin: .3rem 0; background: var(--alt); padding: .5rem; border-radius: 4px; }
+.sr-form { display: grid; gap: .4rem; margin-top: .5rem; }
+.sr-form .fa-row { margin: 0; }
+.sr-form label { font-size: 13px; color: var(--ink-2); display: grid; gap: .15rem; }
+.sr-strike { text-decoration: line-through; opacity: .6; }
+.sr-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sr-table th, .sr-table td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+</style>
+{% endblock %}
+{% block content %}
+{{ admin_subnav('sdva') }}
+<div class="fa">
+  <p class="fa-note" style="margin:0 0 .4rem"><a href="{{ url_for('sdva.admin_page') }}">SDVA</a> › Run {{ run.id }}</p>
+  <div class="fa-head">
+    <div>
+      <h1 id="srTitle">{{ run.idea_title or 'Discovering an idea…' }}</h1>
+      <p class="fa-sub" id="srSummary"></p>
+    </div>
+    <div class="fa-row" id="srControls"></div>
+  </div>
+  <div class="fa-banner err" id="srError" hidden></div>
+
+  <section class="fa-card" aria-labelledby="h-prog">
+    <h2 id="h-prog">Progress <span class="fa-badge" id="srStatus"></span> <span class="fa-badge" id="srTier"></span></h2>
+    <ul class="sr-tl" id="srTimeline"></ul>
+    <div style="margin-top:.8rem">
+      <div class="fa-row" style="justify-content:space-between;margin:0 0 .3rem"><span class="fa-lbl" style="min-width:auto">Budget</span><span id="srBudgetText" class="fa-note" style="margin:0"></span></div>
+      <div class="sr-bar" id="srBar" role="meter" aria-label="Budget used" aria-valuemin="0" aria-valuemax="100"><i></i><b></b></div>
+    </div>
+    <p class="fa-note" id="srVerdict"></p>
+  </section>
+
+  <div class="sr-grid">
+    <div>
+      <section class="fa-card" aria-labelledby="h-gates"><h2 id="h-gates">Approvals</h2><div id="srApprovals"></div></section>
+      <section class="fa-card" aria-labelledby="h-tests"><h2 id="h-tests">Tests and kill rules</h2><div id="srRules"></div></section>
+      <section class="fa-card" aria-labelledby="h-ev"><h2 id="h-ev">Evidence ledger</h2><div id="srEvidence"></div></section>
+      <section class="fa-card" aria-labelledby="h-log"><h2 id="h-log">Live log <span class="fa-note" id="srLive"></span></h2><div class="sr-log" id="srLog" aria-live="polite"></div></section>
+    </div>
+    <div>
+      <section class="fa-card" aria-labelledby="h-art"><h2 id="h-art">Artifacts</h2><div id="srArtifacts"></div></section>
+      <section class="fa-card" aria-labelledby="h-ass"><h2 id="h-ass">Assumptions</h2><div id="srAssumptions"></div></section>
+      <section class="fa-card" aria-labelledby="h-forces"><h2 id="h-forces">Outside forces and human roles</h2><div id="srForces"></div></section>
+      <section class="fa-card" aria-labelledby="h-disc"><h2 id="h-disc">Discovery</h2><div id="srDiscovery"></div></section>
+      <section class="fa-card" aria-labelledby="h-ovr"><h2 id="h-ovr">Verdict override</h2>
+        <form class="sr-form" id="srVerdictForm">
+          <label>Verdict <select name="verdict"><option value="kill">Kill</option><option value="pivot">Pivot</option><option value="persevere">Persevere</option></select></label>
+          <label>Reason (logged) <textarea name="reason" required maxlength="1000"></textarea></label>
+          <div class="fa-row"><button class="btn" type="submit">Override</button><span class="fa-msg" role="status"></span></div>
+        </form>
+      </section>
+    </div>
+  </div>
+</div>
+<script id="srSnap" type="application/json">{{ snap|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var RUN = {{ run.id|tojson }}, snap = JSON.parse(document.getElementById('srSnap').textContent);
+  var METHODS = {{ methods|tojson }}, TIERS = {{ tier_labels|tojson }};
+  var lastSeq = 0, refreshT = null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function $(id) { return document.getElementById(id); }
+  function money(v) { return '$' + Number(v || 0).toFixed(4); }
+  function post(url, body) {
+    return fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})})
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error || 'Failed'); return d; }); });
+  }
+  function act(url, body, msgEl) {
+    if (msgEl) { msgEl.className = 'fa-msg'; msgEl.textContent = 'Working…'; }
+    return post(url, body).then(function (d) {
+      if (d.snapshot) { snap = d.snapshot; renderAll(); }
+      if (msgEl) msgEl.textContent = d.landing_url ? ('Live at ' + d.landing_url) : 'Done.';
+      return d;
+    }).catch(function (e) { if (msgEl) { msgEl.className = 'fa-msg err'; msgEl.textContent = e.message; } else alert(e.message); });
+  }
+  function formVals(f) { var o = {}; Array.prototype.forEach.call(f.elements, function (el) { if (el.name) o[el.name] = el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; }); return o; }
+
+  function renderState(st) {
+    $('srStatus').textContent = st.status_label; $('srTier').textContent = 'Evidence: ' + st.tier_label;
+    $('srTimeline').innerHTML = st.timeline.map(function (t) { return '<li class="' + t.state + '">' + esc(t.label) + '</li>'; }).join('');
+    var b = st.budget, pct = Math.min(100, b.pct || 0), bar = $('srBar');
+    bar.querySelector('i').style.width = pct + '%'; bar.querySelector('b').style.left = b.warn_pct + '%';
+    bar.className = 'sr-bar' + (pct >= 100 ? ' full' : (pct >= b.warn_pct ? ' warn' : ''));
+    bar.setAttribute('aria-valuenow', pct);
+    $('srBudgetText').textContent = money(b.spent) + ' of $' + Number(b.cap).toFixed(2) + ' (' + pct + '%)' + (b.warned ? ' · warning issued' : '');
+    $('srVerdict').textContent = st.verdict ? ('Verdict: ' + st.verdict + (st.verdict_reason ? ' — ' + st.verdict_reason : '')) : '';
+    $('srError').hidden = !st.error; $('srError').textContent = st.error ? 'Paused after an error: ' + st.error : '';
+    var c = [];
+    if (st.status === 'running') c.push('<button class="btn" data-a="pause">Pause</button>');
+    if (st.status === 'paused') c.push('<button class="btn primary" data-a="resume">Resume</button>');
+    if (['killed','incomplete','published','cancelled'].indexOf(st.status) < 0) c.push('<button class="btn" data-a="cancel">Cancel</button>');
+    if (snap.page) c.push('<a class="btn" href="/admin/sdva/run/' + RUN + '/preview">Page preview</a>');
+    c.push('<a class="btn" href="/admin/observability">Observability</a>');
+    $('srControls').innerHTML = c.join('');
+  }
+  function evHtml(e) {
+    var meta = [];
+    if (e.model) meta.push(esc(e.model));
+    if (e.tokens_in != null) meta.push(e.tokens_in + ' in / ' + (e.tokens_out || 0) + ' out');
+    if (e.cost_usd != null) meta.push(money(e.cost_usd));
+    return '<div class="sr-ev ' + esc(e.kind) + '"><span class="k">' + esc(e.kind.replace('_', ' ')) + '</span> ' + esc(e.summary) +
+      '<br><small>#' + e.seq + ' · ' + esc(e.step_label || '') + ' · ' + esc((e.at || '').replace('T', ' ').slice(0, 19)) + (meta.length ? ' · ' + meta.join(' · ') : '') + '</small></div>';
+  }
+  function appendEvents(list) {
+    var log = $('srLog'), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 30, html = '';
+    list.forEach(function (e) { if (e.seq > lastSeq) { html += evHtml(e); lastSeq = e.seq; } });
+    if (html) { log.insertAdjacentHTML('beforeend', html); if (atEnd) log.scrollTop = log.scrollHeight; }
+  }
+  function content(method, c) {
+    c = c || {};
+    if (method === 'landing_page') return '<b>' + esc(c.headline) + '</b><br>' + esc(c.subheadline) + '<ul>' + (c.bullets || []).map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>Button: ' + esc(c.cta);
+    if (method === 'organic_post') return 'Channel: ' + esc(c.channel) + '<pre>' + esc(c.text) + '</pre>';
+    if (method === 'outreach') return 'To: ' + esc(c.audience) + '<br>Subject: ' + esc(c.subject) + '<pre>' + esc(c.body) + '</pre>';
+    return 'Audience: ' + esc(c.audience) + '<ol>' + (c.questions || []).map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol>Success signal: ' + esc(c.success_signal);
+  }
+  function renderApprovals() {
+    var html = snap.approvals.slice().reverse().map(function (a) {
+      var p = a.payload || {}, body;
+      if (a.kind === 'publish') {
+        body = 'Publish <b>' + esc(p.name) + '</b> at /startup/' + esc(p.slug) + ' · tier ' + esc(TIERS[p.tier] || p.tier) + ' · name check: ' + esc(p.name_check);
+        if (a.status === 'pending') body += '<form class="sr-form" data-ap="' + a.id + '">' +
+          '<label>Name <input type="text" name="name" value="' + esc(p.name) + '" maxlength="200"></label>' +
+          '<label>Visibility <select name="visibility"><option value="listed">Listed on /startups</option><option value="unlisted">Unlisted (admins only)</option></select></label>' +
+          '<label>Price (USD) <input type="number" name="price_dollars" step="0.01" min="0.5" value="' + (p.price_cents / 100).toFixed(2) + '"></label>' +
+          '<label>SimiSI equity stake (%) <input type="number" name="stake_pct" step="0.1" min="0" max="100" value="' + esc(p.stake_pct) + '"></label>';
+      } else {
+        body = '<b>' + esc(METHODS[a.kind] || a.kind) + '</b> test of: ' + esc(p.assumption) +
+          '<br>Success: ' + esc(p.metric) + '. Kill below ' + esc(p.kill_below_pct) + '%, pass at ' + esc(p.persevere_at_pct) + '%, minimum sample ' + esc(p.min_sample) + '.' +
+          '<div class="sr-item" style="background:#fff">' + content(a.kind, p.content) + '</div>' +
+          (a.kind !== 'landing_page' && a.status === 'pending' ? '<p class="fa-note">You run this yourself from your own account after approving, then record the results below.</p>' : '');
+        if (a.status === 'pending') body += '<form class="sr-form" data-ap="' + a.id + '">';
+      }
+      if (a.status === 'pending') body += '<label>Note (optional) <input type="text" name="note" maxlength="1000"></label>' +
+        '<div class="fa-row"><button class="btn primary" type="submit" name="action" value="approve">Approve</button>' +
+        '<button class="btn" type="submit" name="action" value="reject">Reject</button><span class="fa-msg" role="status"></span></div></form>';
+      return '<div class="sr-item"><span class="fa-badge' + (a.status === 'pending' ? ' lock' : (a.status === 'approved' ? ' on' : '')) + '">' + esc(a.status) + '</span> ' + body +
+        (a.note ? '<br><small>Note: ' + esc(a.note) + '</small>' : '') + '</div>';
+    }).join('');
+    $('srApprovals').innerHTML = html || '<p class="fa-note">No approvals yet.</p>';
+    $('srApprovals').querySelectorAll('form[data-ap]').forEach(function (f) {
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var v = formVals(f); v.action = (e.submitter && e.submitter.value) || 'approve';
+        if (v.action === 'approve' && !confirm('Approve this exactly as shown?')) return;
+        act('/admin/sdva/api/approval/' + f.dataset.ap, v, f.querySelector('.fa-msg'));
+      });
+    });
+  }
+  function renderRules() {
+    var html = snap.kill_rules.slice().reverse().map(function (r) {
+      var s = '<div class="sr-item"><span class="fa-badge' + (r.status === 'locked' ? ' lock' : '') + '">' + esc(r.status) + '</span> <b>' + esc(r.method_label) + '</b> (cycle ' + r.cycle + ')' +
+        '<br>' + esc(r.metric) + '. Kill below <b>' + r.kill_below_pct + '%</b>, pass at <b>' + r.persevere_at_pct + '%</b>, minimum sample <b>' + r.min_sample + '</b>.' +
+        (r.locked_at ? '<br><small>Locked ' + esc(r.locked_at.slice(0, 16).replace('T', ' ')) + (r.closed_at ? ' · closed ' + esc(r.closed_at.slice(0, 16).replace('T', ' ')) : ' · open') + '</small>' : '');
+      if (r.landing_url) s += '<br>Page: <a href="' + esc(r.landing_url) + '" target="_blank" rel="noopener">' + esc(r.landing_url) + '</a>';
+      if (r.counts) s += '<br>Unique visitors <b>' + r.counts.visitors + '</b> · sign-ups <b>' + r.counts.signups + '</b>';
+      if (r.status === 'locked' && !r.closed_at) {
+        if (r.method === 'landing_page') s += '<div class="fa-row"><button class="btn" data-close="' + r.id + '">Close test now</button></div>';
+        else s += '<form class="sr-form" data-ev="' + r.id + '"><b>Record the results</b> (aggregates only, no names or emails)' +
+          '<div class="fa-row"><label>Sample size <input type="number" name="sample_size" min="1" required></label><label>Successes <input type="number" name="successes" min="0" required></label><label>Date <input type="date" name="observed_on"></label></div>' +
+          '<label>Result <input type="text" name="result" required maxlength="2000" placeholder="e.g. 9 of 40 replied asking for a demo"></label>' +
+          '<label>Source <input type="text" name="source" required maxlength="500" placeholder="Link to the post, or where the results came from"></label>' +
+          '<div class="fa-row"><button class="btn primary" type="submit">Record and give the verdict</button><span class="fa-msg" role="status"></span></div></form>';
+      }
+      if (r.status === 'locked') s += '<details><summary class="fa-note">Override this locked rule</summary><form class="sr-form" data-ovr="' + r.id + '">' +
+        '<div class="fa-row"><label>Minimum sample <input type="number" name="min_sample" min="1" value="' + r.min_sample + '"></label><label>Kill below % <input type="number" step="0.1" name="kill_below_pct" value="' + r.kill_below_pct + '"></label><label>Pass at % <input type="number" step="0.1" name="persevere_at_pct" value="' + r.persevere_at_pct + '"></label></div>' +
+        '<label>Reason (required, logged) <input type="text" name="reason" required maxlength="1000"></label><div class="fa-row"><button class="btn" type="submit">Override</button><span class="fa-msg" role="status"></span></div></form></details>';
+      return s + '</div>';
+    }).join('');
+    $('srRules').innerHTML = html || '<p class="fa-note">No tests yet.</p>';
+    $('srRules').querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', function () {
+      if (confirm('Close the landing page test now and record its counts?')) act('/admin/sdva/api/run/' + RUN + '/close_test', {kill_rule_id: b.dataset.close}); }); });
+    $('srRules').querySelectorAll('form[data-ev]').forEach(function (f) { f.addEventListener('submit', function (e) {
+      e.preventDefault(); var v = formVals(f); v.kill_rule_id = f.dataset.ev; act('/admin/sdva/api/run/' + RUN + '/evidence', v, f.querySelector('.fa-msg')); }); });
+    $('srRules').querySelectorAll('form[data-ovr]').forEach(function (f) { f.addEventListener('submit', function (e) {
+      e.preventDefault(); act('/admin/sdva/api/kill_rule/' + f.dataset.ovr + '/override', formVals(f), f.querySelector('.fa-msg')); }); });
+  }
+  function renderEvidence() {
+    var ass = {}; snap.assumptions.forEach(function (a) { ass[a.id] = a.statement; });
+    var rows = snap.evidence.map(function (e) {
+      return '<tr class="' + (e.superseded ? 'sr-strike' : '') + '"><td>' + esc(ass[e.assumption_id] || '') + '</td><td>' + esc(e.method) + '</td><td>' + e.successes + '/' + e.sample + ' (' + e.rate + '%)<br><small>' + esc(e.result) + '</small></td><td>' + esc(e.source) +
+        '<br><small>' + esc(e.gathered_by) + ' · ' + esc(e.date) + (e.supersedes_id ? ' · corrects ' + esc(e.supersedes_id) : '') + '</small></td><td>' +
+        (e.superseded || !e.kill_rule_id ? '' : '<button class="btn" data-fix="' + e.id + '" data-rule="' + e.kill_rule_id + '">Correct</button>') + '</td></tr>';
+    }).join('');
+    $('srEvidence').innerHTML = rows ? '<table class="sr-table"><thead><tr><th>Assumption</th><th>Method</th><th>Result</th><th>Source</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<p class="fa-note">Append-only: a correction adds a new entry that supersedes the old one.</p><div id="srFix"></div>' : '<p class="fa-note">No evidence yet. Model text is never evidence.</p>';
+    $('srEvidence').querySelectorAll('[data-fix]').forEach(function (b) { b.addEventListener('click', function () {
+      $('srFix').innerHTML = '<form class="sr-form"><b>Correct entry ' + esc(b.dataset.fix) + '</b><div class="fa-row"><label>Sample size <input type="number" name="sample_size" min="1" required></label><label>Successes <input type="number" name="successes" min="0" required></label><label>Date <input type="date" name="observed_on"></label></div>' +
+        '<label>Result <input type="text" name="result" required></label><label>Source <input type="text" name="source" required></label><div class="fa-row"><button class="btn primary" type="submit">Add correction</button><span class="fa-msg" role="status"></span></div></form>';
+      var f = $('srFix').querySelector('form');
+      f.addEventListener('submit', function (e) { e.preventDefault(); var v = formVals(f); v.kill_rule_id = b.dataset.rule; v.supersedes_id = b.dataset.fix; v.close = '0';
+        act('/admin/sdva/api/run/' + RUN + '/evidence', v, f.querySelector('.fa-msg')); });
+    }); });
+  }
+  function renderSide() {
+    var r = snap.run;
+    $('srTitle').textContent = r.idea_title || 'Discovering an idea…';
+    $('srSummary').textContent = [r.idea_summary, r.area ? 'Area: ' + r.area + (r.area_mode ? ' (' + r.area_mode + ')' : '') : '', r.cycle > 1 ? 'Pivot ' + (r.cycle - 1) : ''].filter(Boolean).join(' · ');
+    $('srArtifacts').innerHTML = snap.artifacts.length ? '<ul>' + snap.artifacts.map(function (a) {
+      return '<li><a href="/admin/sdva/run/' + RUN + '/artifact/' + esc(a.kind) + '" target="_blank" rel="noopener">' + esc(a.label) + '</a> v' + a.version + ' <small>(' + a.chars + ' chars)</small></li>'; }).join('') + '</ul>' : '<p class="fa-note">None yet.</p>';
+    $('srAssumptions').innerHTML = snap.assumptions.length ? '<table class="sr-table"><tbody>' + snap.assumptions.map(function (a) {
+      return '<tr><td>#' + a.risk_rank + (a.cycle > 1 ? ' <small>c' + a.cycle + '</small>' : '') + '</td><td>' + esc(a.statement) + '<br><small>' + esc(a.category) + (a.is_wtp ? ' · willingness to pay' : '') + ' · importance ' + a.importance + ' · uncertainty ' + a.uncertainty + '</small></td><td>' + esc(a.status) + '<br><small>' + Math.round(a.confidence * 100) + '%</small></td></tr>'; }).join('') + '</tbody></table>' : '<p class="fa-note">None yet.</p>';
+    var f = r.forces || {}, fh = Object.keys(f).map(function (k) { return '<li><b>' + esc(f[k].label) + '</b> <small>' + esc(f[k].risk) + ' risk</small><br>' + esc(f[k].assessment) + '</li>'; }).join('');
+    var roles = (r.human_roles || []).map(function (x) { return '<li><b>' + esc(x.title) + '</b> <small>L' + x.layer + '</small> ' + esc(x.why) + '</li>'; }).join('');
+    $('srForces').innerHTML = (fh ? '<ul>' + fh + '</ul>' : '') + (roles ? '<h3>Human roles</h3><ul>' + roles + '</ul>' : '') || '<p class="fa-note">None yet.</p>';
+    var d = r.discovery;
+    $('srDiscovery').innerHTML = d ? ('<p class="fa-note">Looked at the first ' + d.looked + ' to set the bar (' + (d.bar == null ? 'none' : d.bar) + '); picked #' + ((d.picked == null ? -1 : d.picked) + 1) + '.</p><ol>' +
+      (d.candidates || []).map(function (c, i) { return '<li' + (i === d.picked ? ' style="font-weight:600"' : '') + '>' + esc(c.title) + ' <small>(' + c.score + ')</small></li>'; }).join('') + '</ol>' +
+      ((d.skipped || []).length ? '<p class="fa-note">Skipped as close to earlier ideas: ' + d.skipped.map(function (s) { return esc(s.title) + ' ~ ' + esc(s.similar_to); }).join('; ') + '</p>' : '')) : '<p class="fa-note">Not yet.</p>';
+  }
+  function renderAll() { renderState(snap.run); renderSide(); renderApprovals(); renderRules(); renderEvidence(); appendEvents(snap.events); }
+  function refresh() {
+    clearTimeout(refreshT);
+    refreshT = setTimeout(function () {
+      fetch('/admin/sdva/api/run/' + RUN, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (d) { snap = d; renderAll(); });
+    }, 400);
+  }
+  $('srControls').addEventListener('click', function (e) {
+    var a = e.target.getAttribute('data-a'); if (!a) return;
+    var body = {};
+    if (a === 'cancel') { var why = prompt('Cancel this run? Give a reason (optional).'); if (why === null) return; body.reason = why; }
+    act('/admin/sdva/api/run/' + RUN + '/' + a, body);
+  });
+  $('srVerdictForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var f = e.target;
+    if (confirm('Override the verdict? This is logged with your reason.')) act('/admin/sdva/api/run/' + RUN + '/verdict', formVals(f), f.querySelector('.fa-msg'));
+  });
+  renderAll();
+  var es = null;
+  function connect() {
+    if (!window.EventSource) { setInterval(refresh, 5000); return; }
+    es = new EventSource('/admin/sdva/run/' + RUN + '/stream?after=' + lastSeq);
+    es.addEventListener('log', function (m) { var ev = JSON.parse(m.data); appendEvents([ev]); if (ev.kind !== 'model_call') refresh(); });
+    es.addEventListener('state', function (m) { var st = JSON.parse(m.data); snap.run = Object.assign(snap.run, st); renderState(st); });
+    es.onopen = function () { $('srLive').textContent = '· live'; };
+    es.onerror = function () { $('srLive').textContent = '· reconnecting'; es.close(); setTimeout(connect, 3000); };
+  }
+  connect();
+})();
+</script>
+{% endblock %}

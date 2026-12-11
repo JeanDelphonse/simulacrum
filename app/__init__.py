@@ -236,6 +236,9 @@ def create_app(config_name=None):
     app.register_blueprint(founder_bp)
     from app.blueprints.startup import startup_bp
     app.register_blueprint(startup_bp)
+    # Self-Directed Venture Agent (SIM-PRD-SDVA-001): admin console, concept tests, buyer flow.
+    from app.blueprints.sdva import sdva_bp
+    app.register_blueprint(sdva_bp)
 
     # Register page routes
     from app.blueprints.pages import pages_bp

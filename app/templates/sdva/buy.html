@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Buy {{ venture.name }}{% endblock %}
+{% block content %}
+<div class="wrap" style="max-width:760px;padding-top:2.5rem;padding-bottom:3rem;color:var(--ink)">
+  <p style="font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 .5rem">SDVA venture · Evidence: {{ tier_label }}</p>
+  <h1 style="font-size:1.75rem;margin:0 0 .6rem">Buy {{ venture.name }}</h1>
+  <p style="color:var(--ink-2);line-height:1.6;margin:0 0 1.2rem">
+    Price <b>{{ price }}</b>. SimiSI keeps a <b>{{ '%g'|format(listing.stake_pct) }}%</b> equity stake.
+    <a href="/startup/{{ page.slug }}">View the startup page</a>.
+  </p>
+  {% if cancelled %}<div class="flash flash-info" role="status" style="margin:0 0 1rem">Checkout was cancelled. Nothing was charged.</div>{% endif %}
+  {% if sold %}<div class="flash flash-info" role="status" style="margin:0 0 1rem">This venture has been sold.</div>
+  {% elif error %}<div class="flash flash-error" role="alert" style="margin:0 0 1rem">{{ error }}</div>{% endif %}
+
+  <h2 style="font-size:1.1rem;margin:1.2rem 0 .5rem">Transfer agreement <small style="color:var(--mute);font-weight:400">({{ version }})</small></h2>
+  <div style="white-space:pre-wrap;line-height:1.6;border:1px solid var(--rule);border-radius:var(--r-ui);padding:1rem 1.1rem;background:#fff;max-height:26rem;overflow:auto" tabindex="0" aria-label="Transfer agreement">{{ agreement }}</div>
+
+  {% if not sold and not error %}
+  <form method="post" style="margin-top:1.2rem">
+    <label style="display:flex;gap:.6rem;align-items:flex-start;line-height:1.5">
+      <input type="checkbox" name="accept" value="yes" required style="margin-top:.3rem">
+      <span>I have read and accept this agreement, including the no-warranty and limitation of liability terms. My acceptance is recorded with my account, the time and the agreement version.</span>
+    </label>
+    <button class="btn primary" type="submit" style="margin-top:1rem;width:100%;max-width:22rem">Accept and continue to secure checkout</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

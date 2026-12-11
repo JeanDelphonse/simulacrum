@@ -86,10 +86,12 @@
         <div>
           <h1 id="st-name">{{ p.name }}</h1>
           {% if p.one_liner %}<p class="st-lede">{{ p.one_liner }}{{ fs(p.one_liner_founder_stated) }}</p>{% endif %}
+          {% if p.sdva %}{% include 'startup/_sdva_labels.html' %}{% endif %}
         </div>
       </div>
       <div class="st-hero-actions">
-        <a class="btn primary" href="#contact">Request an introduction</a>
+        {% if p.sdva and not p.sdva.sold %}{% if p.sdva.for_sale %}<a class="btn primary" href="#contact">Buy this venture</a>{% endif %}
+        {% else %}<a class="btn primary" href="#contact">Request an introduction</a>{% endif %}
         {% if p.demo %}<a class="btn" href="#solution">Watch the demo</a>{% endif %}
         {% if p.website %}<a class="btn" href="{{ p.website.url }}" target="_blank" rel="noopener nofollow ugc">{{ p.website.label }} <span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a>{% endif %}
       </div>
@@ -219,12 +221,14 @@
           {% endif %}
         </section>
 
+        {% if p.sdva and not p.sdva.sold %}{% include 'startup/_sdva_sections.html' %}{% endif %}
         {% block st_ask %}{% endblock %}
         {% block st_investor_extra %}{% endblock %}
       </div>
 
       <aside class="st-side" aria-label="Contact the founders">
         {% block st_contact %}
+        {% if p.sdva and not p.sdva.sold %}{% include 'startup/_sdva_buy.html' %}{% else %}
         <section class="st-panel contact" id="contact" aria-labelledby="h-contact">
           <h2 id="h-contact">Request an introduction</h2>
           <p>Your request goes to the founders of {{ p.name }}. They decide whether to reply.</p>
@@ -249,6 +253,7 @@
             <p class="st-msg" id="stReqMsg" role="status" aria-live="polite"></p>
           </form>
         </section>
+        {% endif %}
         {% endblock %}
         {% if investor_gate %}
         <section class="st-panel" aria-labelledby="h-investor">

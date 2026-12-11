@@ -103,6 +103,10 @@ from app.models.founder import (
     InvestorTarget, IntroPath, VentureOutreachAction, FounderAlertRule,
     Competitor, VendorDependency, RegulatoryItem, EnvironmentSignal, StartupPageV2, StartupPageMonth,
 )
+from app.models.sdva import (
+    SdvaRun, SdvaStepLog, SdvaAssumption, SdvaKillRule, SdvaEvidence, SdvaApproval, SdvaListing,
+    SdvaTransfer, SdvaTestEvent,
+)
 
 __all__ = [
     'User', 'Resume', 'Simulation', 'SimulationLayer', 'IncomeStream',

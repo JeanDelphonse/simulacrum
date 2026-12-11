@@ -1,0 +1,64 @@
+{# SIM-PRD-SDVA-001: what an SDVA venture page shows while SimiSI owns it. Needs p.sdva (not sold). #}
+<style>
+  .sdva-sec { margin: 2rem 0; }
+  .sdva-sec h2 { margin: 0 0 .6rem; }
+  .sdva-sec table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  .sdva-sec th, .sdva-sec td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid rgba(127,127,127,.25); vertical-align: top; }
+  .sdva-roles, .sdva-forces { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+  .sdva-roles li, .sdva-forces li { padding: .6rem .75rem; border: 1px solid rgba(127,127,127,.25); border-radius: 8px; }
+  .sdva-risk { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; opacity: .75; margin-left: .35rem; }
+  .sdva-doc summary { cursor: pointer; font-weight: 600; padding: .35rem 0; }
+  .sdva-doc pre { white-space: pre-wrap; font: inherit; font-size: .9rem; margin: .4rem 0 1rem; }
+  .sdva-disclaimer { font-size: .85rem; opacity: .85; border-left: 3px solid #e9c46a; padding: .5rem .75rem; }
+</style>
+<section class="st-sec sdva-sec" id="sdva-evidence" aria-labelledby="h-sdva-evidence">
+  <h2 id="h-sdva-evidence">Evidence ledger</h2>
+  {% if p.sdva.ledger %}
+  <table>
+    <thead><tr><th scope="col">Assumption tested</th><th scope="col">Method</th><th scope="col">Result</th><th scope="col">Source</th><th scope="col">Date</th></tr></thead>
+    <tbody>
+      {% for e in p.sdva.ledger %}
+      <tr>
+        <td>{{ e.assumption }}</td>
+        <td>{{ e.method }}</td>
+        <td>{{ e.successes }} of {{ e.sample }} ({{ e.rate }}%)<br><small>{{ e.result }}</small></td>
+        <td>{% if e.source_url %}<a href="{{ e.source_url }}" rel="nofollow noopener" target="_blank">Source</a>{% else %}{{ e.source }}{% endif %}<br><small>Gathered by {{ e.gathered_by }}</small></td>
+        <td>{{ e.date }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="st-empty">No test results yet.</p>
+  {% endif %}
+</section>
+
+{% if p.sdva.forces %}
+<section class="st-sec sdva-sec" id="sdva-forces" aria-labelledby="h-sdva-forces">
+  <h2 id="h-sdva-forces">Five outside forces <small>(assessment, not evidence)</small></h2>
+  <ul class="sdva-forces">
+    {% for f in p.sdva.forces %}<li><b>{{ f.label }}</b><span class="sdva-risk">{{ f.risk }} risk</span><br>{{ f.assessment }}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if p.sdva.roles %}
+<section class="st-sec sdva-sec" id="sdva-roles" aria-labelledby="h-sdva-roles">
+  <h2 id="h-sdva-roles">Recommended team roles</h2>
+  <p>An agent team across the five Founder Track layers comes with the venture. These are the roles a buyer should fill with people.</p>
+  <ul class="sdva-roles">
+    {% for r in p.sdva.roles %}<li><b>{{ r.title }}</b> <small>(layer {{ r.layer }})</small><br>{{ r.why }}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if p.sdva.artifacts %}
+<section class="st-sec sdva-sec" id="sdva-docs" aria-labelledby="h-sdva-docs">
+  <h2 id="h-sdva-docs">Venture documents <small>(hypotheses)</small></h2>
+  {% for a in p.sdva.artifacts %}
+  <details class="sdva-doc"><summary>{{ a.label }}</summary><pre>{{ a.text }}</pre></details>
+  {% endfor %}
+</section>
+{% endif %}
+
+<p class="sdva-disclaimer" role="note">{{ p.sdva.disclaimer }}</p>
