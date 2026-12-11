@@ -29,6 +29,16 @@
 .sr-strike { text-decoration: line-through; opacity: .6; }
 .sr-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .sr-table th, .sr-table td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.sr-tip { position: relative; display: inline-block; margin-left: .35rem; vertical-align: middle; }
+.sr-tip-btn { width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 1px solid var(--rule); background: #fff; color: var(--ink-2); font-size: 12px; font-weight: 700; line-height: 1; cursor: help; padding: 0; }
+.sr-tip-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.sr-tip-body { display: none; position: absolute; z-index: 20; left: 0; top: 1.7rem; width: min(30rem, 80vw); background: #fff; border: 1px solid var(--rule); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.12); padding: .7rem .8rem; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--ink); }
+.sr-tip:hover .sr-tip-body, .sr-tip:focus-within .sr-tip-body, .sr-tip.open .sr-tip-body { display: block; }
+.sr-tip-body dl { margin: .3rem 0; display: grid; grid-template-columns: max-content 1fr; gap: .2rem .6rem; }
+.sr-tip-body dt { font-weight: 600; } .sr-tip-body dd { margin: 0; }
+.sr-tip-body table { border-collapse: collapse; margin: .3rem 0; } .sr-tip-body td, .sr-tip-body th { border: 1px solid var(--rule); padding: .15rem .4rem; text-align: left; }
+.sr-preview { font-size: 13px; color: var(--ink-2); min-height: 1.2em; }
+.sr-preview b.pass { color: var(--teal-ink); } .sr-preview b.pivot { color: #8a5a00; } .sr-preview b.kill, .sr-preview b.short { color: #b42318; }
 </style>
 {% endblock %}
 {% block content %}
@@ -172,7 +182,61 @@
       });
     });
   }
+  var TIP_METHOD = {
+    interviews: {
+      sample: 'People you interviewed who fit the target buyer. Leave out friends, colleagues and anyone outside the segment.',
+      successes: 'Interviewees who met the success condition above on their own, without being led to it.',
+      result: function (k, n) { return k + ' of ' + n + ' target buyers met the condition unprompted; ' + (n - k) + ' did not (most named no budget, or an existing tool they were happy with).'; },
+      source: 'Interview notes from two weeks of calls, sheet "Discovery interviews – round 1"'
+    },
+    outreach: {
+      sample: 'Messages actually delivered to the target segment. Leave out bounces and wrong contacts.',
+      successes: 'Recipients whose reply met the success condition above (for example, asked for a demo or pricing). Unsubscribes and "not interested" replies do not count.',
+      result: function (k, n) { return k + ' of ' + n + ' delivered cold emails got a reply asking for a demo or pricing; ' + (n - k) + ' no reply or declined.'; },
+      source: 'Cold email from my own mailbox, sequence "SDVA test 1", sent over 10 working days'
+    },
+    organic_post: {
+      sample: 'The denominator the success condition names, usually unique people who clicked through from the post. Do not use impressions unless the condition says so.',
+      successes: 'People who then did the action in the condition (for example, joined the waitlist or replied "I would use this").',
+      result: function (k, n) { return k + ' of ' + n + ' people who clicked through from the post joined the waitlist.'; },
+      source: 'Link to the post, for example https://www.reddit.com/r/… or the LinkedIn post URL'
+    }
+  };
+  function tipCount(n, pct) { return Math.min(n, Math.ceil(n * pct / 100 - 1e-9)); }
+  function resultsTip(r) {
+    var m = TIP_METHOD[r.method] || TIP_METHOD.interviews, n = r.min_sample || 50;
+    var kPass = tipCount(n, r.persevere_at_pct), kKillEdge = tipCount(n, r.kill_below_pct);
+    var kKill = Math.max(0, kKillEdge - 1), kPivot = Math.max(kKillEdge, Math.min(kPass - 1, Math.round((kKillEdge + kPass) / 2)));
+    var rows = [['Pass', kPass, 'keeps the idea; it moves on'], ['Pivot', kPivot, 'between the two lines; the idea is reworked'], ['Kill', kKill, 'below the kill line; the idea stops']]
+      .filter(function (x, i) { return i !== 1 || (kPivot >= kKillEdge && kPivot < kPass); });
+    return '<span class="sr-tip"><button type="button" class="sr-tip-btn" aria-label="How to fill this in" aria-expanded="false">?</button>' +
+      '<span class="sr-tip-body" role="tooltip"><b>How to fill this in</b> (' + esc(r.method_label) + ')' +
+      '<dl><dt>Sample size</dt><dd>' + esc(m.sample) + ' Needs at least ' + n + ' across all entries for this test.</dd>' +
+      '<dt>Successes</dt><dd>' + esc(m.successes) + '</dd>' +
+      '<dt>Date</dt><dd>The day you counted the results.</dd>' +
+      '<dt>Result</dt><dd>One sentence with the counts, the "no" side and the main reason. No names or emails.</dd>' +
+      '<dt>Source</dt><dd>Where someone could check it: a link, a sheet name, a mailbox and date range.</dd></dl>' +
+      '<b>Worked example</b> with this test’s rule (kill below ' + r.kill_below_pct + '%, pass at ' + r.persevere_at_pct + '%):' +
+      '<table><tr><th>Sample</th><th>Successes</th><th>Rate</th><th>Verdict</th></tr>' +
+      rows.map(function (x) { return '<tr><td>' + n + '</td><td>' + x[1] + '</td><td>' + Math.round(100 * x[1] / n) + '%</td><td><b>' + x[0] + '</b> – ' + x[2] + '</td></tr>'; }).join('') + '</table>' +
+      'Example result: <i>' + esc(m.result(kPass, n)) + '</i><br>Example source: <i>' + esc(m.source) + '</i><br>' +
+      '<small>Example figures are illustrative, not real results. Entries for the same test add up; a total below ' + n + ' waits for more data.</small></span></span>';
+  }
+  function verdictPreview(r, n, k) {
+    n = parseInt(n, 10); k = parseInt(k, 10);
+    if (!(n >= 1) || !(k >= 0)) return '';
+    if (k > n) return '<b class="kill">Successes can’t be more than the sample size.</b>';
+    var rate = 100 * k / n, v = rate < r.kill_below_pct ? 'kill' : rate < r.persevere_at_pct ? 'pivot' : 'pass';
+    var short = n < r.min_sample ? ' (this entry alone is below the minimum of ' + r.min_sample + '; earlier entries for this test are added in)' : '';
+    return 'This entry: ' + k + '/' + n + ' = ' + (Math.round(rate * 10) / 10) + '% → <b class="' + v + '">' + v + '</b>' + esc(short);
+  }
   function renderRules() {
+    var kept = {}, focused = document.activeElement, focusKey = null;
+    $('srRules').querySelectorAll('form[data-ev], form[data-ovr]').forEach(function (f) {
+      var key = f.dataset.ev ? 'ev' + f.dataset.ev : 'ovr' + f.dataset.ovr, vals = {};
+      Array.prototype.forEach.call(f.elements, function (el) { if (el.name) { vals[el.name] = el.value; if (el === focused) focusKey = [key, el.name]; } });
+      kept[key] = {vals: vals, open: !!(f.closest('details') && f.closest('details').open)};
+    });
     var html = snap.kill_rules.slice().reverse().map(function (r) {
       var s = '<div class="sr-item"><span class="fa-badge' + (r.status === 'locked' ? ' lock' : '') + '">' + esc(r.status) + '</span> <b>' + esc(r.method_label) + '</b> (cycle ' + r.cycle + ')' +
         '<br>' + esc(r.metric) + '. Kill below <b>' + r.kill_below_pct + '%</b>, pass at <b>' + r.persevere_at_pct + '%</b>, minimum sample <b>' + r.min_sample + '</b>.' +
@@ -181,9 +245,10 @@
       if (r.counts) s += '<br>Unique visitors <b>' + r.counts.visitors + '</b> · sign-ups <b>' + r.counts.signups + '</b>';
       if (r.status === 'locked' && !r.closed_at) {
         if (r.method === 'landing_page') s += '<div class="fa-row"><button class="btn" data-close="' + r.id + '">Close test now</button></div>';
-        else s += '<form class="sr-form" data-ev="' + r.id + '"><b>Record the results</b> (aggregates only, no names or emails)' +
+        else s += '<form class="sr-form" data-ev="' + r.id + '"><span><b>Record the results</b>' + resultsTip(r) + ' (aggregates only, no names or emails)</span>' +
           '<div class="fa-row"><label>Sample size <input type="number" name="sample_size" min="1" required></label><label>Successes <input type="number" name="successes" min="0" required></label><label>Date <input type="date" name="observed_on"></label></div>' +
-          '<label>Result <input type="text" name="result" required maxlength="2000" placeholder="e.g. 9 of 40 replied asking for a demo"></label>' +
+          '<p class="sr-preview" aria-live="polite"></p>' +
+          '<label>Result <input type="text" name="result" required maxlength="2000" placeholder="e.g. ' + esc((TIP_METHOD[r.method] || TIP_METHOD.interviews).result(tipCount(r.min_sample, r.persevere_at_pct), r.min_sample)) + '"></label>' +
           '<label>Source <input type="text" name="source" required maxlength="500" placeholder="Link to the post, or where the results came from"></label>' +
           '<div class="fa-row"><button class="btn primary" type="submit">Record and give the verdict</button><span class="fa-msg" role="status"></span></div></form>';
       }
@@ -195,6 +260,25 @@
     $('srRules').innerHTML = html || '<p class="fa-note">No tests yet.</p>';
     $('srRules').querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', function () {
       if (confirm('Close the landing page test now and record its counts?')) act('/admin/sdva/api/run/' + RUN + '/close_test', {kill_rule_id: b.dataset.close}); }); });
+    var ruleById = {}; snap.kill_rules.forEach(function (r) { ruleById[r.id] = r; });
+    $('srRules').querySelectorAll('.sr-tip').forEach(function (t) {
+      var b = t.querySelector('.sr-tip-btn');
+      b.addEventListener('click', function () { var o = t.classList.toggle('open'); b.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+      t.addEventListener('keydown', function (e) { if (e.key === 'Escape') { t.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); b.blur(); } });
+    });
+    $('srRules').querySelectorAll('form[data-ev]').forEach(function (f) {
+      var r = ruleById[f.dataset.ev], out = f.querySelector('.sr-preview');
+      function upd() { out.innerHTML = verdictPreview(r, f.elements.sample_size.value, f.elements.successes.value); }
+      f.elements.sample_size.addEventListener('input', upd); f.elements.successes.addEventListener('input', upd);
+    });
+    $('srRules').querySelectorAll('form[data-ev], form[data-ovr]').forEach(function (f) {
+      var key = f.dataset.ev ? 'ev' + f.dataset.ev : 'ovr' + f.dataset.ovr, k = kept[key];
+      if (!k) return;
+      Object.keys(k.vals).forEach(function (n) { if (f.elements[n]) f.elements[n].value = k.vals[n]; });
+      if (k.open && f.closest('details')) f.closest('details').open = true;
+      if (f.elements.sample_size && f.elements.successes && f.dataset.ev) f.elements.sample_size.dispatchEvent(new Event('input'));
+      if (focusKey && focusKey[0] === key && f.elements[focusKey[1]]) f.elements[focusKey[1]].focus();
+    });
     $('srRules').querySelectorAll('form[data-ev]').forEach(function (f) { f.addEventListener('submit', function (e) {
       e.preventDefault(); var v = formVals(f); v.kill_rule_id = f.dataset.ev; act('/admin/sdva/api/run/' + RUN + '/evidence', v, f.querySelector('.fa-msg')); }); });
     $('srRules').querySelectorAll('form[data-ovr]').forEach(function (f) { f.addEventListener('submit', function (e) {

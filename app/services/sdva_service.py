@@ -644,6 +644,14 @@ def optimal_stop(scores: list) -> dict:
     return {'index': n - 1, 'looked': k, 'bar': bar}
 
 
+NAME_RULE = ('A brandable business name, 1-3 words, that a founder could keep or change after buying: '
+             'an invented or evocative word, a blend, or a short phrase (styles like "Ledgerly", '
+             '"Brightwell", "Fieldnote HQ"). It names a company, not the job it does: never a function '
+             'description or a job title such as "Tax Deduction Finder", "Compliance Training Automator" '
+             'or "Invoice Manager". Do not use the name of a company or product you know exists. The '
+             'one_liner, not the name, says what it does.')
+
+
 def _discover_tool(n: int) -> dict:
     return {
         'name': 'propose_ideas',
@@ -651,7 +659,7 @@ def _discover_tool(n: int) -> dict:
         'input_schema': {'type': 'object', 'properties': {'ideas': {
             'type': 'array', 'minItems': 1, 'maxItems': n,
             'items': {'type': 'object', 'properties': {
-                'title': {'type': 'string', 'description': 'A short working name, 2-5 words.'},
+                'title': {'type': 'string', 'description': NAME_RULE},
                 'one_liner': {'type': 'string', 'description': 'What it does, for whom, in one sentence.'},
                 'problem': {'type': 'string', 'description': 'The problem, as a hypothesis.'},
                 'customer': {'type': 'string', 'description': 'Who has the problem and would pay.'},
@@ -680,7 +688,8 @@ def _step_discover(run) -> bool:
     earlier = prior_ideas(run.id)
     avoid = '\n'.join('- %s' % p['title'] for p in earlier[:60])
     user = ('Functional area: %s.\nPropose %d distinct startup ideas a small team could start and test '
-            'cheaply. Order them as they occur to you; do not sort them.%s\nCall propose_ideas.'
+            'cheaply. Give each a business name, not a description of what it does. Order them as they '
+            'occur to you; do not sort them.%s\nCall propose_ideas.'
             % (area, n, ('\nDo not propose these earlier ideas or close variants:\n' + avoid) if avoid else ''))
     out = call(run, 'scan', SYSTEM_BASE, user, _discover_tool(n), max_tokens=min(6000, 220 * n + 400),
                what='Discovery scan of %d ideas' % n)

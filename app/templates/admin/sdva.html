@@ -61,7 +61,7 @@
         {% for r in runs %}
         <tr>
           <td><a href="{{ url_for('sdva.admin_run', run_id=r.id) }}">{{ r.created_at.strftime('%Y-%m-%d %H:%M') }}</a></td>
-          <td>{{ r.idea_title or '—' }}{% if r.cycle > 1 %} <span class="fa-badge">pivot {{ r.cycle - 1 }}</span>{% endif %}</td>
+          <td>{{ r.idea_title or '—' }}{% if r.cycle > 1 %} <span class="fa-badge">pivot {{ r.cycle - 1 }}</span>{% endif %}{% if r.idea_summary %}<br><small class="fa-note">{{ r.idea_summary }}</small>{% endif %}</td>
           <td>{{ r.area or r.area_requested or '—' }}</td>
           <td><span class="fa-badge{{ ' on' if r.status in ('published',) else (' lock' if r.status in ('awaiting_approval','testing','paused') else (' bad' if r.status in ('killed',) else '')) }}">{{ status_labels.get(r.status, r.status) }}</span></td>
           <td>{{ step_labels.get(r.step, r.step) }}</td>

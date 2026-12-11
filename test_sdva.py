@@ -274,6 +274,9 @@ def budget_math(ctx):
     check('37% rule: looks at 2 of 5, then takes the first that beats the bar',
           ss.optimal_stop([50, 70, 60, 80, 65]) == {'index': 3, 'looked': 2, 'bar': 70})
     check('37% rule: none beats the bar -> the last one', ss.optimal_stop([90, 10, 20])['index'] == 2)
+    name_desc = ss._discover_tool(5)['input_schema']['properties']['ideas']['items']['properties']['title']['description']
+    check('discovery asks for a brandable business name, not a job title or function description',
+          'brandable business name' in name_desc and 'job title' in name_desc and 'Tax Deduction Finder' in name_desc)
     check('similarity: same idea scores high, different idea low',
           ss.similarity('Onboard Kit first-week onboarding packs new hires',
                         'Onboard Kit onboarding packs for new hires first week') > 0.5 and
