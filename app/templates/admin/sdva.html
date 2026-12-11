@@ -9,6 +9,8 @@
 .sd-tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--gold); font-weight: 600; }
 .sd-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .sd-table th, .sd-table td { text-align: left; padding: .5rem .45rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.sd-table .nw { white-space: nowrap; }
+.sd-sum { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: .15rem 0 0; font-size: 12.5px; color: var(--mute); line-height: 1.45; }
 .sd-table th { font-size: 12px; color: var(--mute); text-transform: uppercase; letter-spacing: .04em; }
 .sd-set { display: grid; grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); gap: .45rem 1rem; align-items: start; margin: .5rem 0; }
 .sd-set label { font-size: 14px; color: var(--ink); }
@@ -18,8 +20,8 @@
 </style>
 {% endblock %}
 {% block content %}
-{{ admin_subnav('sdva') }}
 <div class="fa">
+  {{ admin_subnav('sdva') }}
   <div class="fa-head">
     <div>
       <h1>Self-Directed Venture Agent</h1>
@@ -60,13 +62,13 @@
       <tbody>
         {% for r in runs %}
         <tr>
-          <td><a href="{{ url_for('sdva.admin_run', run_id=r.id) }}">{{ r.created_at.strftime('%Y-%m-%d %H:%M') }}</a></td>
-          <td>{{ r.idea_title or '—' }}{% if r.cycle > 1 %} <span class="fa-badge">pivot {{ r.cycle - 1 }}</span>{% endif %}{% if r.idea_summary %}<br><small class="fa-note">{{ r.idea_summary }}</small>{% endif %}</td>
+          <td class="nw"><a href="{{ url_for('sdva.admin_run', run_id=r.id) }}">{{ r.created_at.strftime('%Y-%m-%d %H:%M') }}</a></td>
+          <td>{{ r.idea_title or '—' }}{% if r.cycle > 1 %} <span class="fa-badge">pivot {{ r.cycle - 1 }}</span>{% endif %}{% if r.idea_summary %}<p class="sd-sum" title="{{ r.idea_summary }}">{{ r.idea_summary }}</p>{% endif %}</td>
           <td>{{ r.area or r.area_requested or '—' }}</td>
-          <td><span class="fa-badge{{ ' on' if r.status in ('published',) else (' lock' if r.status in ('awaiting_approval','testing','paused') else (' bad' if r.status in ('killed',) else '')) }}">{{ status_labels.get(r.status, r.status) }}</span></td>
+          <td class="nw"><span class="fa-badge{{ ' on' if r.status in ('published',) else (' lock' if r.status in ('awaiting_approval','testing','paused') else (' bad' if r.status in ('killed',) else '')) }}">{{ status_labels.get(r.status, r.status) }}</span></td>
           <td>{{ step_labels.get(r.step, r.step) }}</td>
           <td>{{ tier_labels.get(r.evidence_tier, r.evidence_tier) }}</td>
-          <td>${{ '%.4f'|format(r.spent_usd or 0) }} / ${{ '%.2f'|format(r.budget_usd or 0) }}</td>
+          <td class="nw">${{ '%.4f'|format(r.spent_usd or 0) }} / ${{ '%.2f'|format(r.budget_usd or 0) }}</td>
         </tr>
         {% endfor %}
       </tbody>
