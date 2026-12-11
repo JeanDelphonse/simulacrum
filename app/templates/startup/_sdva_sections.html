@@ -8,7 +8,17 @@
   .sdva-roles li, .sdva-forces li { padding: .6rem .75rem; border: 1px solid rgba(127,127,127,.25); border-radius: 8px; }
   .sdva-risk { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; opacity: .75; margin-left: .35rem; }
   .sdva-doc summary { cursor: pointer; font-weight: 600; padding: .35rem 0; }
-  .sdva-doc pre { white-space: pre-wrap; font: inherit; font-size: .9rem; margin: .4rem 0 1rem; }
+  .sdva-doc-body { font-size: .9rem; line-height: 1.55; margin: .4rem 0 1rem; overflow-wrap: anywhere; }
+  .sdva-doc-body h3 { font-size: 1.05rem; margin: 1rem 0 .35rem; }
+  .sdva-doc-body h4 { font-size: .95rem; margin: .85rem 0 .3rem; }
+  .sdva-doc-body h5, .sdva-doc-body h6 { font-size: .9rem; margin: .7rem 0 .25rem; }
+  .sdva-doc-body p { margin: .4rem 0; }
+  .sdva-doc-body ul, .sdva-doc-body ol { margin: .3rem 0 .6rem; padding-left: 1.3rem; }
+  .sdva-doc-body li { margin: .15rem 0; }
+  .sdva-doc-body hr { border: 0; border-top: 1px solid rgba(127,127,127,.3); margin: .9rem 0; }
+  .sdva-doc-body table { border-collapse: collapse; margin: .5rem 0; display: block; overflow-x: auto; }
+  .sdva-doc-body th, .sdva-doc-body td { border: 1px solid rgba(127,127,127,.35); padding: .3rem .5rem; text-align: left; vertical-align: top; }
+  .sdva-doc-body blockquote { margin: .5rem 0; padding-left: .8rem; border-left: 3px solid rgba(127,127,127,.35); }
   .sdva-disclaimer { font-size: .85rem; opacity: .85; border-left: 3px solid #e9c46a; padding: .5rem .75rem; }
 </style>
 <section class="st-sec sdva-sec" id="sdva-evidence" aria-labelledby="h-sdva-evidence">
@@ -56,7 +66,7 @@
 <section class="st-sec sdva-sec" id="sdva-docs" aria-labelledby="h-sdva-docs">
   <h2 id="h-sdva-docs">Venture documents <small>(hypotheses)</small></h2>
   {% for a in p.sdva.artifacts %}
-  <details class="sdva-doc"><summary>{{ a.label }}</summary><pre>{{ a.text }}</pre></details>
+  <details class="sdva-doc"><summary>{{ a.label }}</summary><div class="sdva-doc-body">{{ a.text|founder_md }}</div></details>
   {% endfor %}
 </section>
 {% endif %}

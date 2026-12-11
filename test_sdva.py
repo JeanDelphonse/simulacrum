@@ -103,6 +103,7 @@ class FakeClaude(object):
             out = {'ideas': self.ideas}
         elif tool == 'draft_documents':
             out = {k: 'Onboard Kit %s. Assumption: managers will pay 40 per hire. ' % k + 'word ' * 50
+                      + '\n\n### Team needs\n- **Founder**: owns discovery\n- <script>x()</script>\n'
                    for k in ('startup_plan', 'exec_summary', 'ops_plan', 'pitch_transcript')}
         elif tool == 'rank_assumptions':
             out = {'assumptions': [
@@ -459,6 +460,9 @@ def publish_and_labels(ctx):
           r.status_code == 200 and 'SDVA venture' in body and 'Evidence ledger' in body and 'Server log review' in body
           and 'Five outside forces' in body and 'Founder-seller' in body and 'Venture documents' in body
           and 'gives no warranty' in body, r.status_code)
+    check('page: venture documents render as Markdown, with HTML escaped',
+          '<h4>Team needs</h4>' in body and '<strong>Founder</strong>' in body and '### Team' not in body
+          and '<script>x()' not in body and '&lt;script&gt;x()' in body)
     check('page: buy panel instead of the intro request; no investor promotion',
           'Buy this venture' in body and 'id="stReq"' not in body and '/unlock' not in body)
     r = ctx.client.post('/startup/%s/request' % page.slug, json={'name': 'A', 'email': 'a@b.co', 'kind': 'intro'})
