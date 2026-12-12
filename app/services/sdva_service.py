@@ -1274,10 +1274,19 @@ def _methods_tried(run, assumption_id: str) -> set:
     return {r.method for r in SdvaKillRule.query.filter_by(sdva_run_id=run.id, assumption_id=assumption_id).all()}
 
 
-def next_test(run):
+def next_test(run, consume: bool = False):
     """(assumption, method) for the riskiest untested assumption of the cycle
-    and the cheapest method not yet tried for it, or (None, None)."""
+    and the cheapest method not yet tried for it, or (None, None). A test an
+    admin chose when reopening the run comes first (``consume`` clears it)."""
     from app.models.sdva import SdvaAssumption
+    forced = (run.discovery or {}).get('next_test') if isinstance(run.discovery, dict) else None
+    if isinstance(forced, dict):
+        fa = _db().session.get(SdvaAssumption, forced.get('assumption_id') or '-')
+        if fa is not None and fa.sdva_run_id == run.id and forced.get('method') in METHOD_LABELS:
+            if consume:
+                run.discovery = {k: v for k, v in run.discovery.items() if k != 'next_test'}
+                _db().session.commit()
+            return fa, forced['method']
     allowed = [m for m in METHOD_COST_ORDER if m in _cfg('sdva_methods')]
     for a in (SdvaAssumption.query.filter_by(sdva_run_id=run.id, cycle=run.cycle)
               .filter(SdvaAssumption.status.in_(('untested', 'inconclusive')))
@@ -1310,7 +1319,7 @@ def _step_kill_rules(run) -> bool:
     from app.models.sdva import SdvaApproval, SdvaKillRule
     db = _db()
     log(run, 'step_start', STEP_LABELS['kill_rules'])
-    a, method = next_test(run)
+    a, method = next_test(run, consume=True)
     if a is None:
         _note(run, 'decision', 'No untested assumption is left in this cycle; giving the verdict from the '
                                'evidence so far.', agent_key='sdva_kill_rules')
@@ -1650,6 +1659,106 @@ def compute_tier(run) -> str:
     if any(a.id in top_ids and n >= early_n for a, n in passed):
         return 'early_signal'
     return 'assumptions'
+
+
+def tier_report(run) -> dict:
+    """Why the run is at its tier: each rule, met or not, and the assumption
+    that decides it, so an admin knows what evidence is still missing."""
+    from app.models.sdva import SdvaAssumption
+    top_n = int(_cfg('sdva_top_assumptions'))
+    early_n, valid_n = int(_cfg('sdva_early_signal_sample')), int(_cfg('sdva_validated_sample'))
+    rows = (SdvaAssumption.query.filter_by(sdva_run_id=run.id, cycle=run.cycle)
+            .order_by(SdvaAssumption.risk_rank).all())
+    items = []
+    for i, a in enumerate(rows):
+        n, k = _assumption_sample(run, a)
+        items.append({'id': a.id, 'rank': a.risk_rank, 'statement': a.statement, 'status': a.status,
+                      'top': i < top_n, 'is_wtp': bool(a.is_wtp), 'sample': n, 'successes': k,
+                      'rate': round(100.0 * k / n, 1) if n else None})
+    top = [x for x in items if x['top']]
+    early_ok = any(x['status'] == 'passed' and x['sample'] >= early_n for x in top)
+    if early_ok:
+        x = next(x for x in top if x['status'] == 'passed' and x['sample'] >= early_n)
+        early_why = 'Assumption #%d passed on a sample of %d.' % (x['rank'], x['sample'])
+    else:
+        why = []
+        for x in items:
+            if x['status'] == 'passed' and not x['top']:
+                why.append('#%d passed on %d, but only the top %d count.' % (x['rank'], x['sample'], top_n))
+            elif x['status'] == 'passed' and x['sample'] < early_n:
+                why.append('#%d passed on %d; the sample needs at least %d.' % (x['rank'], x['sample'], early_n))
+        early_why = ' '.join(why) or 'No top-%d assumption has passed a test yet.' % top_n
+    wtp = [x for x in items if x['is_wtp']]
+    valid_ok = bool(top) and all(x['status'] == 'passed' and x['sample'] >= valid_n for x in top) and \
+        any(x['status'] == 'passed' and x['sample'] >= valid_n for x in wtp)
+    missing = ['#%d (%s, sample %d)' % (x['rank'], x['status'], x['sample']) for x in top
+               if not (x['status'] == 'passed' and x['sample'] >= valid_n)]
+    valid_why = 'Every top-%d assumption passed on %d or more, willingness to pay included.' % (top_n, valid_n) \
+        if valid_ok else ('Still needed: %s.' % ', '.join(missing) if missing else
+                          'A willingness-to-pay assumption must pass on %d or more.' % valid_n)
+    return {'tier': compute_tier(run), 'needed': _cfg('sdva_min_publish_tier'),
+            'needed_label': TIER_LABELS[_cfg('sdva_min_publish_tier')],
+            'rules': [{'tier': 'early_signal', 'label': TIER_LABELS['early_signal'], 'met': early_ok,
+                       'rule': 'A top-%d assumption passes its test on a sample of %d or more.' % (top_n, early_n),
+                       'why': early_why},
+                      {'tier': 'validated', 'label': TIER_LABELS['validated'], 'met': valid_ok,
+                       'rule': 'Every top-%d assumption passes on %d or more, willingness to pay included.'
+                               % (top_n, valid_n), 'why': valid_why}],
+            'assumptions': items}
+
+
+REOPEN_MODES = {'test': 'kill_rules', 'verdict': 'verdict'}
+
+
+def reopen(run, admin, mode: str, reason: str, assumption_id: str = None, method: str = None,
+           add_budget_usd=None):
+    """Rerun the evidence sections of a run that ended Incomplete: a new test
+    (design, approval, run, verdict, publish gate) or a fresh verdict from the
+    evidence already recorded. Earlier evidence and documents stay."""
+    from app.models.sdva import SdvaAssumption
+    if run.status != 'incomplete':
+        raise SdvaError('Only a run that ended Incomplete can be reopened.')
+    if mode not in REOPEN_MODES:
+        raise SdvaError('Choose what to rerun: a new test, or the verdict.', 400)
+    reason = _clean(reason, 1000)
+    if not reason:
+        raise SdvaError('Give a reason; it is logged.', 400)
+    venture = venture_of(run)
+    if venture is None or venture.owner_user_id is not None:
+        raise SdvaError('This venture is not SimiSI\'s to rerun.')
+    if executing_count() >= int(_cfg('sdva_max_concurrent')):
+        raise SdvaError('Too many runs are executing; the limit is %d.' % int(_cfg('sdva_max_concurrent')))
+    try:
+        add = float(add_budget_usd or 0)
+    except (TypeError, ValueError):
+        raise SdvaError('Extra budget must be a number.', 400)
+    cap = float(_cfg('sdva_budget_usd'))
+    if not (0 <= add <= cap):
+        raise SdvaError('Extra budget must be between $0 and $%.2f.' % cap, 400)
+    budget = float(run.budget_usd or 0) + add
+    if float(run.spent_usd or 0) >= budget - 0.01:
+        raise SdvaError('The budget is spent. Add extra budget to rerun.', 400)
+    chosen = None
+    if mode == 'test':
+        a = _db().session.get(SdvaAssumption, assumption_id or '-')
+        if a is None or a.sdva_run_id != run.id or a.cycle != run.cycle:
+            raise SdvaError('Pick an assumption from this cycle.', 400)
+        allowed = [m for m in METHOD_COST_ORDER if m in _cfg('sdva_methods')]
+        if method not in allowed:
+            raise SdvaError('Pick one of the allowed methods: %s.' % ', '.join(METHOD_LABELS[m] for m in allowed), 400)
+        chosen = {'assumption_id': a.id, 'method': method}
+        run.discovery = dict(run.discovery or {}, next_test=chosen)
+    run.budget_usd = budget
+    run.status, run.step = 'running', REOPEN_MODES[mode]
+    run.finished_at = run.verdict = run.verdict_reason = run.error = run.worker_token = None
+    _db().session.commit()
+    what = ('a new %s test of assumption #%d' % (METHOD_LABELS[method], a.risk_rank)) if mode == 'test' \
+        else 'the verdict from the evidence recorded'
+    _note(run, 'override', 'Reopened by an admin to rerun %s%s. Reason: %s'
+          % (what, (' (+$%.2f budget)' % add) if add else '', reason), agent_key='sdva_control', actor=admin)
+    _audit('sdva_run_reopened', admin, run, mode=mode, reason=reason, add_budget_usd=add, next_test=chosen)
+    spawn(run.id)
+    return get_run(run.id)
 
 
 # ---------------------------------------------------------------------------
@@ -2543,6 +2652,10 @@ def snapshot(run) -> dict:
         'listing': ({'id': listing.id, 'visibility': listing.visibility, 'status': listing.status,
                      'price_cents': listing.price_cents, 'price': money(listing.price_cents),
                      'stake_pct': listing.stake_pct, 'tier': listing.evidence_tier} if listing else None),
+        'tier_report': tier_report(run),
+        'methods': [{'key': m, 'label': METHOD_LABELS[m]} for m in METHOD_COST_ORDER if m in _cfg('sdva_methods')],
+        'max_extra_budget': float(_cfg('sdva_budget_usd')),
+        'reopenable': run.status == 'incomplete' and venture is not None and venture.owner_user_id is None,
         'page': ({'slug': page.slug, 'status': page.status, 'name_check': page.name_check,
                   'logo': bool(logo_file(page)), 'logo_v': int(page.updated_at.timestamp()) if page.updated_at else 0,
                   'owned_by_simisi': owned_by_simisi(page)} if page else None),

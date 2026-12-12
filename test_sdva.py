@@ -215,6 +215,7 @@ def run_all(app, db):
     publish_and_labels(ctx)
     sale(ctx)
     pivot_kill_and_rediscovery(ctx)
+    reopen_incomplete(ctx)
     budget_exhaustion(ctx)
     controls_and_purge(ctx)
     human_unchanged(ctx)
@@ -696,6 +697,82 @@ def pivot_kill_and_rediscovery(ctx):
     from app.models.sdva import SdvaRun as R
     check('explore/exploit: the area is recorded with its mode', all(
         r.area_mode in ('chosen', 'explore', 'exploit') for r in R.query.filter(R.area.isnot(None))))
+
+
+def reopen_incomplete(ctx):
+    db, ss, fake = ctx.db, ctx.ss, ctx.fake
+    from app.services import sdva_config as sc
+    from app.models.sdva import SdvaApproval, SdvaKillRule
+    print('\n10b. An Incomplete run can be reopened to gather evidence')
+    sc.set('sdva_early_signal_sample', 15, ctx.admin.id)        # a pass on 5 no longer reaches Early signal
+    fake.ideas = [{'title': 'Shelf Scout', 'one_liner': 'Shelf gap alerts for corner shops',
+                   'problem': 'Corner shops find empty shelves too late.', 'customer': 'Shop owners', 'score': 70}]
+    run = ss.get_run(ss.start(ctx.admin).id)
+    ap = SdvaApproval.query.filter_by(sdva_run_id=run.id, status='pending').first()
+    ss.decide(ap, True, ctx.admin)
+    rule = db.session.get(SdvaKillRule, ap.kill_rule_id)
+    for i in range(5):
+        if i < 3:
+            ss.landing_signup(rule, 'ri-%d' % i, 'ri%d@example.com' % i)
+        else:
+            ss.landing_visit(rule, 'ri-%d' % i)
+    run = ss.get_run(run.id)
+    # the run moved on to test the next assumption; stop it there as the live run stopped
+    for p in SdvaApproval.query.filter_by(sdva_run_id=run.id, status='pending'):
+        p.status = 'void'
+    db.session.commit()
+    ss._finish(run, 'incomplete', 'incomplete', 'Not enough evidence to publish (tier: Assumptions only).')
+    rep = ss.tier_report(run)
+    first = rep['assumptions'][0]
+    check('tier report: says why a passed test did not reach Early signal',
+          rep['tier'] == 'assumptions' and not rep['rules'][0]['met'] and
+          '#%d passed on 5; the sample needs at least 15.' % first['rank'] in rep['rules'][0]['why'],
+          rep['rules'][0]['why'])
+    snap = ctx.client.get('/admin/sdva/api/run/%s' % run.id).get_json()
+    check('snapshot: tier report, allowed methods and reopenable', snap['reopenable'] and snap['tier_report']
+          and snap['methods'])
+    r = ctx.client.post('/admin/sdva/api/run/%s/reopen' % run.id, json={'mode': 'verdict', 'reason': ''})
+    check('reopen needs a reason', r.status_code == 400)
+    r = ctx.client.post('/admin/sdva/api/run/%s/reopen' % run.id, json={'mode': 'test', 'reason': 'More data',
+                        'assumption_id': first['id'], 'method': 'telepathy'})
+    check('reopen refuses a method that is not allowed', r.status_code == 400)
+    r = ctx.client.post('/admin/sdva/api/run/%s/reopen' % run.id, json={'mode': 'verdict', 'reason': 'Recheck'})
+    run = ss.get_run(run.id)
+    check('re-check the verdict under the same settings: still Incomplete, and logged',
+          r.status_code == 200 and run.status == 'incomplete' and
+          any('Reopened by an admin' in (e['summary'] or '') for e in r.get_json()['snapshot']['events']),
+          (r.status_code, run.status))
+    sc.set('sdva_early_signal_sample', 5, ctx.admin.id)
+    r = ctx.client.post('/admin/sdva/api/run/%s/reopen' % run.id, json={'mode': 'verdict',
+                        'reason': 'Early-signal sample lowered to 5'})
+    run = ss.get_run(run.id)
+    pub = SdvaApproval.query.filter_by(sdva_run_id=run.id, kind='publish', status='pending').first()
+    check('after the settings change the re-checked verdict is Persevere and the publish gate opens',
+          r.status_code == 200 and run.evidence_tier == 'early_signal' and run.verdict == 'persevere'
+          and run.status == 'awaiting_approval' and pub is not None,
+          (run.evidence_tier, run.verdict, run.status))
+    r = ctx.client.post('/admin/sdva/api/run/%s/reopen' % run.id, json={'mode': 'verdict', 'reason': 'x'})
+    check('only an Incomplete run can be reopened', r.status_code >= 400)
+    pub.status = 'void'
+    db.session.commit()
+    ss._finish(run, 'incomplete', 'incomplete', 'stopped for the next check')
+    run.spent_usd = run.budget_usd
+    db.session.commit()
+    r = ctx.client.post('/admin/sdva/api/run/%s/reopen' % run.id, json={'mode': 'test', 'reason': 'More data',
+                        'assumption_id': first['id'], 'method': 'landing_page'})
+    check('a spent budget needs extra budget to rerun', r.status_code == 400 and 'budget' in r.get_json()['message'])
+    spent_before = float(run.spent_usd)
+    r = ctx.client.post('/admin/sdva/api/run/%s/reopen' % run.id, json={'mode': 'test', 'reason': 'Bigger sample',
+                        'assumption_id': first['id'], 'method': 'landing_page', 'add_budget_usd': '2'})
+    run = ss.get_run(run.id)
+    ap2 = SdvaApproval.query.filter_by(sdva_run_id=run.id, status='pending').first()
+    rule2 = db.session.get(SdvaKillRule, ap2.kill_rule_id) if ap2 else None
+    check('run another test: the chosen assumption and method are designed and wait for approval; budget raised',
+          r.status_code == 200 and run.status == 'awaiting_approval' and rule2 is not None and
+          rule2.assumption_id == first['id'] and rule2.method == 'landing_page' and
+          abs(float(run.budget_usd) - (spent_before + 2)) < 1e-6 and 'next_test' not in (run.discovery or {}),
+          (r.status_code, run.status, getattr(rule2, 'method', None), r.data[:200]))
+    ss.cancel(run, ctx.admin)
 
 
 def budget_exhaustion(ctx):

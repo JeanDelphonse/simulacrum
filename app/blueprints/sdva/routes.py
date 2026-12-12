@@ -220,6 +220,9 @@ def api_control(run_id, action):
             ss.regenerate_logo(run, current_user)
         elif action == 'financial_model':
             ss.add_financial_model(run, current_user)
+        elif action == 'reopen':
+            ss.reopen(run, current_user, d.get('mode'), d.get('reason'), assumption_id=d.get('assumption_id'),
+                      method=d.get('method'), add_budget_usd=d.get('add_budget_usd'))
         else:
             abort(404)
         return jsonify({'ok': True, 'snapshot': ss.snapshot(ss.get_run(run_id))})

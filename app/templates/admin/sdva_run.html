@@ -31,6 +31,12 @@
 .sr-table th, .sr-table td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
 .sr-ident { display: flex; gap: .9rem; align-items: flex-start; }
 .sr-logo { width: 56px; height: 56px; border-radius: 12px; flex: none; margin-top: .2rem; }
+.sr-tier { margin-top: .6rem; font-size: 13px; }
+.sr-tier ul { list-style: none; padding: 0; margin: .3rem 0 0; display: grid; gap: .3rem; }
+.sr-tier li { line-height: 1.45; }
+.sr-tier .ok { color: var(--teal-ink); font-weight: 600; } .sr-tier .no { color: #b42318; font-weight: 600; }
+.sr-modes { border: 0; padding: 0; margin: 0; display: grid; gap: .3rem; }
+.sr-modes label { display: flex; gap: .45rem; align-items: flex-start; }
 .sr-work { margin-top: .8rem; }
 .sr-prog { height: 10px; border-radius: 999px; background: var(--alt); overflow: hidden; }
 .sr-prog > i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--gold, #c9a227); transition: width .6s ease; }
@@ -82,6 +88,27 @@
       <div class="sr-bar" id="srBar" role="meter" aria-label="Budget used" aria-valuemin="0" aria-valuemax="100"><i></i><b></b></div>
     </div>
     <p class="fa-note" id="srVerdict"></p>
+    <div class="sr-tier" id="srTierWhy"></div>
+  </section>
+  <section class="fa-card" id="srReopenCard" aria-labelledby="h-reopen" hidden>
+    <h2 id="h-reopen">Rerun to gather evidence</h2>
+    <p class="fa-note" style="margin-top:0">This run ended without enough evidence to publish. Rerun the evidence
+      sections: earlier documents and evidence stay, and every step still needs your approval.</p>
+    <form class="sr-form" id="srReopen">
+      <fieldset class="sr-modes"><legend class="fa-lbl">What to rerun</legend>
+        <label><input type="radio" name="mode" value="test" checked> Run another test: design it, approve it, run it, then the verdict and the publish gate</label>
+        <label><input type="radio" name="mode" value="verdict"> Re-check the verdict from the evidence already recorded (after a settings change)</label>
+      </fieldset>
+      <div class="fa-row" id="srReopenTest">
+        <label style="flex:2">Assumption <select name="assumption_id" id="srReAss"></select></label>
+        <label style="flex:1">Method <select name="method" id="srReMethod"></select></label>
+      </div>
+      <div class="fa-row">
+        <label>Extra budget (USD) <input type="number" name="add_budget_usd" min="0" step="0.5" value="0" id="srReBudget"></label>
+        <label style="flex:1">Reason (required, logged) <input type="text" name="reason" required maxlength="1000"></label>
+      </div>
+      <div class="fa-row"><button class="btn primary" type="submit">Reopen and rerun</button><span class="fa-msg" role="status"></span></div>
+    </form>
   </section>
 
   <div class="sr-grid">
@@ -384,7 +411,30 @@
       (d.candidates || []).map(function (c, i) { return '<li' + (i === d.picked ? ' style="font-weight:600"' : '') + '>' + esc(c.title) + ' <small>(' + c.score + ')</small></li>'; }).join('') + '</ol>' +
       ((d.skipped || []).length ? '<p class="fa-note">Skipped as close to earlier ideas: ' + d.skipped.map(function (s) { return esc(s.title) + ' ~ ' + esc(s.similar_to); }).join('; ') + '</p>' : '')) : '<p class="fa-note">Not yet.</p>';
   }
-  function renderAll() { renderState(snap.run); renderSide(); renderApprovals(); renderRules(); renderEvidence(); appendEvents(snap.events); }
+  function renderTier() {
+    var t = snap.tier_report; if (!t) { $('srTierWhy').innerHTML = ''; return; }
+    $('srTierWhy').innerHTML = '<b>Why this tier</b> (publishing needs ' + esc(t.needed_label) + ')<ul>' +
+      t.rules.map(function (r) {
+        return '<li><span class="' + (r.met ? 'ok">\u2713 ' : 'no">\u2717 ') + esc(r.label) + '</span>: ' + esc(r.rule) +
+          '<br><small>' + esc(r.why) + '</small></li>';
+      }).join('') + '</ul>';
+  }
+  function renderReopen() {
+    var card = $('srReopenCard'); card.hidden = !snap.reopenable;
+    if (!snap.reopenable) return;
+    var t = snap.tier_report || {assumptions: []}, sel = $('srReAss'), keep = sel.value;
+    var pick = (t.assumptions.filter(function (x) { return x.top && !(x.status === 'passed'); })[0] || t.assumptions[0] || {}).id;
+    sel.innerHTML = t.assumptions.map(function (x) {
+      return '<option value="' + esc(x.id) + '">#' + x.rank + (x.top ? ' (top)' : '') + ' · ' + esc(x.status) +
+        ' · sample ' + x.sample + ' — ' + esc(x.statement.slice(0, 90)) + '</option>';
+    }).join('');
+    sel.value = keep || pick || '';
+    var ms = $('srReMethod'), mk = ms.value;
+    ms.innerHTML = (snap.methods || []).map(function (m) { return '<option value="' + esc(m.key) + '">' + esc(m.label) + '</option>'; }).join('');
+    if (mk) ms.value = mk;
+    $('srReBudget').max = snap.max_extra_budget;
+  }
+  function renderAll() { renderState(snap.run); renderSide(); renderApprovals(); renderRules(); renderEvidence(); renderTier(); renderReopen(); appendEvents(snap.events); }
   function refresh() {
     clearTimeout(refreshT);
     refreshT = setTimeout(function () {
@@ -397,6 +447,15 @@
     if (a === 'financial_model' && !confirm('Draft a financial model for this venture? One model call, inside the run budget.')) return;
     if (a === 'cancel') { var why = prompt('Cancel this run? Give a reason (optional).'); if (why === null) return; body.reason = why; }
     act('/admin/sdva/api/run/' + RUN + '/' + a, body);
+  });
+  $('srReopen').addEventListener('change', function (e) {
+    if (e.target.name === 'mode') $('srReopenTest').hidden = e.target.value !== 'test';
+  });
+  $('srReopen').addEventListener('submit', function (e) {
+    e.preventDefault(); var f = e.target, v = formVals(f);
+    v.mode = (f.querySelector('input[name=mode]:checked') || {}).value;
+    if (!confirm(v.mode === 'test' ? 'Reopen this run and design a new test?' : 'Reopen this run and re-check the verdict?')) return;
+    act('/admin/sdva/api/run/' + RUN + '/reopen', v, f.querySelector('.fa-msg'));
   });
   $('srVerdictForm').addEventListener('submit', function (e) {
     e.preventDefault(); var f = e.target;
