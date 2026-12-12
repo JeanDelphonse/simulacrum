@@ -122,6 +122,24 @@ def admin_preview(run_id):
     return resp, status
 
 
+@sdva_bp.route('/admin/sdva/run/<run_id>/logo')
+@admin_only
+def admin_logo(run_id):
+    """The venture's logo for the run page, published or not: admins only."""
+    import os
+    from flask import send_file
+    from app.models.founder import StartupPage
+    from app.services import sdva_service as ss
+    run = _run_or_404(run_id)
+    page = StartupPage.query.filter_by(venture_id=run.venture_id).first() if run.venture_id else None
+    path = ss.logo_file(page)
+    if not path:
+        abort(404)
+    resp = send_file(os.path.abspath(path), mimetype='image/png')
+    resp.headers['Cache-Control'] = 'private, no-cache'
+    return resp
+
+
 # ---------------------------------------------------------------------------
 # Admin API
 # ---------------------------------------------------------------------------
@@ -198,6 +216,8 @@ def api_control(run_id, action):
                 raise ss.SdvaError('This test is already closed.')
         elif action == 'verdict':
             ss.override_verdict(run, current_user, d.get('verdict'), d.get('reason'))
+        elif action == 'logo':
+            ss.regenerate_logo(run, current_user)
         else:
             abort(404)
         return jsonify({'ok': True, 'snapshot': ss.snapshot(ss.get_run(run_id))})

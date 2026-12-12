@@ -1664,6 +1664,11 @@ def _step_publish(run) -> bool:
     _fill_page(run, page)
     sps.run_name_check(page)
     db.session.commit()
+    try:
+        ensure_logo(page)
+    except Exception as exc:                 # a logo never blocks publishing
+        db.session.rollback()
+        logger.warning('sdva logo not generated for %s: %s', page.id, exc)
     ap = SdvaApproval(sdva_run_id=run.id, kind='publish', status='pending', created_at=_now(),
                       payload={'name': page.name, 'slug': page.slug, 'tier': run.evidence_tier,
                                'visibility': 'listed', 'price_cents': int(_cfg('sdva_default_price_cents')),
@@ -1674,6 +1679,69 @@ def _step_publish(run) -> bool:
     _note(run, 'gate', 'Approval needed: publish "%s" (%s) at /startup/%s.'
           % (page.name, TIER_LABELS[run.evidence_tier], page.slug), agent_key='sdva_gate', approval_id=ap.id)
     return False
+
+
+LOGO_DIR = 'startup_logos'
+
+
+def logo_file(page):
+    """Absolute path of the page's logo file, or None."""
+    import os
+    from flask import current_app
+    if page is None or not page.logo_path:
+        return None
+    path = os.path.join(current_app.config.get('UPLOAD_FOLDER', 'uploads'), page.logo_path)
+    return path if os.path.isfile(path) else None
+
+
+def ensure_logo(page, variant: int = 0, force: bool = False, actor=None) -> bool:
+    """Give an SDVA page SimiSI still owns a generated logo. Never touches a
+    logo once the venture is sold (the buyer's own upload may be there), and
+    keeps an existing logo unless ``force``. True when a logo was written."""
+    import os
+    from flask import current_app
+    from app.services import venture_logo
+    if page is None or not owned_by_simisi(page):
+        return False
+    if page.logo_path and logo_file(page) and not force:
+        return False
+    root = current_app.config.get('UPLOAD_FOLDER', 'uploads')
+    os.makedirs(os.path.join(root, LOGO_DIR), exist_ok=True)
+    rel = '%s/%s.png' % (LOGO_DIR, page.id)
+    with open(os.path.join(root, rel), 'wb') as fh:
+        fh.write(venture_logo.render(page.name or '', variant))
+    page.logo_path, page.updated_at = rel, _now()
+    from app.services import startup_page_service as sps
+    sps._log(page, 'logo', 'Logo generated (SDVA, design %s)' % venture_logo.design(page.name or '', variant)['motif'],
+             actor)
+    _db().session.commit()
+    return True
+
+
+def regenerate_logo(run, admin) -> None:
+    from app.services import startup_page_service as sps
+    venture = venture_of(run)
+    if venture is None:
+        raise SdvaError('This run has no venture yet.')
+    page = sps.ensure_page(venture)
+    if not owned_by_simisi(page):
+        raise SdvaError('This venture has been sold; its logo belongs to the buyer.')
+    ensure_logo(page, variant=1 + secrets.randbelow(10000), force=True, actor=admin)
+    _note(run, 'decision', 'New logo generated for "%s".' % page.name, agent_key='sdva_logo', actor=admin)
+
+
+def backfill_logos() -> int:
+    """Cron: a logo for every SDVA page SimiSI owns that has none."""
+    from app.models.founder import StartupPage
+    n = 0
+    for page in StartupPage.query.filter(StartupPage.origin == 'sdva').all():
+        try:
+            if ensure_logo(page):
+                n += 1
+        except Exception as exc:
+            _db().session.rollback()
+            logger.warning('sdva logo backfill failed for page %s: %s', page.id, exc)
+    return n
 
 
 def do_publish(run, admin, visibility: str = 'listed', price_cents=None, stake_pct=None, name: str = None):
@@ -2240,7 +2308,9 @@ def snapshot(run) -> dict:
         'listing': ({'id': listing.id, 'visibility': listing.visibility, 'status': listing.status,
                      'price_cents': listing.price_cents, 'price': money(listing.price_cents),
                      'stake_pct': listing.stake_pct, 'tier': listing.evidence_tier} if listing else None),
-        'page': ({'slug': page.slug, 'status': page.status, 'name_check': page.name_check} if page else None),
+        'page': ({'slug': page.slug, 'status': page.status, 'name_check': page.name_check,
+                  'logo': bool(logo_file(page)), 'logo_v': int(page.updated_at.timestamp()) if page.updated_at else 0,
+                  'owned_by_simisi': owned_by_simisi(page)} if page else None),
     }
 
 

@@ -28,7 +28,7 @@ sys.path.insert(0, ROOT)
 PASS, FAIL = [], []
 
 NEW_PY = ['app/models/sdva.py', 'app/services/sdva_service.py', 'app/services/sdva_config.py',
-          'app/blueprints/sdva/__init__.py', 'app/blueprints/sdva/routes.py']
+          'app/blueprints/sdva/__init__.py', 'app/blueprints/sdva/routes.py', 'app/services/venture_logo.py']
 SDVA_TABLES = ('sdva_run', 'sdva_step_log', 'sdva_assumption', 'sdva_kill_rule', 'sdva_evidence', 'sdva_approval',
                'sdva_listing', 'sdva_transfer', 'sdva_test_event')
 
@@ -143,8 +143,9 @@ def main():
     from app import create_app
     from app.extensions import db
     app = create_app('testing')
+    import tempfile
     app.config.update(SQLALCHEMY_DATABASE_URI='sqlite:///:memory:', WTF_CSRF_ENABLED=False, SERVER_NAME='simisi.test',
-                      STRIPE_SECRET_KEY='sk_test_x')
+                      STRIPE_SECRET_KEY='sk_test_x', UPLOAD_FOLDER=tempfile.mkdtemp(prefix='sdva_test_'))
     with app.app_context():
         db.create_all()
         run_all(app, db)
@@ -463,8 +464,31 @@ def publish_and_labels(ctx):
           run.status == 'published' and listing.price_cents == 150000 and listing.stake_pct == 12.5)
     check('every story field is marked as stated, not evidenced',
           {'problem', 'customer', 'solution'} <= set(page.founder_stated or []))
+    from PIL import Image
+    path = ss.logo_file(page)
+    img = Image.open(path) if path else None
+    check('a logo is generated at the publish step: a 512px PNG under startup_logos',
+          img is not None and img.size == (512, 512) and page.logo_path == 'startup_logos/%s.png' % page.id)
+    first = open(path, 'rb').read()
+    check('the same name always gets the same design', ctx.ss and __import__('app.services.venture_logo',
+          fromlist=['render']).render(page.name) == first)
+    r = ctx.client.get('/admin/sdva/run/%s/logo' % run.id)
+    check('admins see the logo on the run page', r.status_code == 200 and r.mimetype == 'image/png')
+    r = ctx.client.post('/admin/sdva/api/run/%s/logo' % run.id, json={})
+    check('"New logo" draws another design and keeps the same file',
+          r.status_code == 200 and r.get_json()['snapshot']['page']['logo'] and open(path, 'rb').read() != first
+          and db.session.get(StartupPage, page.id).logo_path == page.logo_path, r.data[:200])
+    check('an existing logo is kept (no silent overwrite)', ss.ensure_logo(page) is False)
+    keep_logo = open(path, 'rb').read()
+    page.logo_path = None
+    db.session.commit()
+    check('cron backfill gives a logo to a published SDVA venture that has none (the ventures already live)',
+          ss.backfill_logos() == 1 and db.session.get(StartupPage, page.id).logo_path and ss.backfill_logos() == 0)
+    open(path, 'wb').write(keep_logo)
     ctx.login(None)
     body = ctx.client.get('/startups').get_data(as_text=True)
+    check('/startups card shows the logo instead of the initial',
+          '/startup/%s/logo' % page.slug in body and ctx.client.get('/startup/%s/logo' % page.slug).status_code == 200)
     check('/startups card: SDVA badge, Founder: SimiSI, tier, for sale with price and stake',
           'SDVA venture' in body and 'Founder: SimiSI' in body and 'Evidence: Early signal' in body
           and '$1,500' in body and '12.5%' in body)
@@ -554,6 +578,13 @@ def sale(ctx):
           VentureMember.query.filter_by(venture_id=v.id, user_id=ctx.buyer.id, role='owner').count() == 1 and
           DecisionRight.query.filter_by(venture_id=v.id).count() == len(DecisionRight.DECISION_TYPES))
     check('listing marked Sold', listing.status == 'sold' and listing.sold_at is not None)
+    pg_sold = db.session.get(__import__('app.models.founder', fromlist=['StartupPage']).StartupPage, ctx.page.id)
+    before = open(ss.logo_file(pg_sold), 'rb').read()
+    ctx.login(ctx.admin.id)
+    r = ctx.client.post('/admin/sdva/api/run/%s/logo' % ctx.run.id, json={})
+    check('after sale the logo belongs to the buyer: no regenerate, no overwrite, no backfill',
+          r.status_code >= 400 and ss.ensure_logo(pg_sold, force=True) is False and ss.backfill_logos() == 0
+          and open(ss.logo_file(pg_sold), 'rb').read() == before, r.status_code)
     from app.models.founder import StartupPage
     from app.services import startup_page_service as sps
     pg = db.session.get(StartupPage, ctx.page.id)

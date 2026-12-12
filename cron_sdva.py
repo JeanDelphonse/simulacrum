@@ -57,7 +57,8 @@ def main():
         ss.RUN_INLINE = True        # continue runs in this process, not in threads it would not wait for
         for label, fn in (('closed landing tests', ss.close_expired_tests),
                           ('resumed runs', ss.resume_stale),
-                          ('purged personal data rows', ss.purge_personal_data)):
+                          ('purged personal data rows', ss.purge_personal_data),
+                          ('generated logos', ss.backfill_logos)):
             try:
                 n = fn()
                 if n:

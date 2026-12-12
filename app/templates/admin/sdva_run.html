@@ -29,6 +29,8 @@
 .sr-strike { text-decoration: line-through; opacity: .6; }
 .sr-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .sr-table th, .sr-table td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.sr-ident { display: flex; gap: .9rem; align-items: flex-start; }
+.sr-logo { width: 56px; height: 56px; border-radius: 12px; flex: none; margin-top: .2rem; }
 .sr-work { margin-top: .8rem; }
 .sr-prog { height: 10px; border-radius: 999px; background: var(--alt); overflow: hidden; }
 .sr-prog > i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--gold, #c9a227); transition: width .6s ease; }
@@ -57,9 +59,12 @@
   {{ admin_subnav('sdva') }}
   <p class="fa-note" style="margin:0 0 .4rem"><a href="{{ url_for('sdva.admin_page') }}">SDVA</a> › Run {{ run.id }}</p>
   <div class="fa-head">
-    <div>
+    <div class="sr-ident">
+      <img class="sr-logo" id="srLogo" alt="" width="56" height="56" hidden>
+      <div>
       <h1 id="srTitle">{{ run.idea_title or 'Discovering an idea…' }}</h1>
       <p class="fa-sub" id="srSummary"></p>
+      </div>
     </div>
     <div class="fa-row" id="srControls"></div>
   </div>
@@ -141,6 +146,13 @@
     if (st.status === 'paused') c.push('<button class="btn primary" data-a="resume">Resume</button>');
     if (['killed','incomplete','published','cancelled'].indexOf(st.status) < 0) c.push('<button class="btn" data-a="cancel">Cancel</button>');
     if (snap.page) c.push('<a class="btn" href="/admin/sdva/run/' + RUN + '/preview">Page preview</a>');
+    if (snap.page && snap.page.owned_by_simisi) c.push('<button class="btn" data-a="logo">' + (snap.page.logo ? 'New logo' : 'Generate logo') + '</button>');
+    var lg = $('srLogo');
+    if (snap.page && snap.page.logo) {
+      var src = '/admin/sdva/run/' + RUN + '/logo?v=' + snap.page.logo_v;
+      if (lg.getAttribute('src') !== src) lg.setAttribute('src', src);
+      lg.alt = 'Logo for ' + (st.idea_title || snap.run.idea_title || 'this venture'); lg.hidden = false;
+    } else lg.hidden = true;
     c.push('<a class="btn" href="/admin/observability">Observability</a>');
     $('srControls').innerHTML = c.join('');
     renderWork(st);
