@@ -218,6 +218,8 @@ def api_control(run_id, action):
             ss.override_verdict(run, current_user, d.get('verdict'), d.get('reason'))
         elif action == 'logo':
             ss.regenerate_logo(run, current_user)
+        elif action == 'financial_model':
+            ss.add_financial_model(run, current_user)
         else:
             abort(404)
         return jsonify({'ok': True, 'snapshot': ss.snapshot(ss.get_run(run_id))})

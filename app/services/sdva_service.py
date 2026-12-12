@@ -73,8 +73,9 @@ METHOD_COST_ORDER = ('landing_page', 'organic_post', 'interviews', 'outreach')  
 VERDICTS = ('kill', 'pivot', 'persevere')
 FORCES = (('customers', 'Customers'), ('competitors', 'Competitors'), ('suppliers', 'Suppliers and vendors'),
           ('government', 'Government'), ('global_environment', 'Global environment'))
-ARTIFACT_KINDS = (('startup_plan', 'Startup plan'), ('exec_summary', 'Executive summary'),
-                  ('ops_plan', 'Operations plan'), ('pitch_transcript', 'Pitch'))
+DRAFT_KINDS = (('startup_plan', 'Startup plan'), ('exec_summary', 'Executive summary'),
+               ('ops_plan', 'Operations plan'), ('pitch_transcript', 'Pitch'))
+ARTIFACT_KINDS = DRAFT_KINDS + (('financial_model', 'Financial model'),)
 ARTIFACT_HEADER = ('Hypothesis document drafted by SimiSI\'s Self-Directed Venture Agent. Every figure and claim '
                    'below is an assumption to be tested, not evidence.\n\n')
 PAGE_FIELDS = ('one_liner', 'problem', 'customer', 'solution', 'competition', 'why_now')
@@ -740,10 +741,10 @@ def _step_discover(run) -> bool:
 
 def _draft_tool(words: int) -> dict:
     props = {k: {'type': 'string', 'description': '%s, at most %d words.' % (label, words)}
-             for k, label in ARTIFACT_KINDS}
+             for k, label in DRAFT_KINDS}
     props['pitch_transcript']['description'] = 'A spoken two-minute pitch to an evaluator, at most %d words.' % words
     return {'name': 'draft_documents', 'description': 'The venture documents, as hypotheses.',
-            'input_schema': {'type': 'object', 'properties': props, 'required': [k for k, _l in ARTIFACT_KINDS]}}
+            'input_schema': {'type': 'object', 'properties': props, 'required': [k for k, _l in DRAFT_KINDS]}}
 
 
 def _cap_words(text: str, words: int) -> str:
@@ -769,17 +770,251 @@ def _step_draft(run) -> bool:
             'quotes, traction or results. Call draft_documents.'
             % (run.idea_title, run.idea_summary, run.idea_problem, run.idea_customer, run.area))
     out = call(run, 'draft', SYSTEM_BASE, user, _draft_tool(words),
-               max_tokens=min(16000, int(words * 4 * 1.5) + 400), what='Draft the four venture documents')
-    for kind, label in ARTIFACT_KINDS:
+               max_tokens=min(16000, int(words * 4 * 1.5) + 400), what='Draft the venture documents')
+    for kind, label in DRAFT_KINDS:
         text = _cap_words(out.get(kind) or '', words)
         if not text:
             continue
         art = fis._store(venture, kind, ARTIFACT_HEADER + text, None, filename='%s_sdva_v{version}.txt' % kind)
         log(run, 'artifact', '%s v%d drafted (%d words).' % (label, art.version, len(text.split())),
             data={'kind': kind, 'version': art.version, 'artifact_id': art.id, 'words': len(text.split())})
+    draft_financial_model(run, plan_text=out.get('startup_plan') or '')
     _goto(run, 'evaluate')
     _step_done(run, 'draft')
     return True
+
+
+# ---------------------------------------------------------------------------
+# 2b. Financial model: the model sets the assumptions, code does the maths
+# ---------------------------------------------------------------------------
+
+FIN_MONTHS = 36
+# driver -> (label, unit, min, max)
+FIN_DRIVERS = {
+    'arpa_month_usd': ('Revenue per paying customer per month', 'usd', 1.0, 100000.0),
+    'customers_month1': ('New paying customers in month 1', 'count', 0.0, 10000.0),
+    'new_customer_growth_pct': ('Monthly growth in new customers', 'pct', -10.0, 50.0),
+    'churn_pct_month': ('Monthly customer churn', 'pct', 0.0, 50.0),
+    'gross_margin_pct': ('Gross margin', 'pct', 0.0, 100.0),
+    'cac_usd': ('Cost to acquire one customer (CAC)', 'usd', 0.0, 100000.0),
+}
+FIN_SCENARIOS = (
+    ('Low', 'New-customer growth halved, churn up 50%, price down 20%',
+     {'new_customer_growth_pct': 0.5, 'churn_pct_month': 1.5, 'arpa_month_usd': 0.8}),
+    ('Base', 'The assumptions above', {}),
+    ('High', 'New-customer growth up 25%, churn down 25%, price up 10%',
+     {'new_customer_growth_pct': 1.25, 'churn_pct_month': 0.75, 'arpa_month_usd': 1.1}),
+)
+
+
+def _fin_tool() -> dict:
+    driver = lambda desc: {'type': 'object', 'properties': {  # noqa: E731
+        'value': {'type': 'number', 'description': desc},
+        'basis': {'type': 'string', 'description': 'Why this number: the reasoning or comparable it rests on. '
+                                                   'A hypothesis, never a claimed result.'}},
+        'required': ['value', 'basis']}
+    return {
+        'name': 'set_financial_assumptions',
+        'description': 'The assumptions behind a 36-month financial model. SimiSI computes the projection.',
+        'input_schema': {'type': 'object', 'properties': {
+            'pricing': {'type': 'string', 'description': 'How the venture charges, in one sentence '
+                                                         '(e.g. "per seat per month, billed monthly").'},
+            'arpa_month_usd': driver('Average revenue per paying customer per month, USD. For one-off or '
+                                     'annual pricing, the monthly equivalent.'),
+            'customers_month1': driver('New paying customers won in month 1.'),
+            'new_customer_growth_pct': driver('Monthly growth rate of new customers won, percent.'),
+            'churn_pct_month': driver('Share of paying customers lost each month, percent.'),
+            'gross_margin_pct': driver('Gross margin after direct costs (hosting, payment fees, delivery), percent.'),
+            'cac_usd': driver('Sales and marketing cost to win one paying customer, USD.'),
+            'fixed_costs': {'type': 'array', 'maxItems': 8, 'description': 'Monthly fixed costs (people, tools, '
+                            'legal, rent), each from the month it starts.',
+                            'items': {'type': 'object', 'properties': {
+                                'item': {'type': 'string'},
+                                'usd_month': {'type': 'number', 'minimum': 0},
+                                'start_month': {'type': 'integer', 'minimum': 1, 'maximum': FIN_MONTHS},
+                                'basis': {'type': 'string'}},
+                                'required': ['item', 'usd_month', 'start_month']}},
+            'risks': {'type': 'array', 'maxItems': 5, 'items': {'type': 'string'},
+                      'description': 'The assumptions the model is most sensitive to, and what would show '
+                                     'they are wrong.'},
+        }, 'required': ['pricing'] + list(FIN_DRIVERS) + ['fixed_costs', 'risks']},
+    }
+
+
+def _fin_num(v, lo, hi, default=0.0) -> float:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return default
+    return lo if x != x else max(lo, min(hi, x))      # NaN -> lo
+
+
+def fin_inputs(raw: dict) -> dict:
+    """Clean, clamped model inputs (values and their stated basis)."""
+    raw = raw if isinstance(raw, dict) else {}
+    out = {'pricing': _clean(raw.get('pricing'), 300), 'drivers': {}, 'fixed_costs': [], 'risks': []}
+    for key, (_label, _unit, lo, hi) in FIN_DRIVERS.items():
+        d = raw.get(key) if isinstance(raw.get(key), dict) else {'value': raw.get(key)}
+        out['drivers'][key] = {'value': _fin_num(d.get('value'), lo, hi, max(lo, 0.0)),
+                               'basis': _clean(d.get('basis'), 400)}
+    for c in (raw.get('fixed_costs') or [])[:8]:
+        if isinstance(c, dict) and _clean(c.get('item'), 120):
+            out['fixed_costs'].append({'item': _clean(c.get('item'), 120),
+                                       'usd_month': _fin_num(c.get('usd_month'), 0.0, 1000000.0),
+                                       'start_month': int(_fin_num(c.get('start_month'), 1, FIN_MONTHS, 1)),
+                                       'basis': _clean(c.get('basis'), 300)})
+    out['risks'] = [_clean(r, 300) for r in (raw.get('risks') or [])[:5] if _clean(r, 300)]
+    return out
+
+
+def fin_project(inputs: dict, mult: dict = None) -> list:
+    """Month-by-month projection. Cash starts at 0, so the lowest cumulative
+    cash is the funding the plan needs."""
+    v = {k: d['value'] * (mult or {}).get(k, 1.0) for k, d in inputs['drivers'].items()}
+    churn = min(1.0, max(0.0, v['churn_pct_month'] / 100.0))
+    growth = v['new_customer_growth_pct'] / 100.0
+    gm = min(1.0, max(0.0, v['gross_margin_pct'] / 100.0))
+    rows, customers, cash = [], 0.0, 0.0
+    for m in range(1, FIN_MONTHS + 1):
+        new = v['customers_month1'] * ((1 + growth) ** (m - 1))
+        customers = customers * (1 - churn) + new
+        revenue = customers * v['arpa_month_usd']
+        gross = revenue * gm
+        sm = new * v['cac_usd']
+        fixed = sum(c['usd_month'] for c in inputs['fixed_costs'] if c['start_month'] <= m)
+        net = gross - sm - fixed
+        cash += net
+        rows.append({'month': m, 'new': new, 'customers': customers, 'revenue': revenue, 'gross': gross,
+                     'sm': sm, 'fixed': fixed, 'net': net, 'cash': cash})
+    return rows
+
+
+def fin_summary(rows: list) -> dict:
+    be = next((r['month'] for r in rows if r['net'] >= 0 and r['revenue'] > 0), None)
+    return {'breakeven_month': be, 'funding_need': max(0.0, -min(r['cash'] for r in rows)),
+            'y3_revenue': sum(r['revenue'] for r in rows[24:36])}
+
+
+def _usd(x: float) -> str:
+    x = round(x)
+    return ('-$%s' if x < 0 else '$%s') % '{:,}'.format(abs(int(x)))
+
+
+def _fin_value(key: str, value: float) -> str:
+    unit = FIN_DRIVERS[key][1]
+    if unit == 'usd':
+        return '$%s' % ('{:,.2f}'.format(value) if value < 100 else '{:,}'.format(int(round(value))))
+    if unit == 'pct':
+        return '%g%%' % round(value, 2)
+    return '%g' % round(value, 1)
+
+
+def fin_markdown(name: str, inputs: dict) -> str:
+    """The financial model document: assumptions, annual summary, unit
+    economics, first 12 months and scenarios. All arithmetic is here."""
+    rows = fin_project(inputs)
+    base = fin_summary(rows)
+    d = {k: x['value'] for k, x in inputs['drivers'].items()}
+    gm = d['gross_margin_pct'] / 100.0
+    L = ['## %s: financial model' % name, '',
+         'A 36-month hypothesis model. SDVA chose the assumptions; SimiSI computed every figure from them. '
+         'Nothing here is a result: each number holds only if its assumption does.', '',
+         '**Pricing (assumption):** %s' % (inputs['pricing'] or 'not stated'), '',
+         '### Assumptions', '', '| Driver | Value | Basis (hypothesis) |', '|---|---|---|']
+    for key, (label, _u, _lo, _hi) in FIN_DRIVERS.items():
+        L.append('| %s | %s | %s |' % (label, _fin_value(key, d[key]), (inputs['drivers'][key]['basis'] or '—')
+                                       .replace('|', '/')))
+    for c in inputs['fixed_costs']:
+        L.append('| Fixed cost: %s (from month %d) | %s / month | %s |' % (
+            c['item'].replace('|', '/'), c['start_month'], _usd(c['usd_month']), (c['basis'] or '—').replace('|', '/')))
+    L += ['', '### Annual summary (base case)', '', '| | Year 1 | Year 2 | Year 3 |', '|---|---|---|---|']
+    years = [rows[i * 12:(i + 1) * 12] for i in range(3)]
+    line = lambda label, fn: L.append('| %s | %s |' % (label, ' | '.join(fn(y) for y in years)))  # noqa: E731
+    line('Paying customers at year end', lambda y: '{:,}'.format(int(round(y[-1]['customers']))))
+    line('Revenue', lambda y: _usd(sum(r['revenue'] for r in y)))
+    line('Gross profit', lambda y: _usd(sum(r['gross'] for r in y)))
+    line('Sales and marketing (CAC x new customers)', lambda y: _usd(sum(r['sm'] for r in y)))
+    line('Fixed costs', lambda y: _usd(sum(r['fixed'] for r in y)))
+    line('Net income (loss)', lambda y: _usd(sum(r['net'] for r in y)))
+    line('Cash at year end (from zero)', lambda y: _usd(y[-1]['cash']))
+    L += ['', '### Unit economics', '']
+    margin_month = d['arpa_month_usd'] * gm
+    churn = d['churn_pct_month'] / 100.0
+    if churn > 0:
+        ltv = margin_month / churn
+        L.append('- Lifetime value (gross margin per month / churn): **%s**' % _usd(ltv))
+        if d['cac_usd'] > 0:
+            L.append('- Lifetime value to CAC: **%.1f : 1** (3 : 1 or better is the usual bar)' % (ltv / d['cac_usd']))
+    else:
+        L.append('- Lifetime value: not computed (the model assumes no churn, which is itself a risk)')
+    if d['cac_usd'] > 0 and margin_month > 0:
+        L.append('- Months to earn back CAC: **%.1f**' % (d['cac_usd'] / margin_month))
+    L.append('- First month with a positive net result: **%s**' % ('month %d' % base['breakeven_month']
+                                                                 if base['breakeven_month'] else 'not within 36 months'))
+    L.append('- Funding needed (the lowest cash point in 36 months, starting from zero): **%s**'
+             % _usd(base['funding_need']))
+    L += ['', '### First 12 months (base case)', '',
+          '| Month | New customers | Paying customers | Revenue | Net | Cash |', '|---|---|---|---|---|---|']
+    for r in rows[:12]:
+        L.append('| %d | %s | %s | %s | %s | %s |' % (r['month'], '{:,.1f}'.format(r['new']),
+                                                    '{:,.1f}'.format(r['customers']), _usd(r['revenue']),
+                                                    _usd(r['net']), _usd(r['cash'])))
+    L += ['', '### Scenarios', '', '| Scenario | What changes | Year 3 revenue | Break-even | Funding needed |',
+          '|---|---|---|---|---|']
+    for label, what, mult in FIN_SCENARIOS:
+        sm = fin_summary(fin_project(inputs, mult))
+        L.append('| %s | %s | %s | %s | %s |' % (label, what, _usd(sm['y3_revenue']),
+                                               'month %d' % sm['breakeven_month'] if sm['breakeven_month']
+                                               else 'not within 36 months', _usd(sm['funding_need'])))
+    if inputs['risks']:
+        L += ['', '### What would change this model', ''] + ['- %s' % r for r in inputs['risks']]
+    return '\n'.join(L) + '\n'
+
+
+def add_financial_model(run, admin):
+    """Admin action for ventures drafted before the financial model existed."""
+    venture = venture_of(run)
+    if venture is None:
+        raise SdvaError('This run has no venture yet.')
+    if venture.owner_user_id is not None:
+        raise SdvaError('This venture has been sold; its documents belong to the buyer.')
+    if run.status == 'running':
+        raise SdvaError('Wait until the run stops at a gate or finishes.')
+    art = draft_financial_model(run, actor=admin)
+    _note(run, 'decision', 'Financial model v%d added by an admin.' % art.version, agent_key='sdva_draft', actor=admin)
+
+
+def draft_financial_model(run, plan_text: str = '', actor=None):
+    """One budgeted call for the assumptions, then the computed model, stored
+    as the venture's financial_model artifact. Returns the artifact."""
+    from app.services import founder_intake_service as fis
+    venture = venture_of(run)
+    if venture is None:
+        raise SdvaError('This run has no venture yet.')
+    if not plan_text:
+        from app.services import founder_evaluation_service as fes
+        from app.services.founder_intake_service import artifact_text
+        cur = {a.kind: a for a in fes.current_artifacts(venture)}
+        plan_text = artifact_text(cur['startup_plan']) if 'startup_plan' in cur else ''
+    user = ('Venture: %s\nOne line: %s\nCustomer (hypothesis): %s\nArea: %s\n\nStartup plan (hypothesis):\n%s\n\n'
+            'Set the assumptions for a 36-month financial model of this venture as a small team would run it. '
+            'Be conservative and specific: realistic prices for this customer, a modest start, churn and costs '
+            'a skeptical investor would accept. Give the basis for every number. Do not invent customers, '
+            'traction or results. Call set_financial_assumptions.'
+            % (run.idea_title, run.idea_summary, run.idea_customer, run.area, (plan_text or '')[:6000]))
+    out = call(run, 'draft', SYSTEM_BASE, user, _fin_tool(), max_tokens=2000,
+               what='Set the financial model assumptions')
+    inputs = fin_inputs(out)
+    text = fin_markdown(run.idea_title or venture.name, inputs)
+    art = fis._store(venture, 'financial_model', ARTIFACT_HEADER + text, None,
+                     filename='financial_model_sdva_v{version}.txt')
+    base = fin_summary(fin_project(inputs))
+    log(run, 'artifact', 'Financial model v%d computed: break-even %s, funding needed %s.'
+        % (art.version, 'month %d' % base['breakeven_month'] if base['breakeven_month'] else 'not within 36 months',
+           _usd(base['funding_need'])),
+        data={'kind': 'financial_model', 'version': art.version, 'artifact_id': art.id, 'inputs': inputs},
+        actor_user_id=getattr(actor, 'id', None))
+    return art
 
 
 # ---------------------------------------------------------------------------

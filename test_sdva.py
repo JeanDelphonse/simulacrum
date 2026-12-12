@@ -105,6 +105,17 @@ class FakeClaude(object):
             out = {k: 'Onboard Kit %s. Assumption: managers will pay 40 per hire. ' % k + 'word ' * 50
                       + '\n\n### Team needs\n- **Founder**: owns discovery\n- <script>x()</script>\n'
                    for k in ('startup_plan', 'exec_summary', 'ops_plan', 'pitch_transcript')}
+        elif tool == 'set_financial_assumptions':
+            out = {'pricing': 'Per new hire, billed monthly',
+                   'arpa_month_usd': {'value': 160, 'basis': '4 hires a month at 40 dollars'},
+                   'customers_month1': {'value': 2, 'basis': 'Founder-led sales'},
+                   'new_customer_growth_pct': {'value': 10, 'basis': 'Referrals'},
+                   'churn_pct_month': {'value': 4, 'basis': 'Small-firm software'},
+                   'gross_margin_pct': {'value': 85, 'basis': 'Templates, little delivery cost'},
+                   'cac_usd': {'value': 300, 'basis': 'Outbound email'},
+                   'fixed_costs': [{'item': 'Founder | salary', 'usd_month': 5000, 'start_month': 1, 'basis': 'Lean'}],
+                   'risks': ['Churn above 8% breaks the unit economics.']}
+            self.last_fin = out
         elif tool == 'rank_assumptions':
             out = {'assumptions': [
                 {'category': 'desirability', 'statement': 'Operations managers want ready-made onboarding packs',
@@ -302,12 +313,25 @@ def full_run(ctx):
     check('the venture is ownerless with status sdva (kept out of founder jobs)',
           v.owner_user_id is None and v.status == 'sdva' and v.track == 'sdva')
     arts = VentureArtifact.query.filter_by(venture_id=v.id, is_current=True).all()
-    check('four artifacts drafted', sorted(a.kind for a in arts) ==
-          ['exec_summary', 'ops_plan', 'pitch_transcript', 'startup_plan'])
+    check('five artifacts drafted, the financial model included', sorted(a.kind for a in arts) ==
+          ['exec_summary', 'financial_model', 'ops_plan', 'pitch_transcript', 'startup_plan'])
+    fm = next(a.text_content for a in arts if a.kind == 'financial_model')
+    check('the financial model has assumptions with their basis, annual summary, unit economics, months and scenarios',
+          all(h in fm for h in ('### Assumptions', '| $160 | 4 hires a month at 40 dollars |', '### Annual summary',
+                                '### Unit economics', '### First 12 months', '### Scenarios', '| Low |', '| High |',
+                                'Churn above 8%', 'Founder / salary')))
+    rows = ss.fin_project(ss.fin_inputs(fake.last_fin))
+    y1 = sum(r['revenue'] for r in rows[:12])
+    check('the model figures are computed, not written by the model (Year 1 revenue and cash match the maths)',
+          ss._usd(y1) in fm and ss._usd(rows[11]['cash']) in fm and rows[0]['customers'] == 2
+          and abs(rows[1]['customers'] - (2 * 0.96 + 2.2)) < 1e-9, (ss._usd(y1), ss._usd(rows[11]['cash'])))
+    check('bad model inputs are clamped, never crash',
+          ss.fin_inputs({'arpa_month_usd': 'abc', 'churn_pct_month': {'value': float('nan')}, 'fixed_costs': 'x',
+                         'new_customer_growth_pct': {'value': 900}})['drivers']['new_customer_growth_pct']['value'] == 50.0)
     check('every artifact says it is a hypothesis, not evidence',
           all(a.text_content.startswith('Hypothesis document drafted by SimiSI') for a in arts))
     check('the Founder Track evaluation ran (13 dimensions per artifact)',
-          fake.calls.count('evaluate_dimension') == 4 * 13, fake.calls.count('evaluate_dimension'))
+          fake.calls.count('evaluate_dimension') == 5 * 13, fake.calls.count('evaluate_dimension'))
     check('assumptions ranked by risk (importance x uncertainty)',
           [a.risk_rank for a in SdvaAssumption.query.filter_by(sdva_run_id=run.id)
            .order_by(SdvaAssumption.risk_rank)] == [1, 2, 3] and
@@ -346,7 +370,7 @@ def full_run(ctx):
     check('the live view renders with the snapshot', r.status_code == 200 and 'srSnap' in body and 'Onboard Kit' in body)
     snap = ctx.client.get('/admin/sdva/api/run/%s' % run.id).get_json()
     check('snapshot has budget, timeline, artifacts, evidence and approvals',
-          snap['run']['budget']['cap'] == 10.0 and len(snap['run']['timeline']) == 9 and len(snap['artifacts']) == 4
+          snap['run']['budget']['cap'] == 10.0 and len(snap['run']['timeline']) == 9 and len(snap['artifacts']) == 5
           and snap['approvals'] and snap['evidence'] == [])
     act = snap['run']['activity']
     check('activity: a run waiting on approval shows no live worker, with time since last log entry',
@@ -479,6 +503,13 @@ def publish_and_labels(ctx):
           r.status_code == 200 and r.get_json()['snapshot']['page']['logo'] and open(path, 'rb').read() != first
           and db.session.get(StartupPage, page.id).logo_path == page.logo_path, r.data[:200])
     check('an existing logo is kept (no silent overwrite)', ss.ensure_logo(page) is False)
+    from app.models.founder import VentureArtifact
+    VentureArtifact.query.filter_by(venture_id=page.venture_id, kind='financial_model').update({'is_current': False})
+    db.session.commit()
+    r = ctx.client.post('/admin/sdva/api/run/%s/financial_model' % run.id, json={})
+    kinds = [a['kind'] for a in (r.get_json() or {}).get('snapshot', {}).get('artifacts', [])]
+    check('admins can add a financial model to a venture drafted before it existed',
+          r.status_code == 200 and 'financial_model' in kinds, r.data[:200])
     keep_logo = open(path, 'rb').read()
     page.logo_path = None
     db.session.commit()
@@ -582,6 +613,8 @@ def sale(ctx):
     before = open(ss.logo_file(pg_sold), 'rb').read()
     ctx.login(ctx.admin.id)
     r = ctx.client.post('/admin/sdva/api/run/%s/logo' % ctx.run.id, json={})
+    r2 = ctx.client.post('/admin/sdva/api/run/%s/financial_model' % ctx.run.id, json={})
+    check('after sale no admin financial model either (the documents are the buyer\'s)', r2.status_code >= 400)
     check('after sale the logo belongs to the buyer: no regenerate, no overwrite, no backfill',
           r.status_code >= 400 and ss.ensure_logo(pg_sold, force=True) is False and ss.backfill_logos() == 0
           and open(ss.logo_file(pg_sold), 'rb').read() == before, r.status_code)

@@ -146,6 +146,9 @@
     if (st.status === 'paused') c.push('<button class="btn primary" data-a="resume">Resume</button>');
     if (['killed','incomplete','published','cancelled'].indexOf(st.status) < 0) c.push('<button class="btn" data-a="cancel">Cancel</button>');
     if (snap.page) c.push('<a class="btn" href="/admin/sdva/run/' + RUN + '/preview">Page preview</a>');
+    var kinds = (snap.artifacts || []).map(function (x) { return x.kind; });
+    if (kinds.indexOf('startup_plan') >= 0 && kinds.indexOf('financial_model') < 0 && st.status !== 'running'
+        && (!snap.page || snap.page.owned_by_simisi)) c.push('<button class="btn" data-a="financial_model">Draft financial model</button>');
     if (snap.page && snap.page.owned_by_simisi) c.push('<button class="btn" data-a="logo">' + (snap.page.logo ? 'New logo' : 'Generate logo') + '</button>');
     var lg = $('srLogo');
     if (snap.page && snap.page.logo) {
@@ -391,6 +394,7 @@
   $('srControls').addEventListener('click', function (e) {
     var a = e.target.getAttribute('data-a'); if (!a) return;
     var body = {};
+    if (a === 'financial_model' && !confirm('Draft a financial model for this venture? One model call, inside the run budget.')) return;
     if (a === 'cancel') { var why = prompt('Cancel this run? Give a reason (optional).'); if (why === null) return; body.reason = why; }
     act('/admin/sdva/api/run/' + RUN + '/' + a, body);
   });
