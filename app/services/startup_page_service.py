@@ -1252,13 +1252,46 @@ def directory_pages() -> list:
 
 
 ORIGINS = ('human', 'sdva')
+MARKET_SEP = ' > '
 
 
-def directory(stage_filter: str = None, origin_filter: str = None) -> dict:
+def market_in(location, market) -> bool:
+    """'United States > Texas > Austin' is in 'United States' and in 'United States > Texas'."""
+    if not location or not market:
+        return False
+    loc, m = location.lower(), market.lower()
+    return loc == m or loc.startswith(m + MARKET_SEP)
+
+
+def _market_options(locations: list) -> list:
+    """Every level of every market, broadest first, with how many ventures it holds:
+    [{'value': 'United States > Texas', 'label': 'Texas', 'full': 'Texas, United States', 'depth': 1, 'n': 2}]."""
+    counts, canon = {}, {}
+    for loc in locations:
+        parts = [p.strip() for p in loc.split('>') if p.strip()]
+        for i in range(len(parts)):
+            value = MARKET_SEP.join(parts[:i + 1])
+            key = value.lower()
+            canon.setdefault(key, value)
+            counts[key] = counts.get(key, 0) + 1
+    out = []
+    for key in sorted(counts, key=lambda k: [p.strip() for p in k.split('>')]):
+        value = canon[key]
+        parts = value.split(MARKET_SEP)
+        out.append({'value': value, 'label': parts[-1], 'full': ', '.join(reversed(parts)),
+                    'depth': len(parts) - 1, 'n': counts[key]})
+    return out
+
+
+def directory(stage_filter: str = None, origin_filter: str = None, market_filter: str = None) -> dict:
     """The directory grouped by stage, in ladder order (idea first). Cards carry
-    public facts only: never the ask, never a founder's contact details."""
+    public facts only: never the ask, never a founder's contact details.
+    market_filter keeps ventures designed for that market or a place inside it;
+    only SDVA ventures record a market, so it leaves founders' ventures out."""
     groups = {k: [] for k in STAGE_LABELS}
     other = []
+    origin_counts = {o: 0 for o in ORIGINS}
+    locations = []
     ladder = {n: t for (n, t, *_r) in _ladder()}
     for page in directory_pages():
         if not is_public(page):
@@ -1268,7 +1301,18 @@ def directory(stage_filter: str = None, origin_filter: str = None) -> dict:
         if stage_filter and stage != stage_filter:
             continue
         origin = getattr(page, 'origin', None) or 'human'
-        if origin_filter in ORIGINS and origin != origin_filter:
+        sdva_labels = None
+        if origin == 'sdva':
+            from app.services import sdva_service
+            sdva_labels = sdva_service.card_labels(page)
+        location = (sdva_labels or {}).get('location')
+        same_origin = origin_filter not in ORIGINS or origin == origin_filter
+        if same_origin and location:
+            locations.append(location)          # market choices ignore the market filter itself
+        if market_filter and not market_in(location, market_filter):
+            continue
+        origin_counts[origin if origin in origin_counts else 'human'] += 1
+        if not same_origin:
             continue
         rung = int(getattr(venture, 'rung', 1) or 1)
         metrics = [m for m in (page.traction or []) if m.get('show', True)][:2]
@@ -1277,10 +1321,7 @@ def directory(stage_filter: str = None, origin_filter: str = None) -> dict:
                 'stage': stage, 'stage_label': STAGE_LABELS.get(stage, ''),
                 'rung': rung, 'rung_label': ladder.get(rung, ''),
                 'metrics': metrics, 'one_liner_stated': 'one_liner' in set(page.founder_stated or []),
-                'sdva': None}
-        if origin == 'sdva':
-            from app.services import sdva_service
-            card['sdva'] = sdva_service.card_labels(page)
+                'sdva': sdva_labels}
         (groups[stage] if stage in groups else other).append(card)
     # Founders' ventures first, in published order; SDVA ventures after them, by evidence tier.
     for cards in list(groups.values()) + [other]:
@@ -1289,7 +1330,9 @@ def directory(stage_filter: str = None, origin_filter: str = None) -> dict:
     if other:
         out.append({'key': 'other', 'label': 'Stage not given', 'cards': other})
     return {'groups': out, 'total': sum(len(g['cards']) for g in out),
-            'counts': {k: len(groups[k]) for k in STAGE_LABELS}}
+            'counts': {k: len(groups[k]) for k in STAGE_LABELS},
+            'origin_counts': origin_counts,
+            'markets': _market_options(locations)}
 
 
 # ---------------------------------------------------------------------------

@@ -13,6 +13,7 @@ investor.py; it renders the same template with investor_view=True.
 from __future__ import annotations
 
 import os
+import re
 
 from flask import abort, current_app, jsonify, redirect, render_template, request, send_from_directory, url_for
 from flask_login import current_user
@@ -80,8 +81,15 @@ def directory():
     stage = stage if stage in sps.STAGE_LABELS else None
     origin = (request.args.get('origin') or '').strip().lower()
     origin = origin if origin in sps.ORIGINS else None
-    data = sps.directory(stage, origin)
-    totals = sps.directory(None, origin)['counts'] if stage else data['counts']
+    market = re.sub(r'\s+', ' ', (request.args.get('market') or '')).strip()[:250] or None
+    data = sps.directory(stage, origin, market)
+    if market and not any(m['value'].lower() == market.lower() for m in data['markets']):
+        market = None                       # unknown market: show everything rather than nothing
+        data = sps.directory(stage, origin)
+    elif market:
+        market = next(m['value'] for m in data['markets'] if m['value'].lower() == market.lower())
+    unfiltered = sps.directory(None, origin, market) if stage else data
+    totals = unfiltered['counts']
     try:
         from app.services import startup_access_service as sas
         price = sas.price_cents()
@@ -99,10 +107,12 @@ def directory():
                 c['unlock_open'] = c['has_access'] = False
     any_unlock = any(c['unlock_open'] for g in data['groups'] for c in g['cards'])
     from app.services import bio_seo, founder_config
-    any_sdva = any(c.get('sdva') for g in data['groups'] for c in g['cards']) or origin == 'sdva'
+    any_sdva = bool(sps.directory()['origin_counts']['sdva']) or origin == 'sdva'
+    market_label = next((m['full'] for m in data['markets'] if m['value'] == market), '')
     return render_template('startup/directory.html', data=data, stage=stage, stages=sps.STAGE_LABELS,
                            totals=totals, price_cents=price, any_unlock=any_unlock, origin=origin,
-                           any_sdva=any_sdva,
+                           any_sdva=any_sdva, market=market, market_label=market_label,
+                           origin_counts=data['origin_counts'],
                            refund_days=founder_config.get('fnd_refund_window_days'),
                            canonical_origin=bio_seo.canonical_origin(request.url_root))
 

@@ -536,6 +536,38 @@ def publish_and_labels(ctx):
           and '$1,500' in body and '12.5%' in body)
     body = ctx.client.get('/startups?origin=human').get_data(as_text=True)
     check('origin filter: founders only hides SDVA ventures', 'Onboard Kit' not in body)
+    check('filter bar: SDVA ventures filter with counts, shown on every view', all(
+        'SDVA ventures<span class="n">1</span>' in ctx.client.get(u).get_data(as_text=True)
+        for u in ('/startups', '/startups?origin=human', '/startups?stage=validated')))
+    body = ctx.client.get('/startups?origin=sdva').get_data(as_text=True)
+    check('SDVA ventures filter shows only SDVA ventures', 'Onboard Kit' in body and 'aria-current="page">SDVA ventures' in body)
+    from app.models.sdva import SdvaRun
+    from app.services import startup_page_service as sps
+    prun = SdvaRun.query.filter_by(venture_id=page.venture_id).first()
+    prun.location = 'United States > Texas > Austin'
+    db.session.commit()
+    body = ctx.client.get('/startups').get_data(as_text=True)
+    check('market filter lists every level with counts, broadest first',
+          'id="sdMarket"' in body and body.index('>United States (1)') < body.index('Texas (1)') < body.index('Austin (1)')
+          and 'value="United States &gt; Texas"' in body)
+    hit = ctx.client.get('/startups?market=united+states').get_data(as_text=True)
+    deep = ctx.client.get('/startups?market=United+States+%3E+Texas+%3E+Austin&origin=sdva').get_data(as_text=True)
+    miss = ctx.client.get('/startups?market=Canada').get_data(as_text=True)
+    check('a country includes its states and cities (case-insensitive); the note explains the filter',
+          'Onboard Kit' in hit and 'designed for <b>United States</b>' in hit and 'Clear market' in hit
+          and 'Onboard Kit' in deep and 'designed for <b>Austin, Texas, United States</b>' in deep)
+    check('an unknown market is ignored rather than emptying the page', 'Onboard Kit' in miss and 'Clear market' not in miss)
+    check('stage and origin links keep the chosen market', 'market=United+States' in hit)
+    check('market_in matches a level and below, never a sibling or a prefix of a word',
+          sps.market_in('United States > Texas > Austin', 'united states > texas')
+          and not sps.market_in('United States > Texas', 'United States > Texas > Austin')
+          and not sps.market_in('United Statesville', 'United States') and not sps.market_in(None, 'Canada'))
+    data = sps.directory(market_filter='Canada > Ontario')
+    check('a market with no ventures: none listed, founders\' ventures left out', data['total'] == 0)
+    prun.location = None
+    db.session.commit()
+    body = ctx.client.get('/startups').get_data(as_text=True)
+    check('no market filter when no listed venture has a market', 'id="sdMarket"' not in body)
     r = ctx.client.get('/startup/%s' % page.slug)
     body = r.get_data(as_text=True)
     check('page: labels, ledger with source, forces, roles, documents and the no-warranty disclaimer',

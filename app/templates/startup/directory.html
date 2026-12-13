@@ -62,11 +62,22 @@
     .sd-chip.sdva { background: #1d2a44; color: #e9c46a; border-color: #e9c46a; }
     .sd-chip.sale { border-color: #e9c46a; }
     .sd-sdva-by { margin: .35rem 0 0; font-size: .8rem; color: var(--mute); }
-    .sd-origin { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem 1.25rem; max-width: 1100px;
-                 margin: -1.25rem auto 2rem; padding: 0 1.5rem; font-size: .85rem; }
-    .sd-origin a { color: var(--mute); padding: .2rem 0; border-bottom: 2px solid transparent; }
+    .sd-filters { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .75rem 1.5rem;
+                  max-width: 1100px; margin: -1.25rem auto 1rem; padding: 0 1.5rem; font-size: .85rem; }
+    .sd-origin { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--line, #d9dde5); border-radius: 999px;
+                 padding: 3px; background: #fff; }
+    .sd-origin a { color: var(--mute); padding: .35rem .85rem; border-radius: 999px; white-space: nowrap; }
     .sd-origin a:hover { color: var(--ink); }
-    .sd-origin a.active { color: var(--ink); font-weight: 600; border-bottom-color: var(--gold); }
+    .sd-origin a.active { color: #fff; background: var(--ink); font-weight: 600; }
+    .sd-origin a.active.sdva { color: #e9c46a; background: #1d2a44; }
+    .sd-origin .n { opacity: .7; font-weight: 400; margin-left: .2rem; }
+    .sd-market { display: inline-flex; align-items: center; gap: .5rem; margin: 0; }
+    .sd-market label { color: var(--mute); }
+    .sd-market select { font: inherit; padding: .4rem 2rem .4rem .75rem; border: 1px solid var(--line, #d9dde5); border-radius: 999px;
+                        background: #fff; color: var(--ink); max-width: 18rem; }
+    .sd-market select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .sd-filter-note { max-width: 1100px; margin: 0 auto 2rem; padding: 0 1.5rem; text-align: center; font-size: .82rem; color: var(--mute); }
+    .sd-filter-note a { color: var(--ink); text-decoration: underline; }
     .sd-empty { text-align: center; padding: 3rem 1.5rem 4rem; color: var(--mute); max-width: 560px; margin: 0 auto; }
     .sd-empty p { margin: 0 0 1rem; }
   </style>
@@ -82,17 +93,36 @@
   </header>
 
   <nav class="sd-pills" aria-label="Filter by stage">
-    <a class="sd-pill{{ ' active' if not stage }}" href="{{ url_for('startup.directory', origin=origin) }}"{% if not stage %} aria-current="page"{% endif %}>All stages <span class="n">{{ totals.values()|sum }}</span></a>
+    <a class="sd-pill{{ ' active' if not stage }}" href="{{ url_for('startup.directory', origin=origin, market=market) }}"{% if not stage %} aria-current="page"{% endif %}>All stages <span class="n">{{ totals.values()|sum }}</span></a>
     {% for key, label in stages.items() %}
-    <a class="sd-pill{{ ' active' if stage == key }}" href="{{ url_for('startup.directory', stage=key, origin=origin) }}"{% if stage == key %} aria-current="page"{% endif %}>{{ label }} <span class="n">{{ totals.get(key, 0) }}</span></a>
+    <a class="sd-pill{{ ' active' if stage == key }}" href="{{ url_for('startup.directory', stage=key, origin=origin, market=market) }}"{% if stage == key %} aria-current="page"{% endif %}>{{ label }} <span class="n">{{ totals.get(key, 0) }}</span></a>
     {% endfor %}
   </nav>
-  {% if any_sdva %}
-  <nav class="sd-origin" aria-label="Filter by origin">
-    <a class="{{ 'active' if not origin }}" href="{{ url_for('startup.directory', stage=stage) }}"{% if not origin %} aria-current="page"{% endif %}>All ventures</a>
-    <a class="{{ 'active' if origin == 'human' }}" href="{{ url_for('startup.directory', stage=stage, origin='human') }}"{% if origin == 'human' %} aria-current="page"{% endif %}>Founders' ventures</a>
-    <a class="{{ 'active' if origin == 'sdva' }}" href="{{ url_for('startup.directory', stage=stage, origin='sdva') }}"{% if origin == 'sdva' %} aria-current="page"{% endif %}>SDVA ventures (for sale by SimiSI)</a>
-  </nav>
+  {% if any_sdva or data.markets %}
+  <div class="sd-filters">
+    {% if any_sdva %}
+    <nav class="sd-origin" aria-label="Filter by who started the venture">
+      <a class="{{ 'active' if not origin }}" href="{{ url_for('startup.directory', stage=stage, market=market) }}"{% if not origin %} aria-current="page"{% endif %}>All ventures<span class="n">{{ origin_counts.values()|sum }}</span></a>
+      <a class="{{ 'active' if origin == 'human' }}" href="{{ url_for('startup.directory', stage=stage, origin='human', market=market) }}"{% if origin == 'human' %} aria-current="page"{% endif %}>Founders' ventures<span class="n">{{ origin_counts.human }}</span></a>
+      <a class="sdva{{ ' active' if origin == 'sdva' }}" href="{{ url_for('startup.directory', stage=stage, origin='sdva', market=market) }}" title="Ventures originated by SimiSI's Self-Directed Venture Agent and offered for sale"{% if origin == 'sdva' %} aria-current="page"{% endif %}>SDVA ventures<span class="n">{{ origin_counts.sdva }}</span></a>
+    </nav>
+    {% endif %}
+    {% if data.markets %}
+    <form class="sd-market" method="get" action="{{ url_for('startup.directory') }}" id="sdMarketForm">
+      {% if stage %}<input type="hidden" name="stage" value="{{ stage }}">{% endif %}
+      {% if origin %}<input type="hidden" name="origin" value="{{ origin }}">{% endif %}
+      <label for="sdMarket">Market</label>
+      <select id="sdMarket" name="market">
+        <option value="">All markets</option>
+        {% for m in data.markets %}<option value="{{ m.value }}"{{ ' selected' if m.value == market }}>{{ ('&nbsp;&nbsp;&nbsp;' * m.depth)|safe }}{{ m.label }} ({{ m.n }})</option>{% endfor %}
+      </select>
+      <noscript><button class="sd-btn" type="submit">Apply</button></noscript>
+    </form>
+    <script>document.getElementById('sdMarket').addEventListener('change', function () { document.getElementById('sdMarketForm').submit(); });</script>
+    {% endif %}
+  </div>
+  {% if market %}<p class="sd-filter-note" role="status">Showing ventures designed for <b>{{ market_label }}</b>. Only SDVA ventures record a market, so founders' ventures are not shown. <a href="{{ url_for('startup.directory', stage=stage, origin=origin) }}">Clear market</a></p>
+  {% else %}<div style="height:1rem"></div>{% endif %}
   {% endif %}
 
   {% if data.groups %}
@@ -142,7 +172,10 @@
     {% endfor %}
   {% else %}
   <div class="sd-empty">
-    {% if stage %}
+    {% if market or origin %}
+    <p>No {{ (stages[stage] ~ ' ') if stage }}{{ 'SDVA ' if origin == 'sdva' else ('founder-led ' if origin == 'human') }}ventures{{ (' for ' ~ market_label) if market }} are listed right now.</p>
+    <a class="sd-btn" href="{{ url_for('startup.directory') }}">See all ventures</a>
+    {% elif stage %}
     <p>No {{ stages[stage] }} startups are listed yet.</p>
     <a class="sd-btn" href="{{ url_for('startup.directory') }}">See all stages</a>
     {% else %}

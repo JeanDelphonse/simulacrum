@@ -2359,6 +2359,7 @@ def card_labels(page):
     run = SdvaRun.query.filter_by(venture_id=page.venture_id).first()
     return {'sold': sold, 'badge': not sold, 'tier': listing.evidence_tier,
             'market': market_label(run.location) if run else '',
+            'location': (run.location if run else None) or None,
             'tier_label': TIER_LABELS.get(listing.evidence_tier, listing.evidence_tier),
             'tier_rank': TIER_RANK.get(listing.evidence_tier, 0),
             'price': money(listing.price_cents), 'stake_pct': '%g' % listing.stake_pct,
