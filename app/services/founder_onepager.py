@@ -45,6 +45,25 @@ def _body(ctx, field, empty='Not provided yet.') -> str:
                             _fs(s['founder_stated'] and s['text']))
 
 
+def _sdva_lines(page) -> list:
+    """SDVA labels for a venture SimiSI still owns (same as the page), else []."""
+    if getattr(page, 'origin', 'human') != 'sdva':
+        return []
+    try:
+        from app.services import sdva_service
+        if not sdva_service.owned_by_simisi(page):
+            return []
+        lab = sdva_service.page_labels(page) or {}
+        out = ['SDVA venture', 'Founder: SimiSI', 'Evidence: %s' % lab.get('tier_label', '')]
+        if lab.get('market'):
+            out.append('Market: %s' % lab['market'])
+        if lab.get('for_sale'):
+            out.append('For sale: %s, SimiSI equity stake %s%%' % (lab.get('price'), lab.get('stake_pct')))
+        return out
+    except Exception:
+        return []
+
+
 def build_html(page, investor: bool, access=None) -> str:
     """The one-pager as HTML (also used by the tests)."""
     from app.services import legal_text
@@ -67,6 +86,9 @@ def build_html(page, investor: bool, access=None) -> str:
         memo.append('Stage: %s' % ctx['stage_label'])
     memo.append('Evidence rung %d of 5' % ctx['rung'])
     out.append('<p class="memo">%s</p>' % ' · '.join(_e(m) for m in memo))
+    sdva = _sdva_lines(page)
+    if sdva:
+        out.append('<p class="memo">%s</p>' % ' · '.join(_e(m) for m in sdva))
 
     out.append('<h2>Problem</h2>' + _body(ctx, 'problem'))
     out.append('<h2>Customer</h2>' + _body(ctx, 'customer'))
@@ -107,6 +129,8 @@ def build_html(page, investor: bool, access=None) -> str:
                       _e('US$ {:,}'.format(int(amount)) if amount else 'Not stated'),
                       _e(ask.get('use_of_funds') or 'Not stated')))
     out.append('<p class="note">%s</p>' % _e(legal_text.get('startup_claims_note')))
+    if sdva:
+        out.append('<p class="note">%s</p>' % _e(legal_text.get('sdva_page_disclaimer')))
     if investor and ask:
         from app.services import startup_access_service as sas
         out.append('<p class="note">%s</p>' % _e(legal_text.get('investor_access_terms',

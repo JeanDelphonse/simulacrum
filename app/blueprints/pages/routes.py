@@ -324,7 +324,8 @@ def _get_recent_startups(limit: int = 8) -> list:
     """Startups listed in the investor directory (/startups), newest first, for
     the home page and /founder. Same gate as the directory: public startup pages
     on, page published and name-cleared, founders opted in. Public facts only.
-    Founders' ventures only: SDVA ventures (origin 'sdva') stay on /startups."""
+    Founders' ventures only: an SDVA venture SimiSI still owns stays on /startups;
+    once a founder buys it, it is theirs and shows here."""
     try:
         from app.services import founder_feature
         if not founder_feature.public_pages_enabled():
@@ -332,8 +333,12 @@ def _get_recent_startups(limit: int = 8) -> list:
         from app.services import startup_page_service as sps
         out = []
         for page in sps.directory_pages():
-            if not sps.is_public(page) or (getattr(page, 'origin', None) or 'human') == 'sdva':
+            if not sps.is_public(page):
                 continue
+            if getattr(page, 'origin', None) == 'sdva':
+                from app.services import sdva_service
+                if sdva_service.owned_by_simisi(page):
+                    continue
             stage = page.stage or getattr(sps._venture(page), 'stage', None)
             out.append({'slug': page.slug, 'name': page.name, 'logo': bool(page.logo_path),
                         'stage_label': sps.STAGE_LABELS.get(stage, '')})

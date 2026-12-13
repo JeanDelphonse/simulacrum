@@ -542,7 +542,7 @@ def publish_and_labels(ctx):
     body = ctx.client.get('/startups?origin=sdva').get_data(as_text=True)
     from app.blueprints.pages.routes import _get_recent_startups
     home, fpage = ctx.client.get('/'), ctx.client.get('/founder')
-    check('"Startups on SimiSI" on the home page and /founder leaves SDVA ventures out',
+    check('"Startups on SimiSI" on the home page and /founder leaves out SDVA ventures SimiSI owns',
           all(s_['slug'] != page.slug for s_ in _get_recent_startups())
           and home.status_code == 200 and fpage.status_code == 200
           and 'Onboard Kit' not in home.get_data(as_text=True) and 'Onboard Kit' not in fpage.get_data(as_text=True),
@@ -593,6 +593,14 @@ def publish_and_labels(ctx):
           and '<script>x()' not in mbody and '&lt;script&gt;x()' in mbody and 'Sign up free' not in mbody)
     check('page: buy panel instead of the intro request; no investor promotion',
           'Buy this venture' in body and 'id="stReq"' not in body and '/unlock' not in body)
+    from app.services import founder_onepager
+    r1 = ctx.client.get('/startup/%s/onepager.pdf' % page.slug)
+    one = founder_onepager.build_html(page, False)
+    check('one-pager: downloads for anyone (investor phase closed), with no ask',
+          r1.status_code == 200 and r1.mimetype == 'application/pdf' and 'The ask' not in one, r1.status_code)
+    check('one-pager: SDVA venture, Founder: SimiSI, tier, sale terms and the no-warranty disclaimer',
+          'SDVA venture' in one and 'Founder: SimiSI' in one and 'Evidence: Early signal' in one
+          and '$1,500' in one and 'gives no warranty' in one)
     check('page: every "Buy this venture" button goes to the buy page, not the #contact anchor',
           'href="/founder/buy/%s">Buy this venture' % listing.id in body
           and 'href="#contact">Buy this venture' not in body)
@@ -750,6 +758,14 @@ def sale(ctx):
           'Sold' in body and 'Originated by' in body and 'SDVA venture</span>' not in body and
           'Founder: SimiSI' not in body and 'Evidence: Early signal' in body)
     check('after sale: the buyer can receive intro requests again', 'id="stReq"' in body)
+    from app.blueprints.pages.routes import _get_recent_startups
+    pg.show_in_directory = True                     # the buyer opts back in to the directory
+    db.session.commit()
+    home = ctx.client.get('/').get_data(as_text=True)
+    check('after sale and republish: the bought venture shows in "Startups on SimiSI" (home and /founder)',
+          any(s_['slug'] == pg.slug for s_ in _get_recent_startups())
+          and '/startup/%s"' % pg.slug in home
+          and '/startup/%s"' % pg.slug in ctx.client.get('/founder').get_data(as_text=True))
     check('personal data never transferred (sign-ups stay with SimiSI, unlinked from the venture)',
           not hasattr(__import__('app.models.sdva', fromlist=['SdvaTestEvent']).SdvaTestEvent, 'venture_id'))
     ctx.login(ctx.admin.id)

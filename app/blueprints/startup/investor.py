@@ -338,11 +338,18 @@ def investor_page_request(slug):
 
 @startup_bp.route('/startup/<slug>/onepager.pdf')
 def investor_onepager(slug):
+    """The public one-pager holds only what the public page shows (no ask), so it
+    follows the page: anyone can download it while the page is public. The
+    investor version (with the ask) still needs the investor gate and access."""
+    from app.blueprints.startup.routes import _gate, _published_or_404
     from app.services import founder_onepager
-    page = _page_or_404(slug, 'startup.investor_onepager')
+    _gate()                                        # same rule as the public page
+    page = _published_or_404(slug, 'startup.investor_onepager')
     sas = _sas()
-    email, access, link = sas.viewer(page)
-    investor = sas.is_full(page, access, link) and request.args.get('v') != 'public'
+    investor = False
+    if sas.gate_open(page) and request.args.get('v') != 'public':
+        email, access, link = sas.viewer(page)
+        investor = sas.is_full(page, access, link)
     pdf = founder_onepager.render_pdf(page, investor, access if investor else None)
     resp = make_response(pdf)
     resp.headers['Content-Type'] = 'application/pdf'

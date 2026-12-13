@@ -174,7 +174,7 @@ def main():
         investor_urls = ['/startup/%s/i/whatever' % SLUG, '/startup/%s/signin' % SLUG,
                          '/startup/%s/signin/badtoken' % SLUG, '/startup/%s/investor' % SLUG,
                          '/startup/%s/unlock' % SLUG, '/startup/%s/access-request' % SLUG,
-                         '/startup/%s/onepager.pdf' % SLUG, '/startup/%s/unlock/success' % SLUG]
+                         '/startup/%s/unlock/success' % SLUG]
 
         print('\n2. Everything 404s while founder_investor is off or counsel sign-off is missing')
         check('the public page is live', client.get('/startup/%s' % SLUG).status_code == 200)
@@ -182,6 +182,11 @@ def main():
               '/startup/%s/signin' % SLUG not in client.get('/startup/%s' % SLUG).get_data(as_text=True))
         codes = [client.get(u).status_code for u in investor_urls]
         check('every investor GET route 404s with the switch off', set(codes) == {404}, codes)
+        r = client.get('/startup/%s/onepager.pdf' % SLUG)
+        check('the public one-pager follows the page, not the investor switch: served, without the ask',
+              r.status_code == 200 and r.mimetype == 'application/pdf'
+              and 'one-pager.pdf' in r.headers.get('Content-Disposition', '')
+              and 'investor-one-pager' not in r.headers.get('Content-Disposition', ''), r.status_code)
         r = client.post('/startup/%s/investor-request' % SLUG, json={'kind': 'data_room'})
         check('the investor request POST 404s with the switch off', r.status_code == 404, r.status_code)
         code, _ = api('get', '/api/founder/v/%s/investor-links' % V)
