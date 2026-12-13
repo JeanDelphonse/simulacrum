@@ -2244,7 +2244,7 @@ def page_labels(page):
             'price': money(listing.price_cents) if listing else '',
             'stake_pct': ('%g' % listing.stake_pct) if listing else '',
             'listing_id': listing.id if listing else None,
-            'roles': [] if sold else (run.human_roles or []),
+            'roles': [] if sold else _roles_with_members(run.human_roles or []),
             'ledger': [] if sold else ledger_summary(run),
             'forces': [] if sold else [dict(v, key=k) for k, v in (run.forces or {}).items()],
             'artifacts': artifacts,
@@ -2253,6 +2253,19 @@ def page_labels(page):
     except Exception as exc:
         logger.warning('sdva page labels failed for %s: %s', getattr(page, 'id', '?'), exc)
         return None
+
+
+def _roles_with_members(roles: list) -> list:
+    """Each recommended role with up to 4 members whose public profiles fit it
+    (role_match: opted-in /explore members only). Never breaks the page."""
+    try:
+        from app.services import role_match
+        pool = role_match.member_pool()
+        return [dict(r, members=role_match.match(r.get('title') or '', r.get('why') or '', pool=pool))
+                for r in roles if isinstance(r, dict)]
+    except Exception as exc:
+        logger.warning('sdva role matches failed: %s', exc)
+        return [dict(r, members=[]) for r in roles if isinstance(r, dict)]
 
 
 def card_labels(page):

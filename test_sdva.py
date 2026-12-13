@@ -28,7 +28,8 @@ sys.path.insert(0, ROOT)
 PASS, FAIL = [], []
 
 NEW_PY = ['app/models/sdva.py', 'app/services/sdva_service.py', 'app/services/sdva_config.py',
-          'app/blueprints/sdva/__init__.py', 'app/blueprints/sdva/routes.py', 'app/services/venture_logo.py']
+          'app/blueprints/sdva/__init__.py', 'app/blueprints/sdva/routes.py', 'app/services/venture_logo.py',
+          'app/services/role_match.py']
 SDVA_TABLES = ('sdva_run', 'sdva_step_log', 'sdva_assumption', 'sdva_kill_rule', 'sdva_evidence', 'sdva_approval',
                'sdva_listing', 'sdva_transfer', 'sdva_test_event')
 
@@ -537,6 +538,38 @@ def publish_and_labels(ctx):
           and '<script>x()' not in body and '&lt;script&gt;x()' in body)
     check('page: buy panel instead of the intro request; no investor promotion',
           'Buy this venture' in body and 'id="stReq"' not in body and '/unlock' not in body)
+    # Recommended team roles: up to 4 opted-in public members per role
+    from app.models.bio_page import BioPage
+    from app.models.profile import UserProfile
+    from app.models.user import User
+    from app.services import role_match
+    from utils.id_gen import generate_id
+
+    def member(handle, tagline, private=False, explore=True):
+        u = User(id=generate_id(), email='%s@example.com' % handle, full_name=handle.title(), password_hash='x',
+                 email_verified=True, onboarding_completed_at=datetime.utcnow())
+        db.session.add(u)
+        db.session.flush()
+        db.session.add(UserProfile(user_id=u.id, username=handle, display_name=handle.title(), tagline=tagline,
+                                   privacy_mode='private' if private else 'public'))
+        db.session.add(BioPage(user_id=u.id, slug=handle, status=BioPage.STATUS_PUBLISHED,
+                               published_at=datetime.utcnow(), show_on_explore=explore))
+        db.session.commit()
+    for i in range(5):
+        member('seller%d' % i, 'Founder and enterprise seller closing first deals for startups')
+    member('privseller', 'Founder and enterprise seller closing first deals', private=True)
+    member('hiddenseller', 'Founder and enterprise seller closing first deals', explore=False)
+    member('gardener', 'Landscape gardener and beekeeper')
+    role_match._pool_cache['rows'] = None
+    body = ctx.client.get('/startup/%s' % page.slug).get_data(as_text=True)
+    shown = re.findall(r'href="/u/([a-z0-9]+)"', body)
+    check('roles: up to 4 matching members per role, linked to their bio pages',
+          len([h for h in shown if h.startswith('seller')]) == 4 and 'SimiSI members with related experience' in body
+          and 'not an endorsement or an introduction' in body, shown)
+    check('roles: private-mode, hidden-from-explore and unrelated members are never shown',
+          'privseller' not in shown and 'hiddenseller' not in shown and 'gardener' not in shown, shown)
+    check('roles: a role nobody fits shows nobody',
+          role_match.match('Marine Biologist', 'Agents cannot dive.') == [])
     r = ctx.client.post('/startup/%s/request' % page.slug, json={'name': 'A', 'email': 'a@b.co', 'kind': 'intro'})
     check('intro requests refused while SimiSI owns it', r.status_code == 409)
     from app.services import startup_access_service as sas
