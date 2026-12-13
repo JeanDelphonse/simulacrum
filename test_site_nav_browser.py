@@ -47,6 +47,13 @@ def main():
     db.create_all()
     from app.models.platform_settings import PlatformSetting
     PlatformSetting.set('blog_nav_min_posts', '0')
+    # Founder Track on, so visitors get two dropdowns (For professionals, Founder Track).
+    from app.models.user import User as _U
+    from app.services import founder_feature
+    db.session.add(_U(id='NAVADMIN9', email='nav-admin9@t.local', full_name='Nav Admin', password_hash='x',
+                      is_admin=True, email_verified=True))
+    db.session.commit()
+    founder_feature.set_mode('founder_track', 'on', 'NAVADMIN9')
     client = app.test_client()
     events = []
 
@@ -82,9 +89,9 @@ def main():
               const t = id => document.getElementById(id);
               const vis = el => !!el && !el.hidden && getComputedStyle(el).display !== 'none';
               return {
-                pro: vis(t('ssPanel-professionals')), emp: vis(t('ssPanel-employers')), scrim: vis(t('ssScrim')),
+                pro: vis(t('ssPanel-professionals')), emp: vis(t('ssPanel-founders')), scrim: vis(t('ssScrim')),
                 proExp: t('ssTrig-professionals').getAttribute('aria-expanded'),
-                empExp: t('ssTrig-employers').getAttribute('aria-expanded'),
+                empExp: t('ssTrig-founders').getAttribute('aria-expanded'),
                 active: document.activeElement && (document.activeElement.id || document.activeElement.getAttribute('data-nav-item')),
               };
             }""")
@@ -94,40 +101,45 @@ def main():
             pg = page(1440)
             pg.goto(ORIGIN + path, wait_until='load')
             pg.wait_for_timeout(200)
-            kind = pg.evaluate("() => [document.getElementById('ssTrig-professionals').tagName, document.getElementById('ssTrig-employers').tagName]")
+            kind = pg.evaluate("() => [document.getElementById('ssTrig-professionals').tagName, document.getElementById('ssTrig-founders').tagName]")
             check('triggers are real buttons with aria-controls', kind == ['BUTTON', 'BUTTON'] and pg.evaluate(
-                "() => document.getElementById('ssTrig-employers').getAttribute('aria-controls') === 'ssPanel-employers'"))
+                "() => document.getElementById('ssTrig-founders').getAttribute('aria-controls') === 'ssPanel-founders'"))
+            top = pg.evaluate("() => [...document.querySelectorAll('#ssNav .ss-nav-links > li > a, #ssNav .ss-nav-links > li > button')].map(e => e.textContent.trim())")
+            check('bar: For professionals, Founder Track, For employers (a link), Playbook, Pricing',
+                  top == ['For professionals', 'Founder Track', 'For employers', 'Playbook', 'Pricing'], top)
             hero_before = pg.evaluate("() => { const m = document.querySelector('main').firstElementChild; return m.getBoundingClientRect().top; }")
             pg.click('#ssTrig-professionals')
             s = state(pg)
             check('click opens For professionals, with the scrim', s['pro'] and not s['emp'] and s['scrim'] and s['proExp'] == 'true', s)
             hero_after = pg.evaluate("() => { const m = document.querySelector('main').firstElementChild; return m.getBoundingClientRect().top; }")
-            check('no layout shift: the panel overlays the page', hero_before == hero_after, (hero_before, hero_after))
+            check('no layout shift: the menu overlays the page', hero_before == hero_after, (hero_before, hero_after))
             look = pg.evaluate("""() => {
               const t = document.getElementById('ssTrig-professionals');
-              const inner = document.querySelector('#ssPanel-professionals .ss-mega-inner').getBoundingClientRect();
-              const logo = document.querySelector('#ssNav .ss-logo').getBoundingClientRect();
-              const right = document.querySelector('#ssNav .ss-nav-right').getBoundingClientRect();
+              const tr = t.getBoundingClientRect();
+              const p = document.querySelector('#ssPanel-professionals .ss-drop-inner').getBoundingClientRect();
+              const n = document.getElementById('ssNav').getBoundingClientRect();
               return {line: getComputedStyle(t, '::after').opacity, chev: getComputedStyle(t.querySelector('.ss-chev')).transform,
-                      color: getComputedStyle(t).color, left: Math.round(inner.left - logo.left), right: Math.round(inner.right - right.right),
-                      cols: document.querySelectorAll('#ssPanel-professionals .ss-mcol').length,
-                      promo: !!document.querySelector('#ssPanel-professionals .ss-promo')};
+                      color: getComputedStyle(t).color, dx: Math.round(p.left - tr.left), below: Math.round(p.top - n.bottom),
+                      items: [...document.querySelectorAll('#ssPanel-professionals .ss-mi-title')].map(e => e.textContent)};
             }""")
             check('open trigger: navy, gold underline, chevron turned', look['line'] == '1' and look['chev'] != 'none'
                   and look['color'] == 'rgb(13, 27, 62)', look)
-            check('panel aligned to the page container', abs(look['left']) <= 1 and abs(look['right']) <= 1, look)
-            check('three columns and the promo card', look['cols'] == 3 and look['promo'], look)
-            pg.click('#ssTrig-employers')
+            check('a short list under its trigger: Dashboard, Run a simulation, People on SimiSI, The Journal',
+                  -20 <= look['dx'] <= 0 and 0 <= look['below'] <= 12
+                  and look['items'] == ['Dashboard', 'Run a simulation', 'People on SimiSI', 'The Journal'], look)
+            pg.click('#ssTrig-founders')
             s = state(pg)
-            check('opening For employers closes For professionals (one at a time)', s['emp'] and not s['pro']
+            check('opening Founder Track closes For professionals (one at a time)', s['emp'] and not s['pro']
                   and s['proExp'] == 'false' and s['empExp'] == 'true', s)
-            pg.click('#ssTrig-employers')
+            fitems = pg.evaluate("() => [...document.querySelectorAll('#ssPanel-founders .ss-mi-title')].map(e => e.textContent)")
+            check('Founder Track: Founder Track, Explore startups', fitems == ['Founder Track', 'Explore startups'], fitems)
+            pg.click('#ssTrig-founders')
             s = state(pg)
             check('clicking the open trigger closes it', not s['emp'] and not s['scrim'] and s['empExp'] == 'false', s)
-            pg.click('#ssTrig-employers')
+            pg.click('#ssTrig-founders')
             pg.keyboard.press('Escape')
             s = state(pg)
-            check('Escape closes and returns focus to the trigger', not s['emp'] and s['active'] == 'ssTrig-employers', s)
+            check('Escape closes and returns focus to the trigger', not s['emp'] and s['active'] == 'ssTrig-founders', s)
             pg.click('#ssTrig-professionals')
             pg.mouse.click(700, 860)
             s = state(pg)
@@ -147,24 +159,24 @@ def main():
             for _ in order:
                 pg.keyboard.press('Tab')
                 seen.append(state(pg)['active'])
-            check('Tab walks the panel in reading order', seen == order, (seen, order))
+            check('Tab walks the menu in reading order', seen == order, (seen, order))
+            ring = pg.evaluate("() => getComputedStyle(document.activeElement).outlineStyle")
+            check('menu items show a focus ring', ring not in ('none', ''), ring)
             pg.keyboard.press('Tab')
-            check('then on to For employers', state(pg)['active'] == 'ssTrig-employers', state(pg)['active'])
+            check('then on to Founder Track', state(pg)['active'] == 'ssTrig-founders', state(pg)['active'])
             pg.keyboard.press(' ')
             s = state(pg)
-            check('Space opens For employers and closes the other', s['emp'] and not s['pro'], s)
+            check('Space opens Founder Track and closes the other', s['emp'] and not s['pro'], s)
             ring = pg.evaluate("() => getComputedStyle(document.activeElement).outlineStyle")
             check('the focused trigger shows a focus ring', ring not in ('none', ''), ring)
             pg.keyboard.press('Tab')
-            check('Tab moves into the employer panel', state(pg)['active'] == 'tp_included', state(pg)['active'])
-            ring = pg.evaluate("() => getComputedStyle(document.activeElement).outlineStyle")
-            check('panel items show a focus ring', ring not in ('none', ''), ring)
+            check('Tab moves into the Founder Track menu', state(pg)['active'] == 'fnd_intro', state(pg)['active'])
             pg.keyboard.press('Escape')
-            check('Escape from inside the panel returns focus to its trigger', state(pg)['active'] == 'ssTrig-employers')
+            check('Escape from inside the menu returns focus to its trigger', state(pg)['active'] == 'ssTrig-founders')
 
             if SHOTS and path == '/':
                 os.makedirs(SHOT_DIR, exist_ok=True)
-                for g in ('professionals', 'employers'):
+                for g in ('professionals', 'founders'):
                     pg.click('#ssTrig-' + g)
                     pg.wait_for_timeout(250)
                     pg.screenshot(path=os.path.join(SHOT_DIR, '1440-%s-open.png' % g), clip={'x': 0, 'y': 0, 'width': 1440, 'height': 560})
@@ -173,18 +185,18 @@ def main():
             pg.click('#ssTrig-professionals')
             pg.set_viewport_size({'width': 390, 'height': 800})
             pg.wait_for_timeout(150)
-            check('resizing to phone width closes the panel', not state(pg)['pro'] and not state(pg)['scrim'])
+            check('resizing to phone width closes the menu', not state(pg)['pro'] and not state(pg)['scrim'])
             pg.set_viewport_size({'width': 1440, 'height': 900})
 
             n0 = len(events)
-            pg.click('#ssTrig-employers')
+            pg.click('#ssTrig-founders')
             with pg.expect_navigation():
-                pg.click('#ssPanel-employers [data-nav-item="tp_privacy"]')
+                pg.click('#ssPanel-founders [data-nav-item="fnd_directory"]')
             pg.wait_for_timeout(300)
             got = ''.join(x or '' for x in events[n0:])
-            check('nav_open and nav_click reach /api/nav-event', '"nav_open"' in got and '"employers"' in got
-                  and '"nav_click"' in got and '"tp_privacy"' in got, got)
-            check('choosing a link navigates to it', pg.url.endswith('/transition-package#privacy'), pg.url)
+            check('nav_open and nav_click reach /api/nav-event', '"nav_open"' in got and '"founders"' in got
+                  and '"nav_click"' in got and '"fnd_directory"' in got, got)
+            check('choosing a link navigates to it', pg.url.endswith('/startups'), pg.url)
             check('no console errors', not pg.errors, pg.errors)
             pg.close()
 
@@ -213,8 +225,9 @@ def main():
             check('Menu opens the drawer, label Close, aria-expanded', d['open'] and d['exp'] == 'true' and d['label'] == 'Close', d)
             check('focus moves into the drawer', d['focusIn'])
             check('drawer starts right under the bar', d['top'] == d['navBottom'], (d['top'], d['navBottom']))
-            check('drawer order: two sections, Playbook, Pricing, Get started free, Log in',
-                  d['order'] == ['For professionals', 'For employers', 'Playbook', 'Pricing', 'Get started free', 'Log in'], d['order'])
+            check('drawer order: two sections, For employers, Playbook, Pricing, Get started free, Log in',
+                  d['order'] == ['For professionals', 'Founder Track', 'For employers', 'Playbook', 'Pricing',
+                                 'Get started free', 'Log in'], d['order'])
             check('titles only, no descriptions', d['desc'] == 0)
             check('no horizontal scroll', d['hscroll'] <= 0, d['hscroll'])
             y0 = pg.evaluate('scrollY')
@@ -223,11 +236,11 @@ def main():
             check('the page does not scroll behind the drawer', d['lock'] == 'hidden' and pg.evaluate('scrollY') == y0)
             sec = lambda g: pg.evaluate("""g => { const b = document.querySelector('[aria-controls="ssDsec-' + g + '"]');
               return [b.getAttribute('aria-expanded'), !document.getElementById('ssDsec-' + g).hidden]; }""", g)
-            check('For professionals starts open, For employers closed', sec('professionals') == ['true', True]
-                  and sec('employers') == ['false', False])
-            pg.click('[aria-controls="ssDsec-employers"]')
+            check('For professionals starts open, Founder Track closed', sec('professionals') == ['true', True]
+                  and sec('founders') == ['false', False])
+            pg.click('[aria-controls="ssDsec-founders"]')
             pg.click('[aria-controls="ssDsec-professionals"]')
-            check('sections expand and collapse', sec('employers') == ['true', True] and sec('professionals') == ['false', False])
+            check('sections expand and collapse', sec('founders') == ['true', True] and sec('professionals') == ['false', False])
             pg.keyboard.press('Enter')   # focus is on the professionals header after the click
             check('a section header works from the keyboard', sec('professionals') == ['true', True])
             pg.keyboard.press('Escape')
@@ -267,8 +280,9 @@ def main():
             pg.goto(ORIGIN + path, wait_until='load')
             pg.wait_for_timeout(200)
             top = pg.evaluate("() => [...document.querySelectorAll('#ssNav .ss-nav-links > li > a, #ssNav .ss-nav-links > li > button')].map(e => e.textContent.trim())")
-            check('%s bar: Dashboard, My work, Community, Explore SimiSI, Admin' % path,
-                  top == ['Dashboard', 'My work', 'Community', 'Explore SimiSI', 'Admin'], top)
+            check('%s bar: Dashboard, My work, Community, For professionals, Founder Track, For employers, Admin' % path,
+                  top == ['Dashboard', 'My work', 'Community', 'For professionals', 'Founder Track', 'For employers',
+                          'Admin'], top)
             pg.click('#ssTrig-my_work')
             geo = pg.evaluate("""() => { const t = document.getElementById('ssTrig-my_work').getBoundingClientRect();
               const p = document.querySelector('#ssPanel-my_work .ss-drop-inner').getBoundingClientRect();
@@ -300,29 +314,23 @@ def main():
             check('keyboard: Enter opens, Tab moves into the panel', mstate(pg)['comm'] and mstate(pg)['active'] == 'm_feed',
                   mstate(pg))
             pg.keyboard.press('Escape')
-            pg.click('#ssTrig-explore')
-            xg = pg.evaluate("""() => { const p = document.querySelector('#ssPanel-explore .ss-mega-inner').getBoundingClientRect();
-              const logo = document.querySelector('#ssNav .ss-logo').getBoundingClientRect();
-              const right = document.querySelector('#ssNav .ss-nav-right').getBoundingClientRect();
-              const vis = !document.getElementById('ssPanel-explore').hidden;
-              return {vis, left: Math.round(p.left - logo.left), right: Math.round(p.right - right.right),
-                      bottom: Math.round(p.bottom), groups: [...document.querySelectorAll('#ssPanel-explore .ss-xgroup-label')].map(e => e.textContent),
-                      links: [...document.querySelectorAll('#ssPanel-explore .ss-xlinks a')].map(e => e.textContent.replace('→', '').trim())}; }""")
-            check('Explore SimiSI opens the public menu full width, both audiences, Playbook and Pricing',
-                  xg['vis'] and abs(xg['left']) <= 1 and abs(xg['right']) <= 1 and xg['bottom'] <= 900
-                  and xg['groups'] == ['For professionals', 'For employers'] and xg['links'] == ['Playbook', 'Pricing'], xg)
+            pg.click('#ssTrig-professionals')
+            pro = pg.evaluate("""() => ({vis: !document.getElementById('ssPanel-professionals').hidden,
+              items: [...document.querySelectorAll('#ssPanel-professionals .ss-mi-title')].map(e => e.textContent)})""")
+            check('members: For professionals opens a short list (Dashboard, People on SimiSI, The Journal)',
+                  pro['vis'] and pro['items'] == ['Dashboard', 'People on SimiSI', 'The Journal'], pro)
             st = mstate(pg)
             check('opening it closes the other menus', not (st['work'] or st['comm'] or st['acct']), st)
             pg.keyboard.press('Escape')
-            check('Escape returns focus to Explore SimiSI', mstate(pg)['active'] == 'ssTrig-explore', mstate(pg))
+            check('Escape returns focus to For professionals', mstate(pg)['active'] == 'ssTrig-professionals', mstate(pg))
             if SHOTS and path == '/dashboard':
                 d = os.path.join('docs', 'screenshots', 'nav-member')
                 os.makedirs(d, exist_ok=True)
-                for gid in ('my_work', 'community', 'explore', 'account'):
+                for gid in ('my_work', 'community', 'professionals', 'founders', 'account'):
                     pg.click('#ssTrig-' + gid)
                     pg.wait_for_timeout(250)
                     pg.screenshot(path=os.path.join(d, '1440-%s-open.png' % gid),
-                                  clip={'x': 0, 'y': 0, 'width': 1440, 'height': 720 if gid == 'explore' else 520})
+                                  clip={'x': 0, 'y': 0, 'width': 1440, 'height': 520})
                     pg.keyboard.press('Escape')
             check('no console errors', not pg.errors, pg.errors)
             pg.click('#ssTrig-my_work')
@@ -342,7 +350,7 @@ def main():
         except Exception as exc:  # pragma: no cover - model fields differ
             db.session.rollback()
             print('  (SME row not created: %s)' % exc)
-        for width in (1001, 1100, 1280):
+        for width in (1181, 1280, 1440):
             pg = page(width, c=mc)
             pg.goto(ORIGIN + '/careers', wait_until='load')
             wide = pg.evaluate("""() => { const links = document.querySelector('#ssNav .ss-nav-links').getBoundingClientRect();
@@ -375,14 +383,14 @@ def main():
                   over: document.documentElement.scrollWidth - innerWidth}; }""")
         check('390 px: Menu opens the member drawer, focus inside, page locked', dd['open'] and dd['focusIn']
               and dd['lock'] == 'hidden' and dd['over'] <= 0, dd)
-        check('drawer: Dashboard, My work, Community, Explore SimiSI, Admin, Account, Sign out',
-              dd['order'] == ['Dashboard', 'My work', 'Community', 'Explore SimiSI', 'Admin', 'Account', 'Sign out'], dd['order'])
-        pg.click('[aria-controls="ssDsec-explore"]')
-        xs = pg.evaluate("() => [...document.querySelectorAll('#ssDsec-explore a, #ssDsec-explore button')].map(e => e.textContent.trim())")
-        check('the Explore SimiSI section lists the public items, titles only',
-              xs[:3] == ['Run a simulation', 'How it works', 'Sample simulations'] and xs[-2:] == ['Playbook', 'Pricing']
-              and 'What people get' in xs, xs)
-        pg.click('[aria-controls="ssDsec-explore"]')
+        check('drawer: Dashboard, My work, Community, For professionals, Founder Track, For employers, Admin, Account, Sign out',
+              dd['order'] == ['Dashboard', 'My work', 'Community', 'For professionals', 'Founder Track', 'For employers',
+                              'Admin', 'Account', 'Sign out'], dd['order'])
+        pg.click('[aria-controls="ssDsec-professionals"]')
+        xs = pg.evaluate("() => [...document.querySelectorAll('#ssDsec-professionals a')].map(e => e.textContent.trim())")
+        check('the For professionals section lists its items, titles only',
+              xs == ['Dashboard', 'People on SimiSI', 'The Journal'], xs)
+        pg.click('[aria-controls="ssDsec-professionals"]')
         pg.click('[aria-controls="ssDsec-account"]')
         acct = pg.evaluate("() => [...document.querySelectorAll('#ssDsec-account a, #ssDsec-account button')].map(e => e.textContent.trim())")
         check('the Account section expands: Settings, Integrations, Notifications, Watch the demo, About Simi',
@@ -406,6 +414,8 @@ def main():
                 continue
             path, _, anchor = href.partition('#')
             r = client.get(path or '/')
+            if path == '/dashboard' and r.status_code == 302 and '/login' in r.headers.get('Location', ''):
+                continue                     # visitors: Dashboard asks them to log in
             if r.status_code != 200:
                 bad.append((href, r.status_code))
             elif anchor and ('id="%s"' % anchor) not in r.get_data(as_text=True):
@@ -416,8 +426,8 @@ def main():
         nojs = browser.new_context(java_script_enabled=False, viewport={'width': 1440, 'height': 900}).new_page()
         nojs.route('**/*', serve)
         nojs.goto(ORIGIN + '/', wait_until='load')
-        links = nojs.evaluate("() => ['professionals', 'employers'].map(g => { const t = document.getElementById('ssTrig-' + g); return [t.tagName, t.getAttribute('href')]; })")
-        check('the triggers are links to /#how and /transition-package', links == [['A', '/#how'], ['A', '/transition-package']], links)
+        links = nojs.evaluate("() => ['professionals', 'founders'].map(g => { const t = document.getElementById('ssTrig-' + g); return [t.tagName, t.getAttribute('href')]; })")
+        check('the triggers are links to /#how and /founder', links == [['A', '/#how'], ['A', '/founder']], links)
         browser.close()
 
     ctx.pop()

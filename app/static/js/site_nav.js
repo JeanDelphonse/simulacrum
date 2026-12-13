@@ -8,8 +8,8 @@
   var scrim = document.getElementById('ssScrim');
   var drawer = document.getElementById('ssDrawer');
   var menuBtn = document.getElementById('ssMenuBtn');
-  // Visitors collapse below 900px; the longer member bar below 1001px.
-  var phone = window.matchMedia(nav.classList.contains('ss-nav-member') ? '(max-width: 1000px)' : '(max-width: 899px)');
+  // Visitors collapse below 900px; the longer member bar below 1181px.
+  var phone = window.matchMedia(nav.classList.contains('ss-nav-member') ? '(max-width: 1180px)' : '(max-width: 899px)');
   var root = window.ROOT || '';
 
   // nav_open / nav_click: panel name or item id only, never personal data.

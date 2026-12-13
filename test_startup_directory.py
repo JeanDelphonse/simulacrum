@@ -219,8 +219,7 @@ def main():
         from app.services import site_nav
         with app.test_request_context('/'):
             nav = site_nav.resolve()
-        items = {it['id']: it['href'] for gr in nav['groups'] if gr['id'] == 'founders' for c in gr['columns']
-                 for it in c['items']}
+        items = {it['id']: it['href'] for gr in nav['groups'] if gr['id'] == 'founders' for it in gr['items']}
         check('the Founder Track menu links to Explore startups', items.get('fnd_directory') == '/startups', items)
         check('robots.txt does not block /startups', 'Disallow: /startups' not in client.get('/robots.txt').get_data(as_text=True))
 

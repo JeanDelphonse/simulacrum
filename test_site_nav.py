@@ -31,33 +31,32 @@ def main():
         from app.services import site_nav
         from app.models.platform_settings import PlatformSetting
 
-        print('\n1. One config')
+        print('\n1. One config (short menus, 2026-12-13)')
         with app.test_request_context('/'):
             nav = site_nav.resolve()
         groups = {g['id']: g for g in nav['groups']}
-        check('two audience groups, in order', [g['id'] for g in nav['groups']] == ['professionals', 'employers'])
-        check('professionals has four columns incl. the promo; employers three',
-              len(groups['professionals']['columns']) == 3 and len(groups['employers']['columns']) == 2)
-        items = {it['id']: it for g in nav['groups'] for c in g['columns'] for it in c['items']}
+        check('one dropdown group for visitors while the Founder Track is off: For professionals',
+              [g['id'] for g in nav['groups']] == ['professionals'])
+        items = {it['id']: it for g in nav['groups'] for it in g['items']}
+        check('For professionals: Dashboard, Run a simulation, People on SimiSI, The Journal',
+              [it['id'] for it in groups['professionals']['items']] == ['nav_dashboard', 'run_simulation', 'people', 'journal'],
+              [it['id'] for it in groups['professionals']['items']])
         check('every item has a title and a one-line description',
               all(it['title'] and it['desc'] and '\n' not in it['desc'] for it in items.values()))
         check('item ids are unique across the whole nav',
               len(site_nav.ITEM_IDS) == len(list(site_nav._ids())))
-        expect = {'run_simulation': '/register', 'how_it_works': '/#how', 'sample_simulations': '/#sims',
-                  'bio_page': '/#bio', 'agents': '/#act', 'sme_console': '/#more', 'people': '/explore',
-                  'questions': '/#faq', 'tp_included': '/transition-package#included',
-                  'tp_how': '/transition-package#how', 'tp_privacy': '/transition-package#privacy'}
-        check('links map to the planned routes', all(items[k]['href'] == v for k, v in expect.items()),
+        expect = {'nav_dashboard': '/dashboard', 'run_simulation': '/register', 'people': '/explore', 'journal': '/blog'}
+        check('links map to /dashboard, /register, /explore, /blog', all(items[k]['href'] == v for k, v in expect.items()),
               {k: items[k]['href'] for k in expect})
-        check('Watch the demo opens the video modal, not a URL',
-              items['watch_demo'].get('action') == 'demo' and items['watch_demo']['href'] is None)
+        check('visitors read "Log in to your simulations" under Dashboard', items['nav_dashboard']['desc'].startswith('Log in'))
         links = {x['id']: x for x in nav['links'] + nav['actions']}
+        check('For employers is a plain link to /transition-package, first after the menus',
+              nav['links'][0]['id'] == 'employers' and links['employers']['href'] == '/transition-package')
         check('Playbook goes to the Amazon listing in a new tab',
               links['playbook']['href'] == app.config['PLAYBOOK_URL'] and links['playbook']['external'])
         check('Pricing, Log in, Get started free', links['pricing']['href'] == '/#pricing'
               and links['log_in']['href'] == '/login' and links['get_started']['href'] == '/register')
-        check('no-JS trigger targets', groups['professionals']['nojs_href'] == '/#how'
-              and groups['employers']['nojs_href'] == '/transition-package')
+        check('no-JS trigger target', groups['professionals']['nojs_href'] == '/#how')
         src = open('app/services/site_nav.py', encoding='utf-8').read()
         check('no prices in the nav config', not re.search(r'\$\s?\d|\d+\s?(usd|USD)|_cents', src))
 
@@ -69,33 +68,22 @@ def main():
         check('Playbook falls back to /#playbook when no listing is set',
               {x['id']: x for x in nav2['links']}['playbook']['href'] == '/#playbook')
 
-        print('\n2. Gates and the employer card')
+        print('\n2. Gates')
         PlatformSetting.set('blog_nav_min_posts', '5')
         with app.test_request_context('/'):
             hidden = site_nav.resolve()
         PlatformSetting.set('blog_nav_min_posts', '0')
         with app.test_request_context('/'):
             shown = site_nav.resolve()
-        ids = lambda n: {it['id'] for g in n['groups'] for c in g['columns'] for it in c['items']}
+        ids = lambda n: {it['id'] for g in n['groups'] for it in g['items']}
         check('the Journal follows the blog nav gate', 'journal' not in ids(hidden) and 'journal' in ids(shown))
-        PlatformSetting.set('transition_package_mode', 'design_partner')
-        with app.test_request_context('/'):
-            dp = {g['id']: g for g in site_nav.resolve()['groups']}['employers']['promo']
-        PlatformSetting.set('transition_package_mode', 'general')
-        with app.test_request_context('/'):
-            gen = {g['id']: g for g in site_nav.resolve()['groups']}['employers']['promo']
-        PlatformSetting.set('transition_package_mode', 'design_partner')
-        check('design-partner mode: the design-partner card', dp['title'] == 'Now enrolling design partners'
-              and dp['link_label'] == 'Become a design partner' and dp['href'] == '/transition-package#inquiry')
-        check('general mode: the quote card, same form', gen['link_label'] == 'Request a quote'
-              and gen['href'] == '/transition-package#inquiry')
 
         print('\n3. Rendered on every page with the shared header')
         PlatformSetting.set('blog_nav_min_posts', '0')
         client = app.test_client()
         with app.test_request_context('/'):
             nav = site_nav.resolve()
-        all_items = [it for g in nav['groups'] for c in g['columns'] for it in c['items']]
+        all_items = [it for g in nav['groups'] for it in g['items']] + nav['links']
         for url in ('/', '/login', '/register', '/careers', '/explore', '/blog', '/transition-package', '/legal/terms'):
             r = client.get(url)
             html = r.get_data(as_text=True)
@@ -104,28 +92,26 @@ def main():
             ok = (r.status_code == 200 and 'ss-nav-aud' in html
                   and all(head.count('data-nav-item="%s"' % it['id']) == 1 for it in all_items)
                   and all(drawer.count('data-nav-item="%s"' % it['id']) == 1 for it in all_items)
-                  and head.count('class="ss-trigger"') == 2 and head.count('class="ss-mega"') == 2)
-            check('%-20s bar, both panels and the drawer from the one config' % url, ok, r.status_code)
+                  and head.count('class="ss-trigger"') == 1 and head.count('class="ss-mega ss-drop"') == 1)
+            check('%-20s bar, its dropdown and the drawer from the one config' % url, ok, r.status_code)
         home = client.get('/').get_data(as_text=True)
         navhtml = home.split('id="ssNav"')[1].split('</nav>')[0]
-        top = re.findall(r'<li><a [^>]*>([^<]+)<', navhtml)     # bar items only; panel items start on a new line
+        top = re.findall(r'<li(?: class="ss-has-drop")?><a (?![^>]*ss-mi)[^>]*>([^<]+)<', navhtml)
         check('bar order: For professionals, For employers, Playbook, Pricing',
               top == ['For professionals', 'For employers', 'Playbook', 'Pricing'], top)
-        check('removed from the bar: The model, Bio page, People, Journal, Questions, Watch demo, flat employer link',
-              not set(top) & {'The model', 'Bio page', 'People on SimiSI', 'Journal', 'Questions', 'Watch demo'})
-        check('each panel sits right after its trigger (Tab moves into it)',
+        check('the old long menus are gone (no promo cards, no mega columns, no employer dropdown)',
+              'ss-promo' not in home and 'ss-mcol' not in navhtml and 'ssTrig-employers' not in home
+              and 'How it works' not in navhtml and 'Sample simulations' not in navhtml)
+        check('the dropdown sits right after its trigger (Tab moves into it)',
               navhtml.index('id="ssTrig-professionals"') < navhtml.index('id="ssPanel-professionals"')
-              < navhtml.index('id="ssTrig-employers"') < navhtml.index('id="ssPanel-employers"')
-              < navhtml.index('data-nav-item="playbook"'))
-        check('panels start hidden; triggers are links until JS upgrades them',
-              home.count('class="ss-mega" id="ssPanel-') == 2 and 'role="region" aria-labelledby="ssTrig-professionals" hidden' in home
-              and '<a class="ss-trigger" id="ssTrig-professionals" href="/#how"' in home
-              and '<a class="ss-trigger" id="ssTrig-employers" href="/transition-package"' in home)
+              < navhtml.index('data-nav-item="employers"') < navhtml.index('data-nav-item="playbook"'))
+        check('dropdown starts hidden; trigger is a link until JS upgrades it',
+              'role="region" aria-labelledby="ssTrig-professionals" hidden' in home
+              and '<a class="ss-trigger" id="ssTrig-professionals" href="/#how"' in home)
         dr = home.split('id="ssDrawer"')[1].split('<main')[0]
-        check('drawer: professionals open, employers collapsed, titles only',
+        check('drawer: professionals open, For employers a plain link, titles only',
               'aria-expanded="true" aria-controls="ssDsec-professionals"' in dr
-              and 'aria-expanded="false" aria-controls="ssDsec-employers"' in dr
-              and '<ul id="ssDsec-employers" hidden>' in dr and 'ss-mi-desc' not in dr)
+              and 'class="ss-dlink" href="/transition-package"' in dr and 'ss-mi-desc' not in dr)
         check('drawer ends with Get started free then Log in',
               dr.index('>Get started free<') < dr.index('>Log in<') and 'btn primary btn-full' in dr)
         check('the mascot logo stays', 'class="ss-logo' in home.split('id="ssNav"')[1].split('</nav>')[0])
@@ -138,8 +124,8 @@ def main():
                 if not f.endswith('.html') or f == '_site_nav.html':
                     continue
                 t = open(os.path.join(root, f), encoding='utf-8').read()
-                for phrase in ('They draft; you approve every send', 'From resume to plan in five steps',
-                               'Seats, invites and an aggregate dashboard', 'Browse live bio pages'):
+                for phrase in ('Browse live bio pages', 'Pitch, evaluate, build the team, execute',
+                               'Founders on SimiSI, by stage', 'Log in to your simulations and agents'):
                     if phrase in t:
                         literal.append((f, phrase))
         check('no nav description is written into a template', not literal, literal)
@@ -158,23 +144,21 @@ def main():
         PlatformSetting.set('blog_posting_enabled', 'false')
         signed = client.get('/careers').get_data(as_text=True)
         check('signed-in pages get the member nav, not the visitor nav', 'ss-nav-aud' not in signed
-              and 'ss-nav-member' in signed and 'ssPanel-professionals' not in signed)
+              and 'ss-nav-member' in signed and 'data-nav-item="run_simulation"' not in signed)
 
         print('\n5. Member nav')
         mnav_html = signed.split('id="ssNav"')[1].split('</nav>')[0]
         mdrawer = signed.split('id="ssDrawer"')[1].split('<main')[0]
         top = re.findall(r'<li(?: class="ss-has-drop")?><a (?![^>]*ss-mi)[^>]*>([^<]+)<', mnav_html)
-        check('bar: Dashboard, My work, Community, Explore SimiSI (no role links for a plain member)',
-              top == ['Dashboard', 'My work', 'Community', 'Explore SimiSI'], top)
-        xpanel = mnav_html.split('id="ssPanel-explore"')[1].split('id="ssTrig-account"')[0]
-        public_ids = [it['id'] for g in nav['groups'] for c in g['columns'] for it in c['items']] + ['playbook', 'pricing']
-        check('Explore SimiSI carries every public menu item once, plus Playbook and Pricing',
-              all(xpanel.count('data-nav-item="%s"' % i) == 1 for i in public_ids)
-              and 'For professionals' in xpanel and 'For employers' in xpanel, [i for i in public_ids if xpanel.count('data-nav-item="%s"' % i) != 1])
-        check('it has no promo cards and no Log in / Get started', 'ss-promo' not in xpanel
+        check('bar: Dashboard, My work, Community, For professionals, For employers (no Explore SimiSI)',
+              top == ['Dashboard', 'My work', 'Community', 'For professionals', 'For employers'], top)
+        check('Explore SimiSI is gone', 'Explore SimiSI' not in signed and 'ssPanel-explore' not in signed)
+        ppanel = mnav_html.split('id="ssPanel-professionals"')[1].split('</ul>')[0]
+        check('members: For professionals holds Dashboard, People on SimiSI, The Journal (no /register)',
+              re.findall(r'data-nav-item="([^"]+)"', ppanel) == ['nav_dashboard', 'people', 'journal']
+              and 'href="/register"' not in ppanel, re.findall(r'data-nav-item="([^"]+)"', ppanel))
+        check('no promo cards and no Log in / Get started for members', 'ss-promo' not in signed
               and 'data-nav-item="log_in"' not in signed and 'data-nav-item="get_started"' not in signed)
-        check('without JS, Explore SimiSI links to the home page',
-              '<a class="ss-trigger" id="ssTrig-explore" href="/"' in mnav_html)
         check('the account menu is labelled with the name',
               '<span class="ss-acct-name">Nav Tester</span>' in mnav_html and 'id="ssPanel-account"' in mnav_html)
         for pid, ids in (('my_work', ['m_simulations', 'm_resumes', 'm_contacts']),
@@ -192,16 +176,16 @@ def main():
               'm_guide' not in mnav_html and 'm_write' not in mnav_html)
         dorder = re.findall(r'class="ss-dlink"[^>]*>([^<]+)<|class="ss-dsec-btn"[^>]*>([^<]+)<', mdrawer)
         dorder = [x or y for x, y in dorder]
-        check('drawer: Dashboard, My work (open), Community, Explore SimiSI, Account, then Sign out',
-              dorder == ['Dashboard', 'My work', 'Community', 'Explore SimiSI', 'Account']
-              and '<ul id="ssDsec-explore" hidden>' in mdrawer
-              and all(mdrawer.count('data-nav-item="%s"' % i) == 1 for i in public_ids)
+        check('drawer: Dashboard, My work (open), Community, For professionals, For employers, Account',
+              dorder == ['Dashboard', 'My work', 'Community', 'For professionals', 'For employers', 'Account']
+              and '<ul id="ssDsec-professionals" hidden>' in mdrawer
               and 'aria-controls="ssDsec-my_work"' in mdrawer
               and '<ul id="ssDsec-community" hidden>' in mdrawer and '<ul id="ssDsec-account" hidden>' in mdrawer
               and mdrawer.count('data-signout') == 1 and 'ss-mi-desc' not in mdrawer, dorder)
         check('every member item renders once in the bar and once in the drawer',
               all(mnav_html.count('data-nav-item="%s"' % i) == 1 and mdrawer.count('data-nav-item="%s"' % i) == 1
-                  for i in ('m_simulations', 'm_feed', 'm_chats', 'm_settings', 'm_demo', 'm_signout')))
+                  for i in ('m_simulations', 'm_feed', 'm_chats', 'm_settings', 'm_demo', 'm_signout',
+                            'nav_dashboard', 'people', 'employers')))
 
         from app.models.profile import UserProfile
         db.session.add(UserProfile(user_id='NAVUSER01', username='navtester'))
@@ -214,14 +198,16 @@ def main():
         mh = dash.split('id="ssNav"')[1].split('</nav>')[0]
         top = re.findall(r'<li(?: class="ss-has-drop")?><a (?![^>]*ss-mi)[^>]*>([^<]+)<', mh)
         check('roles add their links: Partner dashboard, Admin', top == ['Dashboard', 'My work', 'Community',
-                                                                      'Explore SimiSI', 'Partner dashboard', 'Admin'], top)
+                                                                      'For professionals', 'For employers',
+                                                                      'Partner dashboard', 'Admin'], top)
         check('with a username, still no bio editor link in the menu', '/u/navtester/edit' not in mh)
         check('Dashboard is marked current on /dashboard', 'class="is-current" aria-current="page">Dashboard<' in mh)
         check('admins can always post, so Write a post shows', 'data-nav-item="m_write"' in mh)
         with app.test_request_context('/'):
             sme = site_nav.resolve_member(u, is_sme=True)
         check('an SME sees the SME Console link', [x['id'] for x in sme['role_links']] == ['m_partner', 'm_sme', 'm_admin'])
-        check('member ids are in the event allowlist', {'my_work', 'community', 'account', 'explore'} <= site_nav.PANEL_IDS
+        check('member ids are in the event allowlist', {'my_work', 'community', 'account', 'professionals'} <= site_nav.PANEL_IDS
+              and 'explore' not in site_nav.PANEL_IDS
               and {'m_signout', 'm_dashboard'} <= site_nav.ITEM_IDS and 'm_bio_page' not in site_nav.ITEM_IDS)
         u.is_admin = False
         u.is_partner = False
@@ -231,14 +217,14 @@ def main():
         from app.models.user_event import UserEvent
         anon = app.test_client()
         before = UserEvent.query.count()
-        r1 = anon.post('/api/nav-event', json={'event': 'nav_open', 'panel': 'employers'})
-        r2 = anon.post('/api/nav-event', json={'event': 'nav_click', 'item': 'tp_privacy'},
+        r1 = anon.post('/api/nav-event', json={'event': 'nav_open', 'panel': 'professionals'})
+        r2 = anon.post('/api/nav-event', json={'event': 'nav_click', 'item': 'employers'},
                        headers={'Referer': 'http://localhost/?email=a@b.com'})
         rows = UserEvent.query.order_by(UserEvent.id.desc()).limit(2).all()
         check('a known panel and item are stored', r1.status_code == 204 and r2.status_code == 204
               and UserEvent.query.count() == before + 2
               and {(x.event_type, tuple(sorted(x.event_data.items()))) for x in rows}
-              == {('nav_open', (('panel', 'employers'),)), ('nav_click', (('item', 'tp_privacy'),))})
+              == {('nav_open', (('panel', 'professionals'),)), ('nav_click', (('item', 'employers'),))})
         check('no user, IP or referrer on the rows', all(x.user_id is None and x.ip_address is None
                                                          and set(x.event_data) <= {'panel', 'item'} for x in rows))
         bad = [anon.post('/api/nav-event', json=b).status_code for b in (
@@ -274,16 +260,15 @@ def main():
         with app.test_request_context('/'):
             nav_on = site_nav.resolve()
         check('switch on: Founder Track sits right after For professionals',
-              [g['id'] for g in nav_on['groups']] == ['professionals', 'founders', 'employers'])
-        fitems = {it['id']: it['href'] for g in nav_on['groups'] if g['id'] == 'founders'
-                  for c in g['columns'] for it in c['items']}
-        check('its links go to the founder intro sections', fitems == {
-            'fnd_how': '/founder#how', 'fnd_report': '/founder#report', 'fnd_startup_page': '/founder#page',
-            'fnd_directory': '/startups', 'fnd_start': '/founder#start'}, fitems)
+              [g['id'] for g in nav_on['groups']] == ['professionals', 'founders'])
+        fitems = {it['id']: it['href'] for g in nav_on['groups'] if g['id'] == 'founders' for it in g['items']}
+        check('Founder Track: /founder and /startups only', fitems == {'fnd_intro': '/founder', 'fnd_directory': '/startups'},
+              fitems)
         home = _anon_get('/').get_data(as_text=True)
-        bar = re.findall(r'class="ss-trigger" id="ssTrig-[^"]+"[^>]*>([^<]+)<', home)
-        check('bar order: For professionals, Founder Track, For employers',
-              bar[:3] == ['For professionals', 'Founder Track', 'For employers'], bar)
+        navhtml = home.split('id="ssNav"')[1].split('</nav>')[0]
+        bar = re.findall(r'<li(?: class="ss-has-drop")?><a (?![^>]*ss-mi)[^>]*>([^<]+)<', navhtml)
+        check('bar order: For professionals, Founder Track, For employers, Playbook, Pricing',
+              bar == ['For professionals', 'Founder Track', 'For employers', 'Playbook', 'Pricing'], bar)
         r = _anon_get('/founder')
         body = r.get_data(as_text=True)
         check('visitors can read the intro once the switch is on', r.status_code == 200

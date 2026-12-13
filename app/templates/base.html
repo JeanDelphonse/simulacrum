@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/system.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/system.css') }}?v=20261213">
   {% if advisor_mode is defined and advisor_mode %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/advisor_mode.css') }}">
   {% endif %}
@@ -80,7 +80,7 @@
 window.ROOT = '{{ url_for("pages.index") }}'.replace(/\/+$/, '');
 window.DEMO_VIDEO_URL = '{% if current_user.is_authenticated %}{{ url_for("static", filename="media/Simulacrum_Career_as_Asset.mp4") }}{% else %}{{ url_for("static", filename="media/Simulacrum_Revenue_Engine.mp4") }}{% endif %}';
 </script>
-<script src="{{ url_for('static', filename='js/site_nav.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/site_nav.js') }}?v=20261213" defer></script>
 {% block scripts %}{% endblock %}
 <script>
 document.querySelectorAll('#signOutBtn, [data-signout]').forEach(function (b) {

@@ -1,6 +1,6 @@
 """The visitor navigation, defined once (NAV_AUDIENCE_PLAN.md §3).
 
-Groups, columns, items, promo cards and the top-level links live here and
+Groups, items and the top-level links live here and
 nowhere else. partials/_site_nav.html renders both the desktop panels and the
 phone drawer from resolve(); the item and panel ids double as the allowlist for
 the nav_open / nav_click events. No prices belong in this file.
@@ -12,48 +12,28 @@ from __future__ import annotations
 #   'config'   (+ 'fallback' endpoint/anchor)  an app.config URL, e.g. the Amazon listing
 #   'action': 'demo'                   the demo-video modal (a button, not a link)
 # 'gate' names a condition in _gates(); the item is dropped when it is false.
+# 'desc_visitor' replaces 'desc' for visitors.
 
+# Short menus (2026-12-13): each group is one list of a few items. The same
+# groups open from the visitor bar and the signed-in bar; For employers is a
+# plain link. 'audience': 'visitor' | 'member' shows an item to one side only.
 GROUPS = [
     {
         'id': 'professionals',
         'label': 'For professionals',
         'nojs': {'endpoint': 'pages.index', 'anchor': 'how'},
-        'columns': [
-            {'label': 'Plan your path', 'items': [
-                {'id': 'run_simulation', 'title': 'Run a simulation',
-                 'desc': '24 months of income across five layers', 'endpoint': 'pages.register_page'},
-                {'id': 'how_it_works', 'title': 'How it works',
-                 'desc': 'From resume to plan in five steps', 'endpoint': 'pages.index', 'anchor': 'how'},
-                {'id': 'sample_simulations', 'title': 'Sample simulations',
-                 'desc': 'Three careers, three stacks', 'endpoint': 'pages.index', 'anchor': 'sims'},
-                {'id': 'watch_demo', 'title': 'Watch the demo',
-                 'desc': 'See SimiSI in action', 'action': 'demo'},
-            ]},
-            {'label': 'Act on it', 'items': [
-                {'id': 'bio_page', 'title': 'Free bio page',
-                 'desc': 'A page that captures leads for you', 'endpoint': 'pages.index', 'anchor': 'bio'},
-                {'id': 'agents', 'title': 'Agents',
-                 'desc': 'They draft; you approve every send', 'endpoint': 'pages.index', 'anchor': 'act'},
-                # No waitlist route yet: the #more card holds the beta-access ask.
-                {'id': 'sme_console', 'title': 'SME Console',
-                 'desc': 'In development', 'endpoint': 'pages.index', 'anchor': 'more'},
-            ]},
-            {'label': 'Learn from others', 'items': [
-                {'id': 'people', 'title': 'People on SimiSI',
-                 'desc': 'Browse live bio pages', 'endpoint': 'public.explore'},
-                {'id': 'journal', 'title': 'The Journal',
-                 'desc': 'Notes on careers and income', 'endpoint': 'pages.blog_index', 'gate': 'blog'},
-                {'id': 'questions', 'title': 'Questions',
-                 'desc': 'What people ask before they start', 'endpoint': 'pages.index', 'anchor': 'faq'},
-            ]},
+        'items': [
+            {'id': 'nav_dashboard', 'title': 'Dashboard', 'desc': 'Your simulations and agents',
+             'desc_visitor': 'Log in to your simulations and agents', 'endpoint': 'pages.dashboard'},
+            # Members land on the dashboard from /register, so they see Dashboard only.
+            {'id': 'run_simulation', 'title': 'Run a simulation',
+             'desc': 'Free to start: 24 months of income across five layers', 'endpoint': 'pages.register_page',
+             'audience': 'visitor'},
+            {'id': 'people', 'title': 'People on SimiSI',
+             'desc': 'Browse live bio pages', 'endpoint': 'public.explore'},
+            {'id': 'journal', 'title': 'The Journal',
+             'desc': 'Notes on careers and income', 'endpoint': 'pages.blog_index', 'gate': 'blog'},
         ],
-        'promo': {
-            'id': 'promo_playbook',
-            'title': 'The Wealth Simulation Playbook',
-            'desc': 'All 49 agents written up as case studies.',
-            'link_label': 'Get it on Amazon',
-            'config': 'PLAYBOOK_URL', 'fallback': {'endpoint': 'pages.index', 'anchor': 'playbook'},
-        },
     },
     # Founder Track: shown only while the track is on for this visitor
     # (switch fully on for visitors; enabled for the signed-in member).
@@ -62,70 +42,20 @@ GROUPS = [
         'label': 'Founder Track',
         'gate': 'founder_public',
         'nojs': {'endpoint': 'founder.intro'},
-        'columns': [
-            {'label': 'Build your startup', 'items': [
-                {'id': 'fnd_how', 'title': 'How it works',
-                 'desc': 'Pitch, evaluate, build the team, execute', 'endpoint': 'founder.intro', 'anchor': 'how'},
-                {'id': 'fnd_report', 'title': 'Readiness report',
-                 'desc': 'What your documents prove today', 'endpoint': 'founder.intro', 'anchor': 'report'},
-            ]},
-            {'label': 'Show investors', 'items': [
-                {'id': 'fnd_startup_page', 'title': 'Startup page',
-                 'desc': 'A page you publish when you are ready', 'endpoint': 'founder.intro', 'anchor': 'page'},
-                {'id': 'fnd_directory', 'title': 'Explore startups',
-                 'desc': 'Founders on SimiSI, by stage', 'endpoint': 'startup.directory'},
-                {'id': 'fnd_start', 'title': 'Start your venture',
-                 'desc': 'The evaluation preview is free', 'endpoint': 'founder.intro', 'anchor': 'start'},
-            ]},
+        'items': [
+            {'id': 'fnd_intro', 'title': 'Founder Track',
+             'desc': 'Pitch, evaluate, build the team, execute', 'endpoint': 'founder.intro'},
+            {'id': 'fnd_directory', 'title': 'Explore startups',
+             'desc': 'Founders on SimiSI, by stage', 'endpoint': 'startup.directory'},
         ],
-        'promo': {
-            'id': 'promo_founders',
-            'title': 'Free evaluation preview',
-            'desc': 'See your rung on the evidence ladder before you pay anything.',
-            'link_label': 'Start your venture',
-            'endpoint': 'founder.intro', 'anchor': 'start',
-        },
-    },
-    {
-        'id': 'employers',
-        'label': 'For employers',
-        'nojs': {'endpoint': 'marketing.transition_package'},
-        'columns': [
-            {'label': 'The Transition Package', 'items': [
-                {'id': 'tp_included', 'title': 'What people get',
-                 'desc': 'A simulation, bio page and agents for every person',
-                 'endpoint': 'marketing.transition_package', 'anchor': 'included'},
-                # Coaching is a card inside "What's included"; it has no anchor of its own.
-                {'id': 'tp_coaching', 'title': 'Human coaching',
-                 'desc': 'An optional coach for each person',
-                 'endpoint': 'marketing.transition_package', 'anchor': 'included'},
-            ]},
-            {'label': 'For HR teams', 'items': [
-                {'id': 'tp_how', 'title': 'How it works for HR',
-                 'desc': 'Seats, invites and an aggregate dashboard',
-                 'endpoint': 'marketing.transition_package', 'anchor': 'how'},
-                {'id': 'tp_privacy', 'title': 'Privacy',
-                 'desc': 'You see progress, never private plans',
-                 'endpoint': 'marketing.transition_package', 'anchor': 'privacy'},
-            ]},
-        ],
-        # Follows the Transition Package page mode (Admin: transition_package_mode).
-        'promo': {
-            'id': 'promo_employers',
-            'by_mode': {
-                'design_partner': {'title': 'Now enrolling design partners',
-                                   'desc': 'Priced per seat. Shape the package with us.',
-                                   'link_label': 'Become a design partner'},
-                'general': {'title': 'Request a quote',
-                            'desc': 'Priced per seat. Tell us your headcount and timing.',
-                            'link_label': 'Request a quote'},
-            },
-            'endpoint': 'marketing.transition_package', 'anchor': 'inquiry',
-        },
     },
 ]
 
+# For employers: a plain link in both bars.
+EMPLOYERS = {'id': 'employers', 'title': 'For employers', 'endpoint': 'marketing.transition_package'}
+
 LINKS = [
+    EMPLOYERS,
     {'id': 'playbook', 'title': 'Playbook',
      'config': 'PLAYBOOK_URL', 'fallback': {'endpoint': 'pages.index', 'anchor': 'playbook'}},
     {'id': 'pricing', 'title': 'Pricing', 'endpoint': 'pages.index', 'anchor': 'pricing'},
@@ -181,9 +111,8 @@ MEMBER_GROUPS = [
     },
 ]
 
-# Members also get the public menu, as one 'Explore SimiSI' panel built from
-# GROUPS and LINKS above (same items and ids; promo cards left out).
-MEMBER_EXPLORE = {'id': 'explore', 'label': 'Explore SimiSI', 'nojs': {'endpoint': 'pages.index'}}
+# Members also get GROUPS (For professionals, Founder Track) and the For
+# employers link, after their own groups. (The 'Explore SimiSI' panel is gone.)
 
 MEMBER_ROLE_LINKS = [
     {'id': 'm_partner', 'title': 'Partner dashboard', 'endpoint': 'pages.partner_dashboard', 'role': 'partner'},
@@ -208,13 +137,10 @@ MEMBER_ACCOUNT = {
 }
 
 
-def _ids(include_promos: bool = True):
+def _ids():
     for g in GROUPS:
-        for c in g['columns']:
-            for it in c['items']:
-                yield it['id']
-        if include_promos:
-            yield g['promo']['id']
+        for it in g['items']:
+            yield it['id']
     for it in LINKS + ACTIONS:
         yield it['id']
     yield 'm_dashboard'
@@ -226,7 +152,7 @@ def _ids(include_promos: bool = True):
 
 
 PANEL_IDS = frozenset([g['id'] for g in GROUPS] + [g['id'] for g in MEMBER_GROUPS]
-                      + [MEMBER_ACCOUNT['id'], MEMBER_EXPLORE['id']])
+                      + [MEMBER_ACCOUNT['id']])
 ITEM_IDS = frozenset(_ids())
 
 
@@ -252,14 +178,6 @@ def _founder_public() -> bool:
         return False
 
 
-def _mode() -> str:
-    try:
-        from app.services import enterprise_inquiry_service as eis
-        return eis.page_mode()
-    except Exception:
-        return 'design_partner'
-
-
 def _href(spec: dict) -> tuple:
     """(href, external) for an item spec."""
     from flask import current_app, url_for
@@ -274,8 +192,9 @@ def _href(spec: dict) -> tuple:
     return url, False
 
 
-def _item(spec: dict) -> dict:
-    out = {'id': spec['id'], 'title': spec['title'], 'desc': spec.get('desc', '')}
+def _item(spec: dict, member: bool = False) -> dict:
+    desc = spec.get('desc', '') if member else spec.get('desc_visitor', spec.get('desc', ''))
+    out = {'id': spec['id'], 'title': spec['title'], 'desc': desc}
     if spec.get('action'):
         out.update(action=spec['action'], href=None, external=False)
     else:
@@ -283,28 +202,24 @@ def _item(spec: dict) -> dict:
     return out
 
 
-def resolve() -> dict:
-    """The nav for this request: URLs built, gates applied, promo variant chosen."""
-    gates = _gates()
-    mode = _mode()
-    groups = []
+def _groups(gates: dict, member: bool) -> list:
+    """GROUPS for this request: gates and audience applied, URLs built."""
+    side = 'member' if member else 'visitor'
+    out = []
     for g in GROUPS:
         if g.get('gate') and not gates.get(g['gate'], False):
             continue
-        columns = []
-        for c in g['columns']:
-            items = [_item(it) for it in c['items'] if gates.get(it.get('gate', ''), True)]
-            if items:
-                columns.append({'label': c['label'], 'items': items})
-        p = g['promo']
-        text = p['by_mode'].get(mode, p['by_mode']['design_partner']) if 'by_mode' in p else p
-        href, external = _href(p)
-        groups.append({
-            'id': g['id'], 'label': g['label'], 'nojs_href': _href(g['nojs'])[0], 'columns': columns,
-            'promo': {'id': p['id'], 'title': text['title'], 'desc': text['desc'],
-                      'link_label': text['link_label'], 'href': href, 'external': external},
-        })
-    return {'groups': groups, 'links': [_item(x) for x in LINKS], 'actions': [_item(x) for x in ACTIONS]}
+        items = [_item(it, member) for it in g['items']
+                 if gates.get(it.get('gate', ''), True) and it.get('audience', side) == side]
+        if items:
+            out.append({'id': g['id'], 'label': g['label'], 'nojs_href': _href(g['nojs'])[0], 'items': items})
+    return out
+
+
+def resolve() -> dict:
+    """The visitor nav for this request: URLs built, gates applied."""
+    return {'groups': _groups(_gates(), False), 'links': [_item(x) for x in LINKS],
+            'actions': [_item(x) for x in ACTIONS]}
 
 
 def _member_gates(user) -> dict:
@@ -366,10 +281,6 @@ def resolve_member(user, is_sme: bool = False) -> dict:
     name = (getattr(user, 'full_name', None) or getattr(user, 'email', None) or 'Account').strip()
     account = {'id': MEMBER_ACCOUNT['id'], 'label': name, 'nojs_href': _href(MEMBER_ACCOUNT['nojs'])[0],
                'items': [_member_item(it, user) for it in MEMBER_ACCOUNT['items']]}
-    public = resolve()
-    explore = {'id': MEMBER_EXPLORE['id'], 'label': MEMBER_EXPLORE['label'],
-               'nojs_href': _href(MEMBER_EXPLORE['nojs'])[0],
-               'groups': [{'id': g['id'], 'label': g['label'], 'columns': g['columns']} for g in public['groups']],
-               'links': public['links']}
     return {'dashboard': {'id': 'm_dashboard', 'title': 'Dashboard', 'href': url_for('pages.dashboard')},
-            'groups': groups, 'explore': explore, 'role_links': role_links, 'account': account}
+            'groups': groups, 'public_groups': _groups(_gates(), True), 'links': [_item(EMPLOYERS, True)],
+            'role_links': role_links, 'account': account}
