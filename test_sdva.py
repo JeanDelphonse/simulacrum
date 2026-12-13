@@ -568,6 +568,22 @@ def publish_and_labels(ctx):
           and 'not an endorsement or an introduction' in body, shown)
     check('roles: private-mode, hidden-from-explore and unrelated members are never shown',
           'privseller' not in shown and 'hiddenseller' not in shown and 'gardener' not in shown, shown)
+    check('roles: each member shows a 1-5 fit rating, its label and the words that matched',
+          re.search(r'aria-label="Fit [1-5] out of 5: (Very strong|Strong|Good|Partial|Weak) fit"', body) is not None
+          and 'Matched on: ' in body and 'Fit</b> (1 to 5 dots)' in body)
+    doc = {'tagline': role_match.stem_words('Sales leader closing partnerships'), 'career': {}, 'zones': {},
+           'bio': {}}
+    a1 = role_match.assess('Sales and Partnership Negotiator', 'Close deals.', doc)
+    check('fit rating: a profile word counts once, even when it is also a synonym of another title word',
+          a1['matched'].count('sales (tagline)') == 1 and 1 <= a1['rating'] <= 5, a1)
+    strong = role_match.assess('Regulatory Compliance', 'Safety standards.',
+                               {'tagline': role_match.stem_words('Regulatory compliance and safety standards lead'),
+                                'career': {}, 'zones': {}, 'bio': {}})
+    weak = role_match.assess('Regulatory Compliance', 'Safety standards.',
+                             {'tagline': {}, 'career': {}, 'zones': {},
+                              'bio': role_match.stem_words('Once worked near a compliance team')})
+    check('fit rating: full coverage in the tagline rates higher than one word in the bio',
+          strong['rating'] == 5 and weak['rating'] <= 2, (strong['rating'], weak['rating']))
     check('roles: a role nobody fits shows nobody',
           role_match.match('Marine Biologist', 'Agents cannot dive.') == [])
     r = ctx.client.post('/startup/%s/request' % page.slug, json={'name': 'A', 'email': 'a@b.co', 'kind': 'intro'})

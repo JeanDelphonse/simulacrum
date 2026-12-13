@@ -14,10 +14,15 @@
   .sdva-people a:hover, .sdva-people a:focus-visible { border-color: currentColor; }
   .sdva-people img, .sdva-ph { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex: none; }
   .sdva-ph { display: inline-flex; align-items: center; justify-content: center; background: rgba(127,127,127,.18); font-weight: 700; font-size: .85rem; }
-  .sdva-people span { display: grid; min-width: 0; line-height: 1.3; }
+  .sdva-people a > span:not(.sdva-ph) { display: grid; min-width: 0; line-height: 1.3; }
   .sdva-people b { font-size: .86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sdva-people small { font-size: .74rem; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sdva-match-note { font-size: .78rem; opacity: .75; margin: .6rem 0 0; }
+  .sdva-fit { display: flex; align-items: center; gap: .35rem; font-size: .72rem; font-weight: 600; margin-top: .15rem; }
+  .sdva-dots { display: inline-flex; gap: 2px; }
+  .sdva-dots i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid currentColor; opacity: .35; }
+  .sdva-dots i.on { background: #c9a227; border-color: #c9a227; opacity: 1; }
+  .sdva-people small.sdva-why { font-size: .7rem; opacity: .6; }
   .sdva-risk { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; opacity: .75; margin-left: .35rem; }
   .sdva-doc summary { cursor: pointer; font-weight: 600; padding: .35rem 0; }
   .sdva-doc-body { font-size: .9rem; line-height: 1.55; margin: .4rem 0 1rem; overflow-wrap: anywhere; }
@@ -75,16 +80,18 @@
         <p class="sdva-match-h">SimiSI members with related experience</p>
         <ul class="sdva-people">
           {% for m in r.members %}
-          <li><a href="{{ url_for('public.profile_page', username=m.username) }}">
+          <li><a href="{{ url_for('public.profile_page', username=m.username) }}"{% if m.matched %} title="Matched on: {{ m.matched|join(', ') }}"{% endif %}>
             {% if m.avatar_path %}<img src="{{ url_for('public.serve_avatar', filename=m.avatar_path) }}" alt="" width="32" height="32" loading="lazy">
             {% else %}<span class="sdva-ph" aria-hidden="true">{{ (m.name or '?')[:1]|upper }}</span>{% endif %}
-            <span><b>{{ m.name }}</b>{% if m.tagline %}<small>{{ m.tagline }}</small>{% endif %}</span></a></li>
+            <span><b>{{ m.name }}</b>{% if m.tagline %}<small>{{ m.tagline }}</small>{% endif %}
+              {% if m.rating %}<span class="sdva-fit" role="img" aria-label="Fit {{ m.rating }} out of 5: {{ m.rating_label }}"><span class="sdva-dots" aria-hidden="true">{% for i in range(5) %}<i class="{{ 'on' if i < m.rating }}"></i>{% endfor %}</span>{{ m.rating_label }}</span>{% endif %}
+              {% if m.matched %}<small class="sdva-why">Matched on: {{ m.matched|join(', ') }}</small>{% endif %}</span></a></li>
           {% endfor %}
         </ul>
       </div>
       {% endif %}</li>{% endfor %}
   </ul>
-  {% if p.sdva.roles|selectattr('members')|list %}<p class="sdva-match-note">Members are matched on what their public SimiSI profiles say. A match is not an endorsement or an introduction, and they have not been contacted.</p>{% endif %}
+  {% if p.sdva.roles|selectattr('members')|list %}<p class="sdva-match-note">Members are matched on what their public SimiSI profiles say. <b>Fit</b> (1 to 5 dots) is mostly how much of the role's title their tagline, career titles, expertise area or bio covers, and partly how much of the role's description they echo. It is a text match, not an assessment of the person. A match is not an endorsement or an introduction, and they have not been contacted.</p>{% endif %}
 </section>
 {% endif %}
 
