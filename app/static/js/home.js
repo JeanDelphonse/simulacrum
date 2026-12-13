@@ -54,7 +54,10 @@
       svg.innerHTML = g;
       labels.innerHTML = S.map(function (s, i) {
         var mid = (s.lo[M - 1] + s.hi[M - 1]) / 2, v = DATA[i][M - 1];
-        return '<div style="top:' + (100 - mid / YMAX * 100) + '%;opacity:' + (on[i] ? 1 : 0) + ';animation-delay:' + (first ? .9 + i * .12 : 0) + 's"><b>' +
+        /* animation:none on redraw: the fade-in keyframes (fill: both) would hold
+           opacity at 1 and override the hidden state of a deselected layer */
+        return '<div style="top:' + (100 - mid / YMAX * 100) + '%;opacity:' + (on[i] ? 1 : 0) + ';' +
+          (on[i] ? '' : 'visibility:hidden;') + (first ? 'animation-delay:' + (.9 + i * .12) + 's' : 'animation:none') + '"><b>' +
           NAMES[i] + '</b><span>$' + v.toFixed(1) + 'k a month</span></div>';
       }).join('');
       spread();
