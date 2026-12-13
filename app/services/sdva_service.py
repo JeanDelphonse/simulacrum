@@ -841,6 +841,15 @@ def _fin_tool() -> dict:
     }
 
 
+def _clip(value, limit: int) -> str:
+    """Like _clean, but cuts at a word boundary and marks the cut."""
+    text = _clean(value, 100000)
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 1].rsplit(' ', 1)[0].rstrip(' ,;:-')
+    return cut + '\u2026'
+
+
 def _fin_num(v, lo, hi, default=0.0) -> float:
     try:
         x = float(v)
@@ -856,14 +865,14 @@ def fin_inputs(raw: dict) -> dict:
     for key, (_label, _unit, lo, hi) in FIN_DRIVERS.items():
         d = raw.get(key) if isinstance(raw.get(key), dict) else {'value': raw.get(key)}
         out['drivers'][key] = {'value': _fin_num(d.get('value'), lo, hi, max(lo, 0.0)),
-                               'basis': _clean(d.get('basis'), 400)}
+                               'basis': _clip(d.get('basis'), 600)}
     for c in (raw.get('fixed_costs') or [])[:8]:
         if isinstance(c, dict) and _clean(c.get('item'), 120):
             out['fixed_costs'].append({'item': _clean(c.get('item'), 120),
                                        'usd_month': _fin_num(c.get('usd_month'), 0.0, 1000000.0),
                                        'start_month': int(_fin_num(c.get('start_month'), 1, FIN_MONTHS, 1)),
-                                       'basis': _clean(c.get('basis'), 300)})
-    out['risks'] = [_clean(r, 300) for r in (raw.get('risks') or [])[:5] if _clean(r, 300)]
+                                       'basis': _clip(c.get('basis'), 400)})
+    out['risks'] = [_clip(r, 400) for r in (raw.get('risks') or [])[:5] if _clean(r, 400)]
     return out
 
 
@@ -2232,10 +2241,15 @@ def page_labels(page):
             from app.services import founder_evaluation_service as fes
             from app.services.founder_intake_service import artifact_text
             labels = dict(ARTIFACT_KINDS)
+            full = _viewer_is_member()
             for a in fes.current_artifacts(venture):
                 if a.kind in labels:
-                    artifacts.append({'label': labels[a.kind], 'text': artifact_text(a) or ''})
+                    text = artifact_text(a) or ''
+                    # Signed-out visitors see what exists, not what it says.
+                    artifacts.append({'label': labels[a.kind], 'text': text if full else '',
+                                      'words': len(text.split())})
         return {
+            'docs_locked': not _viewer_is_member(),
             'sold': sold,
             'for_sale': listing is not None and listing.status == 'for_sale',
             'badge': not sold,
@@ -2253,6 +2267,15 @@ def page_labels(page):
     except Exception as exc:
         logger.warning('sdva page labels failed for %s: %s', getattr(page, 'id', '?'), exc)
         return None
+
+
+def _viewer_is_member() -> bool:
+    """A signed-in SimiSI account is viewing (outside a request: no)."""
+    try:
+        from flask_login import current_user
+        return bool(current_user and current_user.is_authenticated)
+    except Exception:
+        return False
 
 
 def _roles_with_members(roles: list) -> list:

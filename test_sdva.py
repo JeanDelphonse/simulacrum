@@ -327,6 +327,9 @@ def full_run(ctx):
     check('the model figures are computed, not written by the model (Year 1 revenue and cash match the maths)',
           ss._usd(y1) in fm and ss._usd(rows[11]['cash']) in fm and rows[0]['customers'] == 2
           and abs(rows[1]['customers'] - (2 * 0.96 + 2.2)) < 1e-9, (ss._usd(y1), ss._usd(rows[11]['cash'])))
+    clipped = ss._clip('word ' * 200, 50)
+    check('long assumption bases are cut at a word boundary and marked', clipped.endswith('\u2026')
+          and len(clipped) <= 50 and clipped[:-1].strip().endswith('word'))
     check('bad model inputs are clamped, never crash',
           ss.fin_inputs({'arpa_month_usd': 'abc', 'churn_pct_month': {'value': float('nan')}, 'fixed_costs': 'x',
                          'new_customer_growth_pct': {'value': 900}})['drivers']['new_customer_growth_pct']['value'] == 50.0)
@@ -533,9 +536,16 @@ def publish_and_labels(ctx):
           r.status_code == 200 and 'SDVA venture' in body and 'Evidence ledger' in body and 'Server log review' in body
           and 'Five outside forces' in body and 'Founder-seller' in body and 'Venture documents' in body
           and 'gives no warranty' in body, r.status_code)
-    check('page: venture documents render as Markdown, with HTML escaped',
-          '<h4>Team needs</h4>' in body and '<strong>Founder</strong>' in body and '### Team' not in body
-          and '<script>x()' not in body and '&lt;script&gt;x()' in body)
+    check('signed out: document names and lengths only, no text, and a sign-up prompt',
+          'Team needs' not in body and 'Onboard Kit startup_plan' not in body and 'Sign up free' in body
+          and 'Startup plan' in body and 'Financial model' in body and ' words)' in body
+          and '/login?next=/startup/%s' % page.slug in body.replace('%2F', '/'))
+    ctx.login(ctx.buyer.id)
+    mbody = ctx.client.get('/startup/%s' % page.slug).get_data(as_text=True)
+    ctx.login(None)
+    check('signed in: venture documents render in full as Markdown, with HTML escaped',
+          '<h4>Team needs</h4>' in mbody and '<strong>Founder</strong>' in mbody and '### Team' not in mbody
+          and '<script>x()' not in mbody and '&lt;script&gt;x()' in mbody and 'Sign up free' not in mbody)
     check('page: buy panel instead of the intro request; no investor promotion',
           'Buy this venture' in body and 'id="stReq"' not in body and '/unlock' not in body)
     # Recommended team roles: up to 4 opted-in public members per role
