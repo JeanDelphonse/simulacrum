@@ -90,7 +90,7 @@
         </div>
       </div>
       <div class="st-hero-actions">
-        {% if p.sdva and not p.sdva.sold %}{% if p.sdva.for_sale %}<a class="btn primary" href="#contact">Buy this venture</a>{% endif %}
+        {% if p.sdva and not p.sdva.sold %}{% if p.sdva.for_sale %}<a class="btn primary" href="{{ '#contact' if preview else '/founder/buy/' ~ p.sdva.listing_id }}">Buy this venture</a>{% endif %}
         {% else %}<a class="btn primary" href="#contact">Request an introduction</a>{% endif %}
         {% if p.demo %}<a class="btn" href="#solution">Watch the demo</a>{% endif %}
         {% if p.website %}<a class="btn" href="{{ p.website.url }}" target="_blank" rel="noopener nofollow ugc">{{ p.website.label }} <span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a>{% endif %}

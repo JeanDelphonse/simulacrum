@@ -71,7 +71,7 @@
     </ul>
     {% if v2.why_now %}<p class="v2-why"><b>Why now:</b> {{ v2.why_now }}</p>{% endif %}
     <div class="v2-actions">
-      {% if p.sdva and not p.sdva.sold %}{% if p.sdva.for_sale %}<a class="btn primary" href="#contact">Buy this venture</a>{% endif %}
+      {% if p.sdva and not p.sdva.sold %}{% if p.sdva.for_sale %}<a class="btn primary" href="{{ '#contact' if preview else '/founder/buy/' ~ p.sdva.listing_id }}">Buy this venture</a>{% endif %}
       {% else %}<a class="btn primary" href="#contact">Request an introduction</a>{% endif %}
       <a class="btn" href="/startup/{{ p.slug }}/onepager.pdf">One-pager (PDF)</a>
       {% if p.website %}<a class="btn" href="{{ p.website.url }}" target="_blank" rel="noopener nofollow ugc">{{ p.website.label }} <span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a>{% endif %}
@@ -245,7 +245,8 @@
     <p>{{ 'Want the full picture?' if not investor_view else 'Talk to the founders' }}</p>
     <div class="v2-actions">
       {% if not investor_view and investor_gate %}<a class="btn v2-btn-gold" href="/startup/{{ p.slug }}/unlock">Unlock investor view</a>{% endif %}
-      <a class="btn v2-btn-light" href="#contact">{{ 'Buy this venture' if (p.sdva and not p.sdva.sold) else 'Request an introduction' }}</a>
+      {% if p.sdva and not p.sdva.sold and p.sdva.for_sale and not preview %}<a class="btn v2-btn-light" href="/founder/buy/{{ p.sdva.listing_id }}">Buy this venture</a>
+      {% else %}<a class="btn v2-btn-light" href="#contact">{{ 'Buy this venture' if (p.sdva and not p.sdva.sold and p.sdva.for_sale) else ('See sale status' if (p.sdva and not p.sdva.sold) else 'Request an introduction') }}</a>{% endif %}
     </div>
   </section>
 

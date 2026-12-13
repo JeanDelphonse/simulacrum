@@ -548,6 +548,9 @@ def publish_and_labels(ctx):
           and '<script>x()' not in mbody and '&lt;script&gt;x()' in mbody and 'Sign up free' not in mbody)
     check('page: buy panel instead of the intro request; no investor promotion',
           'Buy this venture' in body and 'id="stReq"' not in body and '/unlock' not in body)
+    check('page: every "Buy this venture" button goes to the buy page, not the #contact anchor',
+          'href="/founder/buy/%s">Buy this venture' % listing.id in body
+          and 'href="#contact">Buy this venture' not in body)
     # Recommended team roles: up to 4 opted-in public members per role
     from app.models.bio_page import BioPage
     from app.models.profile import UserProfile
