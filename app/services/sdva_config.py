@@ -58,8 +58,16 @@ _SPEC = {
     # Discovery
     'sdva_areas': ('json', DEFAULT_AREAS, None, 'Functional areas',
                    'One per line. SDVA picks from these when no area is given.'),
+    'sdva_locations': ('json', [], 'optional', 'Markets (locations)',
+                       'One per line, broadest first, levels separated by ">": a country or region, then a '
+                       'state or province, then a city. Examples: "Canada", "United States > Texas > Austin", '
+                       '"Europe > Germany", "Nigeria > Lagos > Ikeja". SDVA looks for ventures that serve '
+                       'customers there. Leave empty to look anywhere.'),
+    'sdva_location_pct': ('int', 100, (0, 100), 'Market focus share (%)',
+                          'Chance a run targets one of the markets above instead of anywhere. '
+                          'Ignored when no markets are listed.'),
     'sdva_explore_pct': ('int', 70, (0, 100), 'Explore share (%)',
-                         'Chance of trying a new area instead of the best-performing one.'),
+                         'Chance of trying a new area (or market) instead of the best-performing one.'),
     'sdva_discovery_candidates': ('int', 10, (3, 30), 'Ideas looked at per discovery',
                                   'The first 37% set the bar; SDVA takes the first later idea that beats it.'),
     'sdva_similarity_pct': ('int', 50, (10, 100), 'Similar-idea threshold (%)',
@@ -101,7 +109,7 @@ GROUPS = (
     ('Models', ('sdva_model_scan', 'sdva_model_draft', 'sdva_model_evaluate', 'sdva_model_verdict',
                 'sdva_price_haiku_in', 'sdva_price_haiku_out', 'sdva_price_sonnet_in', 'sdva_price_sonnet_out',
                 'sdva_price_opus_in', 'sdva_price_opus_out', 'sdva_chars_per_token')),
-    ('Discovery', ('sdva_areas', 'sdva_explore_pct', 'sdva_discovery_candidates', 'sdva_similarity_pct',
+    ('Discovery', ('sdva_areas', 'sdva_locations', 'sdva_location_pct', 'sdva_explore_pct', 'sdva_discovery_candidates', 'sdva_similarity_pct',
                    'sdva_artifact_max_words')),
     ('Tests and kill rules', ('sdva_methods', 'sdva_min_sample', 'sdva_landing_days', 'sdva_max_pivots',
                               'sdva_top_assumptions')),
@@ -112,6 +120,33 @@ GROUPS = (
 )
 
 _DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+LOCATION_SEP = '>'
+LOCATION_MAX_LEVELS = 4
+ANYWHERE = 'Anywhere'
+
+
+def normalize_location(text) -> str:
+    """'united states >texas> Austin ' -> 'united states > texas > Austin'. Raises SdvaConfigError."""
+    raw = re.sub(r'\s+', ' ', str(text or '')).strip()
+    if not raw:
+        return ''
+    if raw.lower() == ANYWHERE.lower():
+        return ANYWHERE
+    parts = [p.strip() for p in raw.split(LOCATION_SEP)]
+    if any(not p for p in parts):
+        raise SdvaConfigError('"%s": a level between ">" is empty.' % raw[:80])
+    if len(parts) > LOCATION_MAX_LEVELS:
+        raise SdvaConfigError('"%s": use at most %d levels (region or country > state or province > '
+                              'city).' % (raw[:80], LOCATION_MAX_LEVELS))
+    if any(len(p) > 60 for p in parts):
+        raise SdvaConfigError('"%s": each level is at most 60 characters.' % raw[:80])
+    return (' %s ' % LOCATION_SEP).join(parts)
+
+
+def location_label(loc) -> str:
+    """'United States > Texas > Austin' -> 'Austin, Texas, United States' (narrowest first)."""
+    parts = [p.strip() for p in str(loc or '').split(LOCATION_SEP) if p.strip()]
+    return ', '.join(reversed(parts))
 
 
 class SdvaConfigError(ValueError):
@@ -162,8 +197,19 @@ def _validate(key: str, value):
                 v = json.loads(s) if s.startswith('[') else [ln.strip() for ln in s.splitlines() if ln.strip()]
             except ValueError:
                 raise SdvaConfigError('%s is not valid.' % label)
+        if extra == 'optional' and isinstance(v, list) and not v:
+            return []
         if not isinstance(v, list) or not v or not all(isinstance(x, str) and x.strip() for x in v):
             raise SdvaConfigError('%s needs at least one entry.' % label)
+        if key == 'sdva_locations':
+            out = []
+            for x in v:
+                loc = normalize_location(x)
+                if loc == ANYWHERE:
+                    raise SdvaConfigError('Leave Markets empty to look anywhere; do not list "Anywhere".')
+                if loc.lower() not in [o.lower() for o in out]:
+                    out.append(loc)
+            return out[:100]
         v = [x.strip()[:120] for x in v][:50]
         if key == 'sdva_methods':
             bad = [x for x in v if x not in METHODS]

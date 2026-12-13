@@ -398,7 +398,7 @@
   function renderSide() {
     var r = snap.run;
     $('srTitle').textContent = r.idea_title || 'Discovering an idea…';
-    $('srSummary').textContent = [r.idea_summary, r.area ? 'Area: ' + r.area + (r.area_mode ? ' (' + r.area_mode + ')' : '') : '', r.cycle > 1 ? 'Pivot ' + (r.cycle - 1) : ''].filter(Boolean).join(' · ');
+    $('srSummary').textContent = [r.idea_summary, r.area ? 'Area: ' + r.area + (r.area_mode ? ' (' + r.area_mode + ')' : '') : '', r.location_mode ? 'Market: ' + (r.market || 'anywhere') + (r.location_mode !== 'anywhere' ? ' (' + r.location_mode + ')' : '') : '', r.cycle > 1 ? 'Pivot ' + (r.cycle - 1) : ''].filter(Boolean).join(' · ');
     $('srArtifacts').innerHTML = snap.artifacts.length ? '<ul>' + snap.artifacts.map(function (a) {
       return '<li><a href="/admin/sdva/run/' + RUN + '/artifact/' + esc(a.kind) + '" target="_blank" rel="noopener">' + esc(a.label) + '</a> v' + a.version + ' <small>(' + a.chars + ' chars)</small></li>'; }).join('') + '</ul>' : '<p class="fa-note">None yet.</p>';
     $('srAssumptions').innerHTML = snap.assumptions.length ? '<table class="sr-table"><tbody>' + snap.assumptions.map(function (a) {

@@ -356,24 +356,32 @@ def executing_count() -> int:
     return SdvaRun.query.filter(SdvaRun.status.in_(('running', 'paused'))).count()
 
 
-def start(admin, area: str = None):
-    """Start a run. Raises SdvaError when the concurrency limit is reached."""
+def start(admin, area: str = None, location: str = None):
+    """Start a run. Raises SdvaError when the concurrency limit is reached or the
+    market is malformed. location: 'Country > State > City', 'Anywhere', or None
+    to let SDVA choose from the configured markets."""
     from app.models.sdva import SdvaRun
+    from app.services import sdva_config as sc
     db = _db()
+    try:
+        location = sc.normalize_location(location) or None
+    except sc.SdvaConfigError as exc:
+        raise SdvaError('Market: %s' % exc)
     limit = int(_cfg('sdva_max_concurrent'))
     if executing_count() >= limit:
         raise SdvaError('%d run%s already executing (the limit is %d). Pause or finish one first.'
                         % (executing_count(), '' if limit == 1 else 's', limit))
     area = _clean(area, 120) or None
-    run = SdvaRun(status='running', step='discover', cycle=1, area_requested=area,
+    run = SdvaRun(status='running', step='discover', cycle=1, area_requested=area, location_requested=location,
                   budget_usd=float(_cfg('sdva_budget_usd')), spent_usd=0.0, started_by=getattr(admin, 'id', None),
                   created_at=_now(), updated_at=_now())
     db.session.add(run)
     db.session.commit()
-    _note(run, 'status', 'Run started%s with a $%.2f budget.' % (' in "%s"' % area if area else '',
-                                                                  float(run.budget_usd)),
-          agent_key='sdva_run', actor=admin, area=area or '')
-    _audit('sdva_run_started', admin, run, area=area, budget_usd=float(run.budget_usd))
+    _note(run, 'status', 'Run started%s%s with a $%.2f budget.'
+          % (' in "%s"' % area if area else '', ' for %s' % market_label(location) if location else '',
+             float(run.budget_usd)),
+          agent_key='sdva_run', actor=admin, area=area or '', location=location or '')
+    _audit('sdva_run_started', admin, run, area=area, location=location, budget_usd=float(run.budget_usd))
     spawn(run.id)
     return run
 
@@ -611,16 +619,19 @@ def idea_similarity(cand: dict, prior: dict) -> float:
     return max(similarity(text, prior['text']), by_name)
 
 
-def choose_area(areas: list) -> tuple:
+def choose_area(areas: list, field: str = 'area') -> tuple:
     """(area, 'explore'|'exploit'). Exploit picks the area with the best share
-    of persevere verdicts; explore picks among the least-tried areas."""
+    of persevere verdicts; explore picks among the least-tried areas. field
+    'location' does the same for markets."""
     from app.models.sdva import SdvaRun
     stats = {a: [0, 0] for a in areas}
-    for r in SdvaRun.query.filter(SdvaRun.area.isnot(None)).all():
-        if r.area in stats:
-            stats[r.area][0] += 1
+    col = getattr(SdvaRun, field)
+    for r in SdvaRun.query.filter(col.isnot(None)).all():
+        key = getattr(r, field)
+        if key in stats:
+            stats[key][0] += 1
             if r.verdict == 'persevere' or r.status == 'published':
-                stats[r.area][1] += 1
+                stats[key][1] += 1
     wins = {a: s[1] / float(s[0]) for a, s in stats.items() if s[0] and s[1]}
     explore = _rng.random() * 100 < int(_cfg('sdva_explore_pct')) or not wins
     if explore:
@@ -643,6 +654,38 @@ def optimal_stop(scores: list) -> dict:
         if bar is None or scores[i] > bar:
             return {'index': i, 'looked': k, 'bar': bar}
     return {'index': n - 1, 'looked': k, 'bar': bar}
+
+
+def market_label(location) -> str:
+    """'United States > Texas > Austin' -> 'Austin, Texas, United States'; '' for anywhere."""
+    from app.services import sdva_config as sc
+    if not location or location == sc.ANYWHERE:
+        return ''
+    return sc.location_label(location)
+
+
+def choose_location(run) -> tuple:
+    """(location or None, mode). The admin's choice wins; otherwise a configured
+    market (explore/exploit like areas) with the focus share, else anywhere."""
+    from app.services import sdva_config as sc
+    if run.location_requested:
+        if run.location_requested == sc.ANYWHERE:
+            return None, 'anywhere'
+        return run.location_requested, 'chosen'
+    locs = list(_cfg('sdva_locations') or [])
+    if not locs or _rng.random() * 100 >= int(_cfg('sdva_location_pct')):
+        return None, 'anywhere'
+    return choose_area(locs, 'location')
+
+
+def _market(run, lead: str = '') -> str:
+    """The market line for a prompt, or '' when the run looks anywhere."""
+    label = market_label(getattr(run, 'location', None))
+    return ('%sMarket: %s.' % (lead, label)) if label else ''
+
+
+MARKET_RULE = ('Every idea must serve customers in this market. Account for its language, currency, '
+               'regulation, buying habits and local competitors, and keep them as hypotheses.')
 
 
 NAME_RULE = ('A brandable business name, 1-3 words, that a founder could keep or change after buying: '
@@ -681,17 +724,25 @@ def _step_discover(run) -> bool:
     else:
         area, mode = choose_area(list(_cfg('sdva_areas')))
     run.area, run.area_mode = area, mode
+    if run.location_mode is None:          # decided once; pivots keep the market
+        run.location, run.location_mode = choose_location(run)
     db.session.commit()
     _note(run, 'decision', 'Area: %s (%s).' % (area, {'chosen': 'chosen by the admin', 'explore': 'explore',
                                                       'exploit': 'exploit the best-performing area'}[mode]),
           area=area, mode=mode)
+    _note(run, 'decision', 'Market: %s (%s).' % (
+        market_label(run.location) or 'anywhere',
+        {'chosen': 'chosen by the admin', 'explore': 'explore', 'exploit': 'exploit the best-performing market',
+         'anywhere': 'no market focus'}[run.location_mode]), location=run.location or '', mode=run.location_mode)
     n = int(_cfg('sdva_discovery_candidates'))
     earlier = prior_ideas(run.id)
     avoid = '\n'.join('- %s' % p['title'] for p in earlier[:60])
-    user = ('Functional area: %s.\nPropose %d distinct startup ideas a small team could start and test '
-            'cheaply. Give each a business name, not a description of what it does. Order them as they '
+    market = _market(run, '\n')
+    user = ('Functional area: %s.%s\nPropose %d distinct startup ideas a small team could start and test '
+            'cheaply%s. Give each a business name, not a description of what it does. Order them as they '
             'occur to you; do not sort them.%s\nCall propose_ideas.'
-            % (area, n, ('\nDo not propose these earlier ideas or close variants:\n' + avoid) if avoid else ''))
+            % (area, ('%s %s' % (market, MARKET_RULE)) if market else '', n, ' in this market' if market else '',
+               ('\nDo not propose these earlier ideas or close variants:\n' + avoid) if avoid else ''))
     out = call(run, 'scan', SYSTEM_BASE, user, _discover_tool(n), max_tokens=min(6000, 220 * n + 400),
                what='Discovery scan of %d ideas' % n)
     cands, skipped = [], []
@@ -708,7 +759,7 @@ def _step_discover(run) -> bool:
             continue
         cands.append(c)
     stop = optimal_stop([c['score'] for c in cands])
-    run.discovery = {'area': area, 'mode': mode, 'candidates': cands, 'skipped': skipped,
+    run.discovery = {'area': area, 'mode': mode, 'location': run.location, 'candidates': cands, 'skipped': skipped,
                      'looked': stop['looked'], 'bar': stop['bar'], 'picked': stop['index']}
     if stop['index'] is None:
         db.session.commit()
@@ -764,11 +815,11 @@ def _step_draft(run) -> bool:
     log(run, 'step_start', STEP_LABELS['draft'])
     venture = venture_of(run)
     words = int(_cfg('sdva_artifact_max_words'))
-    user = ('Venture: %s\nOne line: %s\nProblem (hypothesis): %s\nCustomer (hypothesis): %s\nArea: %s\n\n'
+    user = ('Venture: %s\nOne line: %s\nProblem (hypothesis): %s\nCustomer (hypothesis): %s\nArea: %s%s\n\n'
             'Write the startup plan, executive summary, operations plan and a spoken pitch. Mark every number '
             'and market claim as an assumption. Name the riskiest assumptions plainly. Do not invent customers, '
             'quotes, traction or results. Call draft_documents.'
-            % (run.idea_title, run.idea_summary, run.idea_problem, run.idea_customer, run.area))
+            % (run.idea_title, run.idea_summary, run.idea_problem, run.idea_customer, run.area, _market(run, '\n')))
     out = call(run, 'draft', SYSTEM_BASE, user, _draft_tool(words),
                max_tokens=min(16000, int(words * 4 * 1.5) + 400), what='Draft the venture documents')
     for kind, label in DRAFT_KINDS:
@@ -1005,12 +1056,14 @@ def draft_financial_model(run, plan_text: str = '', actor=None):
         from app.services.founder_intake_service import artifact_text
         cur = {a.kind: a for a in fes.current_artifacts(venture)}
         plan_text = artifact_text(cur['startup_plan']) if 'startup_plan' in cur else ''
-    user = ('Venture: %s\nOne line: %s\nCustomer (hypothesis): %s\nArea: %s\n\nStartup plan (hypothesis):\n%s\n\n'
+    user = ('Venture: %s\nOne line: %s\nCustomer (hypothesis): %s\nArea: %s%s\n\nStartup plan (hypothesis):\n%s\n\n'
             'Set the assumptions for a 36-month financial model of this venture as a small team would run it. '
             'Be conservative and specific: realistic prices for this customer, a modest start, churn and costs '
             'a skeptical investor would accept. Give the basis for every number. Do not invent customers, '
             'traction or results. Call set_financial_assumptions.'
-            % (run.idea_title, run.idea_summary, run.idea_customer, run.area, (plan_text or '')[:6000]))
+            % (run.idea_title, run.idea_summary, run.idea_customer, run.area,
+               _market(run, '\n') + (' Use prices and costs typical there, converted to USD.' if _market(run) else ''),
+               (plan_text or '')[:6000]))
     out = call(run, 'draft', SYSTEM_BASE, user, _fin_tool(), max_tokens=2000,
                what='Set the financial model assumptions')
     inputs = fin_inputs(out)
@@ -1147,11 +1200,13 @@ def _step_assumptions(run) -> bool:
                  'venture so it no longer depends on them, say what changes in pivot_change, and rank the new '
                  'assumptions:\n%s' % (run.cycle - 1, '\n'.join('- %s (%s)' % (a.statement, a.status)
                                                               for a in failed)))
-    user = ('Venture: %s. %s\nCustomer (hypothesis): %s\n\n%s\n\nOpen evaluation findings:\n%s%s\n\n'
+    user = ('Venture: %s. %s\nCustomer (hypothesis): %s%s\n\n%s\n\nOpen evaluation findings:\n%s%s\n\n'
             'List the assumptions the venture depends on (desirability, viability, feasibility; include at least '
             'one about willingness to pay) and assess the five outside forces: customers, competitors, suppliers '
             'and vendors, government, global environment. Call rank_assumptions.'
-            % (run.idea_title, run.idea_summary or '', run.idea_customer or '', _artifact_excerpt(venture),
+            % (run.idea_title, run.idea_summary or '', run.idea_customer or '',
+               _market(run, '\n') + (' Assess the forces as they apply in this market.' if _market(run) else ''),
+               _artifact_excerpt(venture),
                '\n'.join('- %s' % f.title for f in findings) or '- none', pivot))
     out = call(run, 'evaluate', SYSTEM_BASE, user, _assumption_tool(methods), max_tokens=3000,
                what='Rank assumptions and assess outside forces (cycle %d)' % run.cycle)
@@ -1334,13 +1389,14 @@ def _step_kill_rules(run) -> bool:
                                'evidence so far.', agent_key='sdva_kill_rules')
         _goto(run, 'verdict')
         return True
-    user = ('Venture: %s. %s\nCustomer (hypothesis): %s\nRiskiest untested assumption (%s): %s\nTest method: '
+    user = ('Venture: %s. %s\nCustomer (hypothesis): %s%s\nRiskiest untested assumption (%s): %s\nTest method: '
             '%s.\n\nDesign the cheapest real test of this assumption with this method, and write the thresholds '
             'BEFORE the test runs: the success metric, the minimum sample, the success rate below which the idea '
             'is killed and the rate at or above which the assumption passes. The admin reviews the exact '
             'content before anything is shown to anyone. %s Call design_test.'
-            % (run.idea_title, run.idea_summary or '', run.idea_customer or '', a.category, a.statement,
-               METHOD_LABELS[method],
+            % (run.idea_title, run.idea_summary or '', run.idea_customer or '',
+               _market(run, '\n') + (' Reach people in this market.' if _market(run) else ''),
+               a.category, a.statement, METHOD_LABELS[method],
                'A landing page must describe the product honestly as not built yet; it only collects emails.'
                if method == 'landing_page' else ''))
     out = call(run, 'draft', SYSTEM_BASE, user, _test_tool(method), max_tokens=1800,
@@ -2255,6 +2311,7 @@ def page_labels(page):
             'badge': not sold,
             'founder_label': None if sold else 'SimiSI',
             'tier': tier, 'tier_label': TIER_LABELS.get(tier, tier),
+            'market': market_label(run.location),
             'price': money(listing.price_cents) if listing else '',
             'stake_pct': ('%g' % listing.stake_pct) if listing else '',
             'listing_id': listing.id if listing else None,
@@ -2298,7 +2355,10 @@ def card_labels(page):
     if listing is None:
         return None
     sold = listing.status == 'sold'
+    from app.models.sdva import SdvaRun
+    run = SdvaRun.query.filter_by(venture_id=page.venture_id).first()
     return {'sold': sold, 'badge': not sold, 'tier': listing.evidence_tier,
+            'market': market_label(run.location) if run else '',
             'tier_label': TIER_LABELS.get(listing.evidence_tier, listing.evidence_tier),
             'tier_rank': TIER_RANK.get(listing.evidence_tier, 0),
             'price': money(listing.price_cents), 'stake_pct': '%g' % listing.stake_pct,
@@ -2663,6 +2723,8 @@ def snapshot(run) -> dict:
     page = StartupPage.query.filter_by(venture_id=run.venture_id).first() if run.venture_id else None
     return {
         'run': dict(state_dict(run), area=run.area, area_mode=run.area_mode, area_requested=run.area_requested,
+                    location=run.location, location_mode=run.location_mode, market=market_label(run.location),
+                    location_requested=run.location_requested,
                     idea_title=run.idea_title, idea_summary=run.idea_summary, idea_problem=run.idea_problem,
                     idea_customer=run.idea_customer, venture_id=run.venture_id, created_at=_iso(run.created_at),
                     finished_at=_iso(run.finished_at), discovery=run.discovery, forces=run.forces,

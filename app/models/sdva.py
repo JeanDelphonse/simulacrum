@@ -61,6 +61,9 @@ class SdvaRun(db.Model):
     area_requested = db.Column(db.String(120), nullable=True)
     area = db.Column(db.String(120), nullable=True)
     area_mode = db.Column(db.String(10), nullable=True)            # chosen | explore | exploit
+    location_requested = db.Column(db.String(250), nullable=True)  # sql/092; 'Anywhere' = no market
+    location = db.Column(db.String(250), nullable=True)            # 'Country > State > City', NULL = anywhere
+    location_mode = db.Column(db.String(10), nullable=True)        # chosen | explore | exploit | anywhere
     idea_title = db.Column(db.String(200), nullable=True)
     idea_summary = db.Column(db.Text, nullable=True)
     idea_customer = db.Column(db.Text, nullable=True)

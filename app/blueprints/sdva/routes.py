@@ -80,6 +80,7 @@ def admin_page():
                            status_labels=ss.STATUS_LABELS, step_labels=ss.STEP_LABELS, tier_labels=ss.TIER_LABELS,
                            settings=sdva_config.spec_rows(), portfolio=ss.portfolio(),
                            budget=sdva_config.get('sdva_budget_usd'), areas=sdva_config.get('sdva_areas'),
+                           locations=sdva_config.get('sdva_locations'),
                            max_concurrent=sdva_config.get('sdva_max_concurrent'), executing=ss.executing_count(),
                            sales_open=sdva_config.sales_open(), money=ss.money)
 
@@ -163,7 +164,7 @@ def api_start():
     d = _data()
 
     def go():
-        run = ss.start(current_user, d.get('area'))
+        run = ss.start(current_user, d.get('area'), d.get('location'))
         return jsonify({'ok': True, 'run_id': run.id, 'url': url_for('sdva.admin_run', run_id=run.id)})
     return _act(go)
 

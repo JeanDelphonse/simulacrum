@@ -10,6 +10,7 @@
   {% if p.sdva.badge %}<span class="sdva-chip badge" title="Originated and offered by SimiSI's Self-Directed Venture Agent">SDVA venture</span>{% endif %}
   {% if p.sdva.founder_label %}<span class="sdva-chip">Founder: {{ p.sdva.founder_label }}</span>{% endif %}
   <span class="sdva-chip" title="Evidence tier">Evidence: {{ p.sdva.tier_label }}</span>
+  {% if p.sdva.market %}<span class="sdva-chip" title="The market this venture was designed for">Market: {{ p.sdva.market }}</span>{% endif %}
   {% if p.sdva.sold %}<span class="sdva-chip">Sold</span>
   {% elif p.sdva.for_sale %}<span class="sdva-chip sale">For sale: {{ p.sdva.price }} · SimiSI equity stake {{ p.sdva.stake_pct }}%</span>{% endif %}
 </div>

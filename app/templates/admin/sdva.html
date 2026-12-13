@@ -45,11 +45,15 @@
       <label for="sdArea" class="fa-lbl" style="min-width:auto">Functional area (optional)</label>
       <input id="sdArea" name="area" type="text" list="sdAreas" maxlength="120" placeholder="Let SDVA choose" style="flex:1 1 18rem">
       <datalist id="sdAreas">{% for a in areas %}<option value="{{ a }}">{% endfor %}</datalist>
+      <label for="sdLoc" class="fa-lbl" style="min-width:auto">Market (optional)</label>
+      <input id="sdLoc" name="location" type="text" list="sdLocs" maxlength="250" placeholder="{{ 'Let SDVA choose' if locations else 'Anywhere' }}" title="Broadest first, levels separated by &quot;>&quot;: Country > State or province > City" style="flex:1 1 16rem">
+      <datalist id="sdLocs"><option value="Anywhere">{% for l in locations %}<option value="{{ l }}">{% endfor %}</datalist>
       <button class="btn primary" type="submit">Run SDVA</button>
     </form>
     <p class="fa-note">Budget per idea: <b>${{ '%.2f'|format(budget) }}</b> in model tokens (hard cap; no outside spend).
       {{ executing }} of {{ max_concurrent }} concurrent run{{ '' if max_concurrent == 1 else 's' }} executing.
-      Change these under Settings.</p>
+      Change these under Settings.
+      {% if locations %}Markets: {{ locations|length }} configured.{% else %}No markets configured: SDVA looks anywhere unless you type one.{% endif %}</p>
     <p class="fa-msg" id="sdStartMsg" role="status" aria-live="polite"></p>
   </section>
 
@@ -64,7 +68,7 @@
         <tr>
           <td class="nw"><a href="{{ url_for('sdva.admin_run', run_id=r.id) }}">{{ r.created_at.strftime('%Y-%m-%d %H:%M') }}</a></td>
           <td>{{ r.idea_title or '—' }}{% if r.cycle > 1 %} <span class="fa-badge">pivot {{ r.cycle - 1 }}</span>{% endif %}{% if r.idea_summary %}<p class="sd-sum" title="{{ r.idea_summary }}">{{ r.idea_summary }}</p>{% endif %}</td>
-          <td>{{ r.area or r.area_requested or '—' }}</td>
+          <td>{{ r.area or r.area_requested or '—' }}{% set mk = r.location or (r.location_requested if r.location_requested != 'Anywhere') %}{% if mk %}<p class="sd-sum" title="Market">{{ mk.split('>')|map('trim')|reverse|join(', ') }}</p>{% endif %}</td>
           <td class="nw"><span class="fa-badge{{ ' on' if r.status in ('published',) else (' lock' if r.status in ('awaiting_approval','testing','paused') else (' bad' if r.status in ('killed',) else '')) }}">{{ status_labels.get(r.status, r.status) }}</span></td>
           <td>{{ step_labels.get(r.step, r.step) }}</td>
           <td>{{ tier_labels.get(r.evidence_tier, r.evidence_tier) }}</td>
@@ -164,7 +168,7 @@
     e.preventDefault();
     var msg = document.getElementById('sdStartMsg');
     msg.className = 'fa-msg'; msg.textContent = 'Starting…';
-    post('/admin/sdva/api/runs', {area: document.getElementById('sdArea').value})
+    post('/admin/sdva/api/runs', {area: document.getElementById('sdArea').value, location: document.getElementById('sdLoc').value})
       .then(function (d) { window.location = d.url; })
       .catch(function (err) { msg.className = 'fa-msg err'; msg.textContent = err.message; });
   });

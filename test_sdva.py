@@ -77,6 +77,7 @@ class FakeClaude(object):
 
     def __init__(self):
         self.calls, self.lock = [], threading.Lock()
+        self.prompts = []
         self.messages = self
         self.ideas = IDEAS_A
         self.test = {'min_sample': 5, 'kill_below_pct': 10, 'persevere_at_pct': 30}
@@ -86,6 +87,7 @@ class FakeClaude(object):
         tool = (kw.get('tools') or [{}])[0].get('name')
         with self.lock:
             self.calls.append(tool)
+            self.prompts.append((tool, str(kw.get('messages'))))
         if tool != 'evaluate_dimension' and self.db is not None:
             self.open_tx.append((tool, self.db.session().in_transaction()))
         usage = SimpleNamespace(input_tokens=1200, output_tokens=300, cache_read_input_tokens=0,
@@ -216,6 +218,7 @@ def run_all(app, db):
     publish_and_labels(ctx)
     sale(ctx)
     pivot_kill_and_rediscovery(ctx)
+    markets(ctx)
     reopen_incomplete(ctx)
     budget_exhaustion(ctx)
     controls_and_purge(ctx)
@@ -228,6 +231,9 @@ def schema(ctx):
     print('\n2. Migration 091 matches the models')
     path = os.path.join(ROOT, 'sql', '091_sdva.sql')
     sql = sql_columns(path)
+    for m in re.finditer(r'ADD COLUMN (\w+)\s+[A-Z]+[^,;]*', io.open(os.path.join(ROOT, 'sql', '092_sdva_location.sql'),
+                                                              encoding='utf-8').read()):
+        sql['sdva_run'][m.group(1)] = 'NOT NULL' in m.group(0)
     for t in SDVA_TABLES:
         table = db.metadata.tables[t]
         model = {c.name: not c.nullable for c in table.columns}
@@ -759,6 +765,99 @@ def pivot_kill_and_rediscovery(ctx):
     from app.models.sdva import SdvaRun as R
     check('explore/exploit: the area is recorded with its mode', all(
         r.area_mode in ('chosen', 'explore', 'exploit') for r in R.query.filter(R.area.isnot(None))))
+
+
+def markets(ctx):
+    db, ss, fake = ctx.db, ctx.ss, ctx.fake
+    from app.services import sdva_config as sc
+    print('\n10a. Markets: discovery by country or region, state or province, city')
+    check('markets default to none (look anywhere)', sc.get('sdva_locations') == [])
+    saved = sc.set('sdva_locations', 'United States >Texas>  Austin\nCanada\ncanada\nEurope > Germany', ctx.admin.id)
+    check('markets: one per line, levels tidied, duplicates dropped',
+          saved == ['United States > Texas > Austin', 'Canada', 'Europe > Germany'], saved)
+    for bad in ('Canada > > Toronto', 'A > B > C > D > E', 'Anywhere'):
+        try:
+            sc.set('sdva_locations', bad, ctx.admin.id)
+            check('markets reject %r' % bad, False)
+        except sc.SdvaConfigError:
+            check('markets reject %r' % bad, True)
+    check('label reads narrowest first', ss.market_label('United States > Texas > Austin') == 'Austin, Texas, United States'
+          and ss.market_label('Anywhere') == '' and ss.market_label(None) == '')
+    ctx.login(ctx.admin.id)
+    body = ctx.client.get('/admin/sdva?tab=settings').get_data(as_text=True)
+    check('settings tab: Markets and focus share under Discovery',
+          'name="sdva_locations"' in body and 'United States &gt; Texas &gt; Austin' in body
+          and 'name="sdva_location_pct"' in body)
+
+    words = {'Kerbwise': 'kerbside parcel lockers apartment couriers',
+             'Tillbright': 'bakery till reconciliation cashiers evenings',
+             'Portolan': 'marina berth bookings sailors harbour',
+             'Quaywell': 'dental recall reminders hygienists patients'}
+
+    def idea(title):
+        w = words[title]
+        return [{'title': title, 'one_liner': w, 'problem': w + ' ' + title.lower(),
+                 'customer': w.split()[-1], 'score': 80}]
+
+    sc.set('sdva_locations', 'United States > Texas > Austin', ctx.admin.id)
+    fake.ideas, fake.prompts = idea('Kerbwise'), []
+    run = ss.get_run(ss.start(ctx.admin).id)
+    disc = [p for t, p in fake.prompts if t == 'propose_ideas']
+    check('a configured market is used and recorded with its mode',
+          run.location == 'United States > Texas > Austin' and run.location_mode in ('explore', 'exploit'),
+          (run.location, run.location_mode))
+    check('discovery asks for ideas in that market', disc and 'Market: Austin, Texas, United States.' in disc[0]
+          and 'in this market' in disc[0], disc[:1])
+    check('drafting, financials, forces and the test design all carry the market', all(
+        any(t == tool and 'Austin, Texas, United States' in p for t, p in fake.prompts)
+        for tool in ('draft_documents', 'set_financial_assumptions', 'rank_assumptions', 'design_test')),
+        sorted({t for t, p in fake.prompts if 'Austin' in p}))
+    snap = ss.snapshot(run)['run']
+    check('run snapshot shows the market', snap['market'] == 'Austin, Texas, United States')
+    body = ctx.client.get('/admin/sdva').get_data(as_text=True)
+    check('runs table shows the market under the area', 'Austin, Texas, United States' in body
+          and 'id="sdLoc"' in body and '<option value="United States &gt; Texas &gt; Austin">' in body)
+    ss.cancel(run, ctx.admin)
+
+    fake.ideas, fake.prompts = idea('Tillbright'), []
+    r = ctx.client.post('/admin/sdva/api/runs', json={'location': 'anywhere'})
+    run = ss.get_run(r.get_json()['run_id'])
+    disc = [p for t, p in fake.prompts if t == 'propose_ideas']
+    check('the admin can ask for Anywhere even with markets configured',
+          run.location is None and run.location_mode == 'anywhere' and disc and 'Market:' not in disc[0],
+          (run.location, run.location_mode))
+    ss.cancel(run, ctx.admin)
+
+    fake.ideas = idea('Portolan')
+    r = ctx.client.post('/admin/sdva/api/runs', json={'location': 'Nigeria > Lagos > Ikeja'})
+    run = ss.get_run(r.get_json()['run_id'])
+    check('the admin can type any market at start, even one not configured',
+          run.location == 'Nigeria > Lagos > Ikeja' and run.location_mode == 'chosen')
+    ss.cancel(run, ctx.admin)
+    r = ctx.client.post('/admin/sdva/api/runs', json={'location': 'Canada >> Toronto'})
+    check('a malformed market is refused at start', r.status_code == 409 and 'Market' in r.get_json().get('message', ''),
+          (r.status_code, r.data[:200]))
+
+    sc.set('sdva_location_pct', 0, ctx.admin.id)
+    fake.ideas = idea('Quaywell')
+    run = ss.get_run(ss.start(ctx.admin).id)
+    check('focus share 0%: markets stay configured but runs look anywhere',
+          run.location is None and run.location_mode == 'anywhere')
+    ss.cancel(run, ctx.admin)
+    sc.set('sdva_location_pct', 100, ctx.admin.id)
+    sc.set('sdva_locations', '', ctx.admin.id)
+    check('clearing Markets goes back to anywhere', sc.get('sdva_locations') == [])
+
+    from app.models.sdva import SdvaRun
+    pub = SdvaRun.query.filter_by(venture_id=ctx.page.venture_id).first()
+    keep = pub.location
+    pub.location = 'Canada > Ontario > Toronto'
+    db.session.commit()
+    check('startup page and directory card labels carry the market',
+          ss.page_labels(ctx.page)['market'] == 'Toronto, Ontario, Canada'
+          and (ss.card_labels(ctx.page) or {}).get('market') == 'Toronto, Ontario, Canada')
+    pub.location = keep
+    db.session.commit()
 
 
 def reopen_incomplete(ctx):
