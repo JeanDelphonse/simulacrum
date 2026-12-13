@@ -540,6 +540,13 @@ def publish_and_labels(ctx):
         'SDVA ventures<span class="n">1</span>' in ctx.client.get(u).get_data(as_text=True)
         for u in ('/startups', '/startups?origin=human', '/startups?stage=validated')))
     body = ctx.client.get('/startups?origin=sdva').get_data(as_text=True)
+    from app.blueprints.pages.routes import _get_recent_startups
+    home, fpage = ctx.client.get('/'), ctx.client.get('/founder')
+    check('"Startups on SimiSI" on the home page and /founder leaves SDVA ventures out',
+          all(s_['slug'] != page.slug for s_ in _get_recent_startups())
+          and home.status_code == 200 and fpage.status_code == 200
+          and 'Onboard Kit' not in home.get_data(as_text=True) and 'Onboard Kit' not in fpage.get_data(as_text=True),
+          (home.status_code, fpage.status_code, _get_recent_startups()))
     check('SDVA ventures filter shows only SDVA ventures', 'Onboard Kit' in body and 'aria-current="page">SDVA ventures' in body)
     from app.models.sdva import SdvaRun
     from app.services import startup_page_service as sps
