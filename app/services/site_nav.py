@@ -54,12 +54,8 @@ GROUPS = [
 # For employers: a plain link in both bars.
 EMPLOYERS = {'id': 'employers', 'title': 'For employers', 'endpoint': 'marketing.transition_package'}
 
-LINKS = [
-    EMPLOYERS,
-    {'id': 'playbook', 'title': 'Playbook',
-     'config': 'PLAYBOOK_URL', 'fallback': {'endpoint': 'pages.index', 'anchor': 'playbook'}},
-    {'id': 'pricing', 'title': 'Pricing', 'endpoint': 'pages.index', 'anchor': 'pricing'},
-]
+# Playbook and Pricing left the bar on 2026-12-13 (still in the footer and on the home page).
+LINKS = [EMPLOYERS]
 
 ACTIONS = [
     {'id': 'log_in', 'title': 'Log in', 'endpoint': 'pages.login_page'},

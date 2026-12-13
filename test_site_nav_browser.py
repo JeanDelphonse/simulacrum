@@ -105,8 +105,8 @@ def main():
             check('triggers are real buttons with aria-controls', kind == ['BUTTON', 'BUTTON'] and pg.evaluate(
                 "() => document.getElementById('ssTrig-founders').getAttribute('aria-controls') === 'ssPanel-founders'"))
             top = pg.evaluate("() => [...document.querySelectorAll('#ssNav .ss-nav-links > li > a, #ssNav .ss-nav-links > li > button')].map(e => e.textContent.trim())")
-            check('bar: For professionals, Founder Track, For employers (a link), Playbook, Pricing',
-                  top == ['For professionals', 'Founder Track', 'For employers', 'Playbook', 'Pricing'], top)
+            check('bar: For professionals, Founder Track, For employers (a link); no Playbook or Pricing',
+                  top == ['For professionals', 'Founder Track', 'For employers'], top)
             hero_before = pg.evaluate("() => { const m = document.querySelector('main').firstElementChild; return m.getBoundingClientRect().top; }")
             pg.click('#ssTrig-professionals')
             s = state(pg)
@@ -225,8 +225,8 @@ def main():
             check('Menu opens the drawer, label Close, aria-expanded', d['open'] and d['exp'] == 'true' and d['label'] == 'Close', d)
             check('focus moves into the drawer', d['focusIn'])
             check('drawer starts right under the bar', d['top'] == d['navBottom'], (d['top'], d['navBottom']))
-            check('drawer order: two sections, For employers, Playbook, Pricing, Get started free, Log in',
-                  d['order'] == ['For professionals', 'Founder Track', 'For employers', 'Playbook', 'Pricing',
+            check('drawer order: two sections, For employers, Get started free, Log in',
+                  d['order'] == ['For professionals', 'Founder Track', 'For employers',
                                  'Get started free', 'Log in'], d['order'])
             check('titles only, no descriptions', d['desc'] == 0)
             check('no horizontal scroll', d['hscroll'] <= 0, d['hscroll'])

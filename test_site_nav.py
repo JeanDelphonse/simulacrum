@@ -52,21 +52,13 @@ def main():
         links = {x['id']: x for x in nav['links'] + nav['actions']}
         check('For employers is a plain link to /transition-package, first after the menus',
               nav['links'][0]['id'] == 'employers' and links['employers']['href'] == '/transition-package')
-        check('Playbook goes to the Amazon listing in a new tab',
-              links['playbook']['href'] == app.config['PLAYBOOK_URL'] and links['playbook']['external'])
-        check('Pricing, Log in, Get started free', links['pricing']['href'] == '/#pricing'
-              and links['log_in']['href'] == '/login' and links['get_started']['href'] == '/register')
+        check('no Playbook or Pricing in the menu', 'playbook' not in links and 'pricing' not in links
+              and 'playbook' not in site_nav.ITEM_IDS and 'pricing' not in site_nav.ITEM_IDS)
+        check('Log in, Get started free', links['log_in']['href'] == '/login' and links['get_started']['href'] == '/register')
         check('no-JS trigger target', groups['professionals']['nojs_href'] == '/#how')
         src = open('app/services/site_nav.py', encoding='utf-8').read()
         check('no prices in the nav config', not re.search(r'\$\s?\d|\d+\s?(usd|USD)|_cents', src))
 
-        saved = app.config['PLAYBOOK_URL']
-        app.config['PLAYBOOK_URL'] = ''
-        with app.test_request_context('/'):
-            nav2 = site_nav.resolve()
-        app.config['PLAYBOOK_URL'] = saved
-        check('Playbook falls back to /#playbook when no listing is set',
-              {x['id']: x for x in nav2['links']}['playbook']['href'] == '/#playbook')
 
         print('\n2. Gates')
         PlatformSetting.set('blog_nav_min_posts', '5')
@@ -97,14 +89,14 @@ def main():
         home = client.get('/').get_data(as_text=True)
         navhtml = home.split('id="ssNav"')[1].split('</nav>')[0]
         top = re.findall(r'<li(?: class="ss-has-drop")?><a (?![^>]*ss-mi)[^>]*>([^<]+)<', navhtml)
-        check('bar order: For professionals, For employers, Playbook, Pricing',
-              top == ['For professionals', 'For employers', 'Playbook', 'Pricing'], top)
+        check('bar order: For professionals, For employers (no Playbook, no Pricing)',
+              top == ['For professionals', 'For employers'], top)
         check('the old long menus are gone (no promo cards, no mega columns, no employer dropdown)',
               'ss-promo' not in home and 'ss-mcol' not in navhtml and 'ssTrig-employers' not in home
               and 'How it works' not in navhtml and 'Sample simulations' not in navhtml)
         check('the dropdown sits right after its trigger (Tab moves into it)',
               navhtml.index('id="ssTrig-professionals"') < navhtml.index('id="ssPanel-professionals"')
-              < navhtml.index('data-nav-item="employers"') < navhtml.index('data-nav-item="playbook"'))
+              < navhtml.index('data-nav-item="employers"'))
         check('dropdown starts hidden; trigger is a link until JS upgrades it',
               'role="region" aria-labelledby="ssTrig-professionals" hidden' in home
               and '<a class="ss-trigger" id="ssTrig-professionals" href="/#how"' in home)
@@ -267,8 +259,8 @@ def main():
         home = _anon_get('/').get_data(as_text=True)
         navhtml = home.split('id="ssNav"')[1].split('</nav>')[0]
         bar = re.findall(r'<li(?: class="ss-has-drop")?><a (?![^>]*ss-mi)[^>]*>([^<]+)<', navhtml)
-        check('bar order: For professionals, Founder Track, For employers, Playbook, Pricing',
-              bar == ['For professionals', 'Founder Track', 'For employers', 'Playbook', 'Pricing'], bar)
+        check('bar order: For professionals, Founder Track, For employers',
+              bar == ['For professionals', 'Founder Track', 'For employers'], bar)
         r = _anon_get('/founder')
         body = r.get_data(as_text=True)
         check('visitors can read the intro once the switch is on', r.status_code == 200
