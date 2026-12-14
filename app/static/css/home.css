@@ -416,4 +416,4 @@
   color:#0D1B3E;font-size:24px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);}
 .hv-close:focus-visible{outline:3px solid #E3B85A;outline-offset:2px;}
 
-.home section[id]{scroll-margin-top:128px;}   /* below the main menu and the section bar */
+.home section[id]{scroll-margin-top:80px;}   /* below the main menu (the section bar slides behind it) */
