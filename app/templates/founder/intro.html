@@ -136,7 +136,11 @@
 </style>
 {% endblock %}
 {% block content %}
-<div class="ft">
+<div class="ft ss-has-subnav">
+{% import 'partials/_page_subnav.html' as subnav_ui %}
+{% set ft_links = [('how', 'How it works'), ('team', 'The team'), ('start', 'Pricing'), ('faq', 'FAQ')] %}
+{% if current_user.is_authenticated %}{{ subnav_ui.subnav(ft_links, url_for('founder.start_page'), 'Start another venture' if ventures else 'Start your free evaluation') }}
+{% else %}{{ subnav_ui.subnav(ft_links, url_for('pages.register_page'), 'Create a free account to start') }}{% endif %}
 {% macro cta() -%}
   {% if current_user.is_authenticated %}
   <a class="btn primary" href="{{ url_for('founder.start_page') }}">{{ 'Start another venture' if ventures else 'Start your free evaluation' }}</a>
@@ -206,14 +210,14 @@
   {% endif %}
 
   {# ── How it works ── #}
-  <section class="ft-sec tint" id="how" style="scroll-margin-top:80px">
+  <section class="ft-sec tint" id="how">
     <div class="wrap">
       <p class="ft-eyebrow">How it works</p>
       <h2>From a plan on paper to proof a customer would sign</h2>
       <p style="max-width:62ch">Four steps, at your pace. Every step builds on the one before, and nothing reaches a customer or investor without your approval.</p>
       <div class="ft-steps">
         <div class="ft-stepc"><div class="n">1</div><h3>Pitch</h3><p>Upload your deck, plan or executive summary, or simply talk it through. Missing documents show as gaps, not as zeros.</p></div>
-        <div class="ft-stepc" id="report" style="scroll-margin-top:80px"><div class="n">2</div><h3>Evaluate</h3><p>A readiness report against a nine-part rubric. Every finding quotes the passage it comes from, so you can check it.</p></div>
+        <div class="ft-stepc" id="report"><div class="n">2</div><h3>Evaluate</h3><p>A readiness report against a nine-part rubric. Every finding quotes the passage it comes from, so you can check it.</p></div>
         <div class="ft-stepc"><div class="n">3</div><h3>Build the team</h3><p>Agents matched to your gaps. You decide how much each one does on its own, from advice only to acting within limits.</p></div>
         <div class="ft-stepc"><div class="n">4</div><h3>Execute</h3><p>One clear next step at a time. Each piece of proof moves you up the evidence ladder, from a claim to a paying customer.</p></div>
       </div>
@@ -249,7 +253,7 @@
 
   {# ── Build the team ── #}
   {% set agent_total = team|map(attribute='agents')|map('length')|sum if team else 0 %}
-  <section class="ft-sec tint" id="team" style="scroll-margin-top:80px">
+  <section class="ft-sec tint" id="team">
     <div class="wrap">
       <p class="ft-eyebrow">Build the team</p>
       <h2>{% if agent_total %}A team of {{ agent_total }} agents{% else %}A team of specialist agents{% endif %}, matched to your gaps</h2>
@@ -309,7 +313,7 @@
   </section>
 
   {# ── Startup page ── #}
-  <section class="ft-sec tint" id="page" style="scroll-margin-top:80px">
+  <section class="ft-sec tint" id="page">
     <div class="wrap ft-split rev">
       <div>
         <p class="ft-eyebrow">Your startup page</p>
@@ -333,7 +337,7 @@
   </section>
 
   {# ── Pricing ── #}
-  <section class="ft-sec" id="start" style="scroll-margin-top:80px">
+  <section class="ft-sec" id="start">
     <div class="wrap">
       <p class="ft-eyebrow">What it costs</p>
       <h2>Start free. Pay once when you want the whole team</h2>
@@ -364,7 +368,7 @@
   </section>
 
   {# ── FAQ ── #}
-  <section class="ft-sec tint">
+  <section class="ft-sec tint" id="faq">
     <div class="wrap ft-faq" style="max-width:820px">
       <h2>Questions founders ask</h2>
       <details><summary>Do I need a finished business plan?</summary><p>No. Start with whatever you have: a deck, a few pages, or a spoken pitch. Anything missing shows up as a gap to fill, not as a failing score.</p></details>

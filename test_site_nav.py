@@ -142,8 +142,8 @@ def main():
         mnav_html = signed.split('id="ssNav"')[1].split('</nav>')[0]
         mdrawer = signed.split('id="ssDrawer"')[1].split('<main')[0]
         top = re.findall(r'<li(?: class="ss-has-drop")?><a (?![^>]*ss-mi)[^>]*>([^<]+)<', mnav_html)
-        check('bar: Dashboard, My work, Community, For professionals, For employers (no Explore SimiSI)',
-              top == ['Dashboard', 'My work', 'Community', 'For professionals', 'For employers'], top)
+        check('bar: My work, Community, For professionals, For employers (no Dashboard, no Explore SimiSI)',
+              top == ['My work', 'Community', 'For professionals', 'For employers'], top)
         check('Explore SimiSI is gone', 'Explore SimiSI' not in signed and 'ssPanel-explore' not in signed)
         ppanel = mnav_html.split('id="ssPanel-professionals"')[1].split('</ul>')[0]
         check('members: For professionals holds Dashboard, People on SimiSI, The Journal (no /register)',
@@ -163,13 +163,12 @@ def main():
               and '<li class="ss-sep">' in mnav_html)
         check('there is no My bio page item (profile and bio edits are in Settings -> Profile)',
               'm_bio_page' not in mnav_html and 'My bio page' not in mnav_html and 'm_bio_page' not in mdrawer)
-        check('Dashboard is marked current on the dashboard only', 'aria-current="page"' not in mnav_html)
         check('SME guide, and Write a post while posting is paused, are hidden',
               'm_guide' not in mnav_html and 'm_write' not in mnav_html)
         dorder = re.findall(r'class="ss-dlink"[^>]*>([^<]+)<|class="ss-dsec-btn"[^>]*>([^<]+)<', mdrawer)
         dorder = [x or y for x, y in dorder]
-        check('drawer: Dashboard, My work (open), Community, For professionals, For employers, Account',
-              dorder == ['Dashboard', 'My work', 'Community', 'For professionals', 'For employers', 'Account']
+        check('drawer: My work (open), Community, For professionals, For employers, Account',
+              dorder == ['My work', 'Community', 'For professionals', 'For employers', 'Account']
               and '<ul id="ssDsec-professionals" hidden>' in mdrawer
               and 'aria-controls="ssDsec-my_work"' in mdrawer
               and '<ul id="ssDsec-community" hidden>' in mdrawer and '<ul id="ssDsec-account" hidden>' in mdrawer
@@ -189,18 +188,21 @@ def main():
         dash = client.get('/dashboard').get_data(as_text=True)
         mh = dash.split('id="ssNav"')[1].split('</nav>')[0]
         top = re.findall(r'<li(?: class="ss-has-drop")?><a (?![^>]*ss-mi)[^>]*>([^<]+)<', mh)
-        check('roles add their links: Partner dashboard, Admin', top == ['Dashboard', 'My work', 'Community',
+        check('roles add their links: Partner dashboard, Admin', top == ['My work', 'Community',
                                                                       'For professionals', 'For employers',
                                                                       'Partner dashboard', 'Admin'], top)
         check('with a username, still no bio editor link in the menu', '/u/navtester/edit' not in mh)
-        check('Dashboard is marked current on /dashboard', 'class="is-current" aria-current="page">Dashboard<' in mh)
+        check('no top-level Dashboard link; it stays under For professionals and My work',
+              '>Dashboard</a></li>' not in mh and 'data-nav-item="m_dashboard"' not in mh
+              and 'data-nav-item="nav_dashboard"' in mh and 'data-nav-item="m_simulations"' in mh)
         check('admins can always post, so Write a post shows', 'data-nav-item="m_write"' in mh)
         with app.test_request_context('/'):
             sme = site_nav.resolve_member(u, is_sme=True)
         check('an SME sees the SME Console link', [x['id'] for x in sme['role_links']] == ['m_partner', 'm_sme', 'm_admin'])
         check('member ids are in the event allowlist', {'my_work', 'community', 'account', 'professionals'} <= site_nav.PANEL_IDS
               and 'explore' not in site_nav.PANEL_IDS
-              and {'m_signout', 'm_dashboard'} <= site_nav.ITEM_IDS and 'm_bio_page' not in site_nav.ITEM_IDS)
+              and 'm_signout' in site_nav.ITEM_IDS and 'm_dashboard' not in site_nav.ITEM_IDS
+              and 'm_bio_page' not in site_nav.ITEM_IDS)
         u.is_admin = False
         u.is_partner = False
         db.session.commit()

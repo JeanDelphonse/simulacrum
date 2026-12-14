@@ -276,6 +276,19 @@ label, .form-label { color: var(--ink); }
 }
 html.ss-lock, html.ss-lock body { overflow: hidden; }
 
+/* ── Page section bar (partials/_page_subnav.html) ──────────
+   "On this page" links pinned under the 64px main menu (home, /founder). */
+.ss-subnav { position: sticky; top: 64px; z-index: 90; background: rgba(255,255,255,.96); border-bottom: 1px solid var(--rule);
+             -webkit-backdrop-filter: saturate(1.2) blur(6px); backdrop-filter: saturate(1.2) blur(6px); }
+.ss-subnav .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 56px; }
+.ss-subnav .links { display: flex; gap: 22px; align-items: center; overflow-x: auto; scrollbar-width: none; }
+.ss-subnav .links::-webkit-scrollbar { display: none; }
+.ss-subnav .links a { color: var(--ink-2); font-size: 15px; white-space: nowrap; text-decoration: none; padding: 6px 0; }
+.ss-subnav .links a:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; }
+.ss-subnav .btn { white-space: nowrap; flex: none; }
+.ss-has-subnav [id] { scroll-margin-top: 128px; }   /* targets land below both bars */
+@media (max-width: 640px) { .ss-subnav .btn { display: none; } .ss-subnav .links { gap: 18px; } }
+
 /* ── Compact app footer ───────────────────────────────────── */
 .footer { background: var(--ink); color: #C5CCDA; padding: 22px 0; margin-top: auto; border: 0; }
 .footer-inner { max-width: var(--wrap); padding: 0 32px; font-family: var(--sans); font-size: 14px; color: #C5CCDA;

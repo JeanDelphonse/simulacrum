@@ -1,0 +1,12 @@
+{# "On this page" section bar, pinned under the 64px main menu (styles: css/system.css,
+   "Page section bar"). links: [(anchor, label)], anchors without '#'. Sections it
+   points at get scroll-margin from .ss-has-subnav [id]; pages add that
+   class to their wrapper. Used by landing.html and founder/intro.html. #}
+{% macro subnav(links, cta_href=None, cta_label=None) %}
+<nav class="ss-subnav" aria-label="On this page"><div class="wrap row">
+  <div class="links">
+    {% for anchor, label in links %}<a href="#{{ anchor }}">{{ label }}</a>{% endfor %}
+  </div>
+  {% if cta_href %}<a class="btn primary sm" href="{{ cta_href }}">{{ cta_label }}</a>{% endif %}
+</div></nav>
+{% endmacro %}

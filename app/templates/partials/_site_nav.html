@@ -77,7 +77,6 @@
 
 {% macro member_bar(nav, endpoint) %}
 <ul class="ss-nav-links">
-  <li><a href="{{ nav.dashboard.href }}" data-nav-item="{{ nav.dashboard.id }}"{% if endpoint == 'pages.dashboard' %} class="is-current" aria-current="page"{% endif %}>{{ nav.dashboard.title }}</a></li>
   {% for g in nav.groups %}
   <li class="ss-has-drop"><a class="ss-trigger" id="ssTrig-{{ g.id }}" href="{{ g.nojs_href }}" data-panel="{{ g.id }}">{{ g.label }}{{ _chevron() }}</a>{{ _drop(g) }}</li>
   {% endfor %}
@@ -100,7 +99,6 @@
 {# Phone drawer for members: titles only; My work starts open. #}
 {% macro member_drawer(nav) %}
 <nav class="ss-drawer ss-drawer-menus" id="ssDrawer" aria-label="Menu">
-  <a class="ss-dlink" href="{{ nav.dashboard.href }}" data-nav-item="{{ nav.dashboard.id }}">{{ nav.dashboard.title }}</a>
   {% for g in nav.groups %}
   <div class="ss-dsec">
     <button type="button" class="ss-dsec-btn" aria-expanded="{{ 'true' if loop.first else 'false' }}" aria-controls="ssDsec-{{ g.id }}">{{ g.label }}{{ _chevron() }}</button>

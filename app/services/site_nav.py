@@ -139,7 +139,6 @@ def _ids():
             yield it['id']
     for it in LINKS + ACTIONS:
         yield it['id']
-    yield 'm_dashboard'
     for g in MEMBER_GROUPS + [MEMBER_ACCOUNT]:
         for it in g['items']:
             yield it['id']
@@ -254,7 +253,6 @@ def _member_item(spec: dict, user) -> dict:
 
 def resolve_member(user, is_sme: bool = False) -> dict:
     """The signed-in nav for this member: gates and roles applied."""
-    from flask import url_for
     gates = _member_gates(user)
     groups = []
     for g in MEMBER_GROUPS:
@@ -277,6 +275,6 @@ def resolve_member(user, is_sme: bool = False) -> dict:
     name = (getattr(user, 'full_name', None) or getattr(user, 'email', None) or 'Account').strip()
     account = {'id': MEMBER_ACCOUNT['id'], 'label': name, 'nojs_href': _href(MEMBER_ACCOUNT['nojs'])[0],
                'items': [_member_item(it, user) for it in MEMBER_ACCOUNT['items']]}
-    return {'dashboard': {'id': 'm_dashboard', 'title': 'Dashboard', 'href': url_for('pages.dashboard')},
-            'groups': groups, 'public_groups': _groups(_gates(), True), 'links': [_item(EMPLOYERS, True)],
+    # No top-level Dashboard link (2026-12-14): it is under For professionals and My work.
+    return {'groups': groups, 'public_groups': _groups(_gates(), True), 'links': [_item(EMPLOYERS, True)],
             'role_links': role_links, 'account': account}

@@ -280,8 +280,8 @@ def main():
             pg.goto(ORIGIN + path, wait_until='load')
             pg.wait_for_timeout(200)
             top = pg.evaluate("() => [...document.querySelectorAll('#ssNav .ss-nav-links > li > a, #ssNav .ss-nav-links > li > button')].map(e => e.textContent.trim())")
-            check('%s bar: Dashboard, My work, Community, For professionals, Founder Track, For employers, Admin' % path,
-                  top == ['Dashboard', 'My work', 'Community', 'For professionals', 'Founder Track', 'For employers',
+            check('%s bar: My work, Community, For professionals, Founder Track, For employers, Admin' % path,
+                  top == ['My work', 'Community', 'For professionals', 'Founder Track', 'For employers',
                           'Admin'], top)
             pg.click('#ssTrig-my_work')
             geo = pg.evaluate("""() => { const t = document.getElementById('ssTrig-my_work').getBoundingClientRect();
@@ -383,8 +383,8 @@ def main():
                   over: document.documentElement.scrollWidth - innerWidth}; }""")
         check('390 px: Menu opens the member drawer, focus inside, page locked', dd['open'] and dd['focusIn']
               and dd['lock'] == 'hidden' and dd['over'] <= 0, dd)
-        check('drawer: Dashboard, My work, Community, For professionals, Founder Track, For employers, Admin, Account, Sign out',
-              dd['order'] == ['Dashboard', 'My work', 'Community', 'For professionals', 'Founder Track', 'For employers',
+        check('drawer: My work, Community, For professionals, Founder Track, For employers, Admin, Account, Sign out',
+              dd['order'] == ['My work', 'Community', 'For professionals', 'Founder Track', 'For employers',
                               'Admin', 'Account', 'Sign out'], dd['order'])
         pg.click('[aria-controls="ssDsec-professionals"]')
         xs = pg.evaluate("() => [...document.querySelectorAll('#ssDsec-professionals a')].map(e => e.textContent.trim())")

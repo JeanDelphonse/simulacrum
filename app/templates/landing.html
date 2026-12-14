@@ -30,7 +30,7 @@
   <meta name="twitter:title" content="SimiSI: career-to-wealth simulation">
   <meta name="twitter:description" content="One resume. Five layers of income. {{ site_layers.agent_total }} AI agents. See the consequences before you live them.">
   <meta name="twitter:image" content="https://simisi.io/static/icons/simulacrum-icon-512.png">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}?v=20261214">
 {% endblock %}
 
 {% block announce %}
@@ -43,6 +43,13 @@
 {% import 'partials/_mascot_svg.html' as mascot_ui %}
 {% set L = site_layers.layers %}
 {% set register = url_for('pages.register_page') %}
+
+<!-- ON THIS PAGE: section links, pinned under the main menu (like /transition-package) -->
+{% import 'partials/_page_subnav.html' as subnav_ui %}
+{% set home_links = [('model', 'The model'), ('how', 'How it works')]
+   + ([('people', 'People')] if (people or testimonials) else []) + [('pricing', 'Pricing'), ('faq', 'FAQ')] %}
+{% if current_user.is_authenticated %}{{ subnav_ui.subnav(home_links, url_for('pages.dashboard'), 'Go to your dashboard') }}
+{% else %}{{ subnav_ui.subnav(home_links, register, 'Run your first simulation') }}{% endif %}
 
 <!-- HERO: the simulation itself is the opening image -->
 <header class="hero has-mascot-bg" id="top">
