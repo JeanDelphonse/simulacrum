@@ -83,7 +83,14 @@
   </style>
 {% endblock %}
 {% block content %}
-<div class="sd">
+<div class="sd ss-has-subnav">
+{# On this page: Filters, then each stage group shown (same bar as home and /founder). #}
+{% if data.groups %}
+{% import 'partials/_page_subnav.html' as subnav_ui %}
+{% set sd_links = [('filters', 'Filters')] %}
+{% for g in data.groups %}{% set _ = sd_links.append(('sd-h-' ~ g.key, g.label)) %}{% endfor %}
+{{ subnav_ui.subnav(sd_links, url_for('founder.intro'), 'List your startup') }}
+{% endif %}
   <header class="sd-header">
     <p class="sd-eyebrow">For investors</p>
     <h1>Explore founders on SimiSI</h1>
@@ -92,7 +99,7 @@
     <p class="sd-founder-cta">Building a startup? <a href="{{ url_for('founder.intro') }}">List yours with the Founder Track</a></p>
   </header>
 
-  <nav class="sd-pills" aria-label="Filter by stage">
+  <nav class="sd-pills" id="filters" aria-label="Filter by stage">
     <a class="sd-pill{{ ' active' if not stage }}" href="{{ url_for('startup.directory', origin=origin, market=market) }}"{% if not stage %} aria-current="page"{% endif %}>All stages <span class="n">{{ totals.values()|sum }}</span></a>
     {% for key, label in stages.items() %}
     <a class="sd-pill{{ ' active' if stage == key }}" href="{{ url_for('startup.directory', stage=key, origin=origin, market=market) }}"{% if stage == key %} aria-current="page"{% endif %}>{{ label }} <span class="n">{{ totals.get(key, 0) }}</span></a>
