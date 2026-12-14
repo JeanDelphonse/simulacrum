@@ -2135,7 +2135,20 @@ def regenerate_logo(run, admin) -> None:
     page = sps.ensure_page(venture)
     if not owned_by_simisi(page):
         raise SdvaError('This venture has been sold; its logo belongs to the buyer.')
-    ensure_logo(page, variant=1 + secrets.randbelow(10000), force=True, actor=admin)
+    # About 1 in 100 variants draws the same design as the current logo; pick
+    # again until it differs, so "New logo" always changes the picture.
+    from app.services import venture_logo
+    path = logo_file(page)
+    try:
+        current = open(path, 'rb').read() if path else None
+    except OSError:
+        current = None
+    variant = 1 + secrets.randbelow(10000)
+    for _ in range(20):
+        if current is None or venture_logo.render(page.name or '', variant) != current:
+            break
+        variant = 1 + secrets.randbelow(10000)
+    ensure_logo(page, variant=variant, force=True, actor=admin)
     _note(run, 'decision', 'New logo generated for "%s".' % page.name, agent_key='sdva_logo', actor=admin)
 
 

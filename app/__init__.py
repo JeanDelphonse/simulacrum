@@ -462,6 +462,8 @@ def create_app(config_name=None):
     from app.services import site_nav as _site_nav
     app.jinja_env.globals['site_nav'] = _site_nav.resolve
     app.jinja_env.globals['member_nav'] = _site_nav.resolve_member
+    # The public footer's Founder Track link follows the same gate as the menu.
+    app.jinja_env.globals['founder_public'] = _site_nav._founder_public
 
     def _guide_available():
         try:

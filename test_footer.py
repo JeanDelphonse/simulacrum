@@ -128,9 +128,13 @@ def main():
     with app.app_context():
         db.session.add(FeatureFlag(feature_key='founder_track', mode='on'))
         db.session.commit()
+    on_footer = footer_of(client.get('/').get_data(as_text=True))
+    check('with the track on, the footer links Founder Track after The model',
+          '#model">The model for professionals</a></li>\n          <li><a href="/founder">Founder Track</a>' in on_footer
+          and on_footer.replace('<li><a href="/founder">Founder Track</a></li>', '') == landing_footer)
     res = client.get('/founder')
     check('identical footer on /founder (track on)', res.status_code == 200
-          and footer_of(res.get_data(as_text=True)) == landing_footer, res.status_code)
+          and footer_of(res.get_data(as_text=True)) == on_footer, res.status_code)
     # /founder/start (signed in, no venture yet) carries it too; a venture's
     # intake page keeps the compact app bar.
     with app.app_context():
@@ -141,7 +145,7 @@ def main():
         s['_user_id'], s['_fresh'] = uid, True
     res = client.get('/founder/start')
     check('identical footer on /founder/start', res.status_code == 200
-          and footer_of(res.get_data(as_text=True)) == landing_footer, res.status_code)
+          and footer_of(res.get_data(as_text=True)) == on_footer, res.status_code)
     with app.app_context():
         v = founder_ventures.create_venture(_U.query.get(uid), 'Footer Co', '', 'idea')
         vid = v.id
@@ -160,8 +164,18 @@ def main():
     # processor now supplies it wherever the footer renders.
     check('the Playbook link renders off the landing route too',
           'amazon.com' in footer_of(bodies['/careers']))
-    for label in ('Product', 'Company', 'Legal', 'The Journal', 'Careers',
-                  'Partners', 'Privacy', 'Terms', 'Explore'):
+    import re as _re
+    links = _re.findall(r'<li><a href="([^"]+)"[^>]*>([^<]+)</a>', landing_footer)
+    got = [t for _, t in links]
+    check('footer links, in order: Product, Company, Legal', got == [
+        'The model for professionals', 'For employers', 'Partners',
+        'The Journal', 'The Playbook', 'Careers', 'Contact', 'Privacy', 'Terms'], got)
+    hrefs = dict((t, h) for h, t in links)
+    check('footer link targets', hrefs.get('The model for professionals') == '/#model'
+          and hrefs.get('For employers') == '/transition-package' and hrefs.get('Partners') == '/partners'
+          and hrefs.get('Careers') == '/careers' and hrefs.get('Contact', '').startswith('mailto:'), hrefs)
+    check('Founder Track is hidden while the track is off (no 404 link)', 'Founder Track' not in landing_footer)
+    for label in ('Product', 'Company', 'Legal'):
         check('footer carries "{}"'.format(label), label in landing_footer)
 
     section('Every external template is wired up')

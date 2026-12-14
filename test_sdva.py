@@ -164,6 +164,8 @@ def main():
         db.create_all()
         run_all(app, db)
     print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))
+    for label in FAIL:
+        print('FAILED: ' + label)
     return 1 if FAIL else 0
 
 
@@ -396,8 +398,10 @@ def full_run(ctx):
     run.status, run.worker_token, run.heartbeat_at = keep
     check('activity: working only with a claimed worker and a fresh heartbeat',
           fresh is True and stale is False and released is False, (fresh, stale, released))
-    gen = ss.stream(run.id, after_seq=0, max_seconds=1, poll_seconds=0, sleep=lambda s: None)
+    # The first event comes on the first poll; the long window only matters if the machine stalls.
+    gen = ss.stream(run.id, after_seq=0, max_seconds=60, poll_seconds=0, sleep=lambda s: None)
     first = next(gen)
+    gen.close()
     check('SSE replays the log from the start', first.startswith('event: log') and '"seq": 1' in first)
     r = ctx.client.post('/admin/sdva/api/runs', json={})
     check('a run waiting at a gate does not count toward the concurrency limit',
@@ -465,7 +469,9 @@ def gate_and_landing(ctx):
         'kill_rule_id': rule.id, 'sample_size': 5, 'successes': 4, 'result': 'Recount: 4 of 5',
         'source': 'Server log review', 'supersedes_id': ev[0].id, 'close': '0'})
     db.session.expire_all()
-    rows = SdvaEvidence.query.filter_by(sdva_run_id=run.id).order_by(SdvaEvidence.created_at).all()
+    # Find each row by its role, not by position: two rows can share a created_at.
+    rows = SdvaEvidence.query.filter_by(sdva_run_id=run.id).all()
+    rows.sort(key=lambda e: e.supersedes_id is not None)
     check('a correction is a new row that supersedes the old one; the old row is unchanged',
           r.status_code == 200 and len(rows) == 2 and rows[1].supersedes_id == rows[0].id and rows[0].successes == 3
           and rows[1].gathered_by == 'admin', r.data[:200])
@@ -513,6 +519,24 @@ def publish_and_labels(ctx):
     check('"New logo" draws another design and keeps the same file',
           r.status_code == 200 and r.get_json()['snapshot']['page']['logo'] and open(path, 'rb').read() != first
           and db.session.get(StartupPage, page.id).logo_path == page.logo_path, r.data[:200])
+    from app.services import venture_logo
+    now = open(path, 'rb').read()
+    by_design = {}
+    for v in range(1, 10001):        # one variant per distinct design, then find the one on disk
+        by_design.setdefault(tuple(sorted(venture_logo.design(page.name, v).items())), v)
+    same = next(v for v in by_design.values() if venture_logo.render(page.name, v) == now)
+    picks, real = iter([same - 1, same - 1]), ss.secrets.randbelow
+
+    def colliding_then_random(n):    # the first two picks redraw the current logo
+        v = next(picks, None)
+        return real(n) if v is None else v
+    ss.secrets.randbelow = colliding_then_random
+    try:
+        r = ctx.client.post('/admin/sdva/api/run/%s/logo' % run.id, json={})
+    finally:
+        ss.secrets.randbelow = real
+    check('"New logo" picks again when the random design matches the current one',
+          r.status_code == 200 and open(path, 'rb').read() != now, r.data[:200])
     check('an existing logo is kept (no silent overwrite)', ss.ensure_logo(page) is False)
     from app.models.founder import VentureArtifact
     VentureArtifact.query.filter_by(venture_id=page.venture_id, kind='financial_model').update({'is_current': False})
