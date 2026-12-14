@@ -124,6 +124,11 @@ def main():
               all(x in html for x in ('id="benefits"', 'id="how"', 'id="consent"', 'id="faq"', 'id="apply"',
                                       'Recurring commission', 'Your clients decide what you see',
                                       'within 30 days of signing up', 'Payouts are sent from your pending balance')))
+        bar = html[html.find('<nav class="ss-subnav"'):html.find('</nav>', html.find('<nav class="ss-subnav"'))]
+        check('section bar: How it works, What you get, Apply, FAQ; signed out the button invites sign-up',
+              bar.count('<a href="#') == 4 and all(x in bar for x in ('href="#how">How it works', 'href="#benefits">What you get',
+              'href="#apply">Apply', 'href="#faq">FAQ', 'Create a free account to apply'))
+              and 'ss-has-subnav' in html and 'scroll-margin-top:80px' not in html, bar[:300])
         media = os.path.join(app.static_folder, 'media')
         real = [os.path.join(media, 'simisi_partner_%s.mp4' % c) for c in ('60s', 'full')]
         moved = [f for f in real if os.path.exists(f)]
@@ -155,6 +160,7 @@ def main():
 
         login(rosa)
         html = client.get('/partners').get_data(as_text=True)
+        check('signed in: the bar button jumps to the form', 'class="btn primary sm" href="#apply">Apply now' in html)
         check('signed in: the form, prefilled from the account', 'id="applyForm"' in html
               and 'value="rosa@delgadocareer.example"' in html)
         res = client.post('/api/partners/apply', json=form)
