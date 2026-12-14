@@ -120,8 +120,15 @@ def main():
             check('ladder shows %s' % name, name in text)
 
         print('\n6. Positioning sections A-H')
-        check('A: hero says what the agents do, honestly',
-              'build the path you choose and act on it, on the channels you allow' in text)
+        # The hero's agents sentence gave way to the onboarding video (b29882c); the
+        # page still says what the agents do, with the channel limit, in the search
+        # description and in the "Agents act on it" step.
+        desc = re.search(r'<meta name="description" content="([^"]*)"', page)
+        check('A: the page says what the agents do, honestly (description and how-it-works)',
+              desc is not None and 'agents do the work' in desc.group(1)
+              and 'on the channels you allow' in desc.group(1)
+              and 'Agents act on it' in text and 'On the channels you allow' in text,
+              desc.group(1) if desc else None)
         how_html = page.split('id="how"')[1].split('</section>')[0]
         how = text_of(how_html)
         check('B: five how-it-works steps, generate then act',
