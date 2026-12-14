@@ -43,14 +43,18 @@
 {% import 'partials/_mascot_svg.html' as mascot_ui %}
 {% set L = site_layers.layers %}
 {% set register = url_for('pages.register_page') %}
+{% set people = (recent_bio_pages or [])[:8] %}
 
 <!-- ON THIS PAGE: section links, pinned under the main menu (like /transition-package) -->
 {% import 'partials/_page_subnav.html' as subnav_ui %}
-{% set home_links = [('model', 'The model'), ('how', 'How it works')]
-   + ([('people', 'People')] if (people or testimonials) else []) + [('pricing', 'Pricing'), ('faq', 'FAQ')] %}
+{% set home_links = ([('people', 'People')] if (people or testimonials) else [])
+   + [('model', 'The model'), ('how', 'How it works'), ('pricing', 'Pricing'), ('faq', 'FAQ')] %}
 {% if current_user.is_authenticated %}{{ subnav_ui.subnav(home_links, url_for('pages.dashboard'), 'Go to your dashboard') }}
 {% else %}{{ subnav_ui.subnav(home_links, register, 'Run your first simulation') }}{% endif %}
 
+{# Section backgrounds alternate in render order (first one after the hero is tinted),
+   so a section that's hidden for lack of data never leaves two tints side by side. #}
+{% set bg = namespace(n=0) %}
 <!-- HERO: the simulation itself is the opening image -->
 <header class="hero has-mascot-bg" id="top">
   {# Simi printed faintly over the hero; a copy lifts off every 5 s (css/home.css,
@@ -128,8 +132,39 @@
   {% endif %}
 </header>
 
+<!-- PEOPLE -->
+{% if people or testimonials %}
+{% set bg.n = bg.n + 1 %}<section id="people"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
+  <div class="sec-head">
+    <h2>People on SimiSI</h2>
+    <p>Everyone here has a live bio page. <a class="link" href="{{ url_for('public.explore') }}">Browse everyone</a></p>
+  </div>
+  {% if people %}
+  <div class="people">
+    {% set tones = ['var(--l2)', '#0F7B72', 'var(--l1)', '#7A5410'] %}
+    {% for p in people %}
+    <a class="person" href="{{ url_for('public.profile_page', username=p.slug) }}">
+      <div class="ph" style="--bgc:{{ tones[loop.index0 % 4] }}">{% if p.avatar_path %}<img src="{{ url_for('public.serve_avatar', filename=p.avatar_path) }}" alt="Portrait of {{ p.display_name }}" loading="lazy">{% else %}<span aria-hidden="true">{{ (p.display_name or '?')[0]|upper }}</span>{% endif %}</div>
+      <div><b>{{ p.display_name }}</b><br><span>View bio page</span></div>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if testimonials %}
+  <div class="voices">
+    {% if trust_stats and trust_stats.approved_count > 0 %}
+    <div class="score"><strong>{{ trust_stats.avg_rating }}</strong><span class="stars" aria-label="{{ trust_stats.avg_rating }} out of 5 stars">★★★★★</span><span>Average rating from {{ trust_stats.approved_count }} approved {{ 'review' if trust_stats.approved_count == 1 else 'reviews' }}</span></div>
+    {% else %}<div></div>{% endif %}
+    {% for t in testimonials[:2] %}
+    <figure><blockquote>“{{ t.quote_text }}”</blockquote><figcaption>{{ t.display_name }}{% if t.expertise_zone %}, {{ t.expertise_zone }}{% endif %}</figcaption>{% if t.quote_text is mentions_results %}<p class="disclose">{{ legal('typical_results') }}</p>{% endif %}</figure>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div></section>
+{% endif %}
+
 <!-- THE MODEL -->
-<section id="model" class="tint"><div class="wrap">
+{% set bg.n = bg.n + 1 %}<section id="model"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
   <div class="sec-head">
     <h2>A career isn't a ladder. It's a stack.</h2>
     <p>One resume feeds five layers of income. Each layer has its own agents and its own way of deciding what to do next. Open a layer to see its agents.</p>
@@ -152,7 +187,7 @@
 </div></section>
 
 <!-- HOW IT WORKS -->
-<section id="how"><div class="wrap">
+{% set bg.n = bg.n + 1 %}<section id="how"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
   <div class="sec-head">
     <h2>From resume to a running engine</h2>
     <p>Start with the free bio page. Run the simulation when you're ready.</p>
@@ -167,7 +202,7 @@
 </div></section>
 
 <!-- AGENTS ACT -->
-<section id="act" class="tint"><div class="wrap">
+{% set bg.n = bg.n + 1 %}<section id="act"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
   <div class="act">
     <div>
       <h2>Agents that do the work, with you in charge</h2>
@@ -207,7 +242,7 @@
 </div></section>
 
 <!-- TRUST -->
-<section id="trust"><div class="wrap">
+{% set bg.n = bg.n + 1 %}<section id="trust"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
   <div class="sec-head">
     <h2>Numbers you can stand behind</h2>
     <p>Most tools give you a plausible number and hope you believe it. SimiSI shows where every number comes from.</p>
@@ -221,7 +256,7 @@
 </div></section>
 
 <!-- BIO PAGE -->
-<section id="bio" class="tint"><div class="wrap">
+{% set bg.n = bg.n + 1 %}<section id="bio"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
   <div class="bio">
     <div class="page" aria-label="Example bio page">
       <div class="url"><i></i><i></i><i></i><span>simisi.io/u/elenavasquez</span></div>
@@ -251,42 +286,10 @@
   </div>
 </div></section>
 
-<!-- PEOPLE -->
-{% set people = (recent_bio_pages or [])[:8] %}
-{% if people or testimonials %}
-<section id="people"><div class="wrap">
-  <div class="sec-head">
-    <h2>People on SimiSI</h2>
-    <p>Everyone here has a live bio page. <a class="link" href="{{ url_for('public.explore') }}">Browse everyone</a></p>
-  </div>
-  {% if people %}
-  <div class="people">
-    {% set tones = ['var(--l2)', '#0F7B72', 'var(--l1)', '#7A5410'] %}
-    {% for p in people %}
-    <a class="person" href="{{ url_for('public.profile_page', username=p.slug) }}">
-      <div class="ph" style="--bgc:{{ tones[loop.index0 % 4] }}">{% if p.avatar_path %}<img src="{{ url_for('public.serve_avatar', filename=p.avatar_path) }}" alt="Portrait of {{ p.display_name }}" loading="lazy">{% else %}<span aria-hidden="true">{{ (p.display_name or '?')[0]|upper }}</span>{% endif %}</div>
-      <div><b>{{ p.display_name }}</b><br><span>View bio page</span></div>
-    </a>
-    {% endfor %}
-  </div>
-  {% endif %}
-  {% if testimonials %}
-  <div class="voices">
-    {% if trust_stats and trust_stats.approved_count > 0 %}
-    <div class="score"><strong>{{ trust_stats.avg_rating }}</strong><span class="stars" aria-label="{{ trust_stats.avg_rating }} out of 5 stars">★★★★★</span><span>Average rating from {{ trust_stats.approved_count }} approved {{ 'review' if trust_stats.approved_count == 1 else 'reviews' }}</span></div>
-    {% else %}<div></div>{% endif %}
-    {% for t in testimonials[:2] %}
-    <figure><blockquote>“{{ t.quote_text }}”</blockquote><figcaption>{{ t.display_name }}{% if t.expertise_zone %}, {{ t.expertise_zone }}{% endif %}</figcaption>{% if t.quote_text is mentions_results %}<p class="disclose">{{ legal('typical_results') }}</p>{% endif %}</figure>
-    {% endfor %}
-  </div>
-  {% endif %}
-</div></section>
-{% endif %}
-
 <!-- STARTUPS (investor directory, founder opt-in) -->
 {% set startups = (recent_startups or [])[:8] %}
 {% if startups %}
-<section id="startups"><div class="wrap">
+{% set bg.n = bg.n + 1 %}<section id="startups"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
   <div class="sec-head">
     <h2>Startups on SimiSI</h2>
     <p>Founders building with the Founder Track, by stage. <a class="link" href="{{ url_for('startup.directory') }}">Browse all startups</a></p>
@@ -303,7 +306,7 @@
 {% endif %}
 
 <!-- SAMPLE SIMULATIONS -->
-<section id="sims" class="tint"><div class="wrap">
+{% set bg.n = bg.n + 1 %}<section id="sims"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
   <div class="sec-head">
     <h2>Three careers, three different stacks</h2>
     <p>Sample runs on the same scale, so you can compare them. The profiles are illustrative, and every outcome is a range.</p>
@@ -313,7 +316,7 @@
 </div></section>
 
 <!-- PLAYBOOK -->
-<section id="playbook"><div class="wrap">
+{% set bg.n = bg.n + 1 %}<section id="playbook"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
   <div class="book">
     <div>
       <div class="cover" role="img" aria-label="Book cover: The Wealth Simulation Playbook by Jean M. Delphonse">
@@ -337,7 +340,7 @@
 
 {% if show_integrations %}
 <!-- INTEGRATIONS, grouped by job -->
-<section id="integrations" class="tint"><div class="wrap">
+{% set bg.n = bg.n + 1 %}<section id="integrations"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
   <div class="sec-head">
     <h2>Connect your tools; your agents work through them.</h2>
     <p>Every integration is optional. Each one you connect lets your agents do more of the work for you.</p>
@@ -351,7 +354,7 @@
 {% endif %}
 
 <!-- MORE FROM SIMISI -->
-<section id="more"><div class="wrap">
+{% set bg.n = bg.n + 1 %}<section id="more"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
   <div class="sec-head"><h2>Also from SimiSI</h2><p>Talk your plan through with a guide, or offer the whole platform to people leaving your company.</p></div>
   <div class="more">
     <article class="panel light">
@@ -372,7 +375,7 @@
 </div></section>
 
 <!-- PRICING: amounts come from pricing_context(), the source checkout charges -->
-<section id="pricing" class="tint"><div class="wrap">
+{% set bg.n = bg.n + 1 %}<section id="pricing"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
   <div class="sec-head">
     <h2>Start free. Simulate when you're ready.</h2>
     <p><b>Not {{ site_layers.agent_total }} documents. {{ site_layers.agent_total }} agents that act.</b> The bio page is free forever. The simulation is a one-time payment, with no subscription.</p>
@@ -417,7 +420,7 @@
 </div></section>
 
 <!-- FAQ -->
-<section id="faq"><div class="wrap">
+{% set bg.n = bg.n + 1 %}<section id="faq"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
   <div class="faq">
     <div class="intro"><h2>Questions people ask before they start</h2><p>Anything else? Email <a class="link" href="mailto:simi@simisi.io">simi@simisi.io</a>.</p></div>
     <div class="qa">

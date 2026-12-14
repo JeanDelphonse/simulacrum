@@ -200,8 +200,18 @@ def main():
               'Tinyledger' in home and 'href="/startup/%s"' % idea_p.slug in home and 'Idea · View page' in home)
         check('... and not the ones that are unpublished or not listed', 'Draftly' not in home and 'Heldname' not in home
               and 'Dockwise' not in home and 'Quietpre' not in home)
-        check('... placed right below People on SimiSI', 'id="people"' in home
-              and home.index('id="people"') < home.index('id="startups"') < home.index('id="sims"'))
+        check('... placed after the bio section, before sample simulations', 'id="people"' in home
+              and home.index('id="bio"') < home.index('id="startups"') < home.index('id="sims"'))
+        check('People on SimiSI comes first, right above the model', home.index('id="people"') < home.index('id="model"')
+              and home.index('id="people"') < home.index('id="how"') and 'id="people" class="tint"' in home)
+        import re as _re
+        secs = _re.findall(r'<section id="([\w-]+)"( class="tint")?>', home)
+        check('section backgrounds alternate, starting tinted after the hero',
+              all(bool(t) == (i % 2 == 0) for i, (_, t) in enumerate(secs)) and len(secs) >= 10, secs)
+        i = home.find('<nav class="ss-subnav"')
+        bar = home[i:home.find('</nav>', i)]
+        check('the home section bar follows the new order: People, The model, How it works, Pricing, FAQ',
+              _re.findall(r'href="#([\w-]+)"', bar) == ['people', 'model', 'how', 'pricing', 'faq'], bar[:300])
         fpage = client.get('/founder').get_data(as_text=True)
         check('/founder shows "Startups on SimiSI" with a Browse all startups link',
               'id="startups"' in fpage and 'Startups on SimiSI' in fpage and 'href="/startups"' in fpage
