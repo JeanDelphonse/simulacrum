@@ -127,7 +127,15 @@
 {% endblock %}
 
 {% block content %}
-<div class="explore-page">
+<div class="explore-page ss-has-subnav">
+{# On this page: the shared section bar (partials/_page_subnav.html), as on home, /founder, /startups. #}
+{% if featured or cards %}
+{% import 'partials/_page_subnav.html' as subnav_ui %}
+{% set ex_links = [('categories', 'Categories')] + ([('featured', 'Featured')] if featured else [])
+   + ([('all-professionals', 'All professionals')] if cards else []) %}
+{% if current_user.is_authenticated %}{{ subnav_ui.subnav(ex_links, url_for('pages.settings_profile'), 'Edit your bio page') }}
+{% else %}{{ subnav_ui.subnav(ex_links, url_for('pages.register_page'), 'Create your free bio page') }}{% endif %}
+{% endif %}
 <div class="explore-header">
   <h1>Explore professionals on SimiSI</h1>
   <p>Chat with AI assistants, discover talent, and book the right person for your project.</p>
@@ -135,7 +143,7 @@
 </div>
 
 <!-- Category filters -->
-<div class="categories">
+<div class="categories" id="categories">
   <a class="pill {% if category == 'all' %}active{% endif %}" href="/explore">All</a>
   {% for cat in categories %}
   <a class="pill {% if category == cat.lower() %}active{% endif %}"
@@ -144,7 +152,7 @@
 </div>
 
 {% if featured %}
-<div class="explore-section">
+<div class="explore-section" id="featured">
   <div class="section-label">Featured professionals</div>
   <div class="featured-grid">
     {% for c in featured %}
@@ -191,7 +199,7 @@
 {% endif %}
 
 {% if cards %}
-<div class="explore-section">
+<div class="explore-section" id="all-professionals">
   {% if featured %}<div class="section-label">All professionals</div>{% endif %}
   <div class="cards-grid">
     {% for c in cards %}

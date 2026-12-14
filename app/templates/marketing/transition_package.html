@@ -12,7 +12,7 @@
 {% block head %}
 <meta name="description" content="Give every departing employee a 24-month plan, a professional bio page, 49 AI agents that act with their approval, and optional human coaching. Digital-first transition support for HR.">
 <link rel="canonical" href="https://simisi.io/transition-package">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/marketing.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/marketing.css') }}?v=20261214">
 <style>
   .tp .tp-video { position: relative; margin: 0; border-radius: 16px; overflow: hidden; background: #0D1B3E; aspect-ratio: 16 / 9;
                   border: 3px solid #E7D9B0; box-shadow: 0 24px 60px rgba(13,27,62,.18); }
@@ -47,14 +47,12 @@
 </style>
 {% endblock %}
 {% block content %}
-<div class="tp">
+<div class="tp ss-has-subnav">
 
-<nav class="tp-subnav" aria-label="On this page"><div class="wrap row">
-  <div class="links">
-    <a href="#included">What's included</a><a href="#how">How it works</a><a href="#privacy">Privacy</a><a href="#tiers">Packages</a><a href="#faq">FAQ</a>
-  </div>
-  <a class="btn gold" href="#inquiry">{{ cta_label }}</a>
-</div></nav>
+{# On this page: the shared section bar (partials/_page_subnav.html), as on home, /founder, /startups. #}
+{% import 'partials/_page_subnav.html' as subnav_ui %}
+{{ subnav_ui.subnav([('included', "What's included"), ('how', 'How it works'), ('privacy', 'Privacy'),
+                     ('tiers', 'Packages'), ('faq', 'FAQ')], '#inquiry', cta_label) }}
 
 <!-- HERO -->
 <header><div class="wrap hero"><div class="grid">

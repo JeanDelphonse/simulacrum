@@ -28,13 +28,6 @@
 .tp .btn.ghost:hover{border-color:var(--gold);}
 
 /* Sticky on-page nav */
-.tp .tp-subnav{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.96);border-bottom:1px solid var(--rule);backdrop-filter:saturate(1.2) blur(6px);}
-.tp .tp-subnav .row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:56px;}
-.tp .tp-subnav .links{display:flex;gap:22px;align-items:center;overflow-x:auto;}
-.tp .tp-subnav .links a{color:var(--ink-2);font-size:.9rem;white-space:nowrap;}
-.tp .tp-subnav .links a:hover{color:var(--ink);text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:4px;}
-.tp .tp-subnav .btn{padding:8px 16px;font-size:.85rem;white-space:nowrap;}
-@media(max-width:860px){.tp .tp-subnav .links{display:none;}}
 
 /* Hero (main.css styles a generic .hero for the old landing; neutralise it). */
 .tp .hero{min-height:0;display:block;gap:0;max-width:1120px;margin:0 auto;padding:3.5rem 22px 4.5rem;}
