@@ -99,6 +99,13 @@ def main():
             from markupsafe import escape
             check('/careers lists every role title',
                   all(str(escape(j['title'])) in body for j in jobs))
+            i = body.find('<nav class="ss-subnav"')
+            bar = body[i:body.find('</nav>', i)]
+            want = [('role-' + j['slug'], j['track'].split()[0]) for j in jobs] + [('team', 'How we work')]
+            check('section bar: one link per role (its stage), then How we work; each target exists',
+                  i > 0 and bar.count('<a href="#') == len(want)
+                  and all('href="#%s">%s<' % (a, str(escape(t))) in bar and 'id="%s"' % a in body for a, t in want),
+                  bar[:300])
 
             res = client.get('/careers/' + slug)
             detail = res.get_data(as_text=True)

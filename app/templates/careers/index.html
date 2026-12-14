@@ -34,6 +34,14 @@
 {% endblock %}
 
 {% block content %}
+<div class="ss-has-subnav">
+{# On this page: the shared section bar (partials/_page_subnav.html): one link per
+   open role, labelled by its stage (first word of the track), then the team note. #}
+{% import 'partials/_page_subnav.html' as subnav_ui %}
+{% set cr_links = [] %}
+{% for job in jobs %}{% set _ = cr_links.append(('role-' ~ job.slug, job.track.split()[0])) %}{% endfor %}
+{% set _ = cr_links.append(('team', 'How we work')) %}
+{{ subnav_ui.subnav(cr_links) }}
 <div class="cr-page">
   <div class="cr-hero">
     <div class="cr-eyebrow">Careers at SimiSI</div>
@@ -52,7 +60,7 @@
 
   <div class="cr-list">
     {% for job in jobs %}
-    <a class="cr-card" href="{{ url_for('pages.careers_detail', slug=job.slug) }}">
+    <a class="cr-card" id="role-{{ job.slug }}" href="{{ url_for('pages.careers_detail', slug=job.slug) }}">
       <span class="cr-track">{{ job.track }}</span>
       <h2>{{ job.title }}</h2>
       <p class="cr-tagline">{{ job.tagline }}</p>
@@ -65,11 +73,12 @@
     {% endfor %}
   </div>
 
-  <div class="cr-note">
+  <div class="cr-note" id="team">
     <h3>How this team works</h3>
     <p>{{ meta.shared_note }}</p>
     <p>Shared team goal: <strong>{{ meta.team_goal }}</strong></p>
   </div>
+</div>
 </div>
 {% endblock %}
 
