@@ -53,6 +53,21 @@
     .fi-up{justify-content:flex-start}
     .fi-compose{flex-direction:column;align-items:stretch}
   }
+  .fi-up [data-preview][hidden]{display:none}
+  .fi-pv{position:fixed;inset:0;margin:auto;width:min(960px,94vw);height:min(88vh,1000px);max-width:none;max-height:none;padding:0;border:1px solid var(--rule);border-radius:14px;overflow:hidden}
+  .fi-pv[open]{display:flex;flex-direction:column}
+  .fi-pv::backdrop{background:rgba(13,27,62,.55)}
+  .fi-pv-bar{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;padding:.9rem 1.1rem;border-bottom:1px solid var(--rule)}
+  .fi-pv-bar h2{font-size:1.05rem;margin:0}
+  .fi-pv-meta{margin:.15rem 0 0;font-size:.84rem;color:var(--mute)}
+  .fi-pv-acts{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+  .fi-pv-tabs{display:flex;gap:.35rem}
+  .fi-pv-tabs[hidden],.fi-pv-acts [hidden]{display:none}
+  .fi-pv-tabs [aria-pressed=true]{background:var(--ink,#0D1B3E);color:#fff;border-color:var(--ink,#0D1B3E)}
+  .fi-pv-body{flex:1;min-height:0;overflow:auto;background:#F4F6FA}
+  .fi-pv-body iframe{width:100%;height:100%;border:0;display:block;background:#fff}
+  .fi-pv-text{margin:0;padding:1.4rem 1.6rem;background:#fff;min-height:100%;white-space:pre-wrap;word-wrap:break-word;font-family:inherit;font-size:.92rem;line-height:1.65}
+  .fi-pv-note{padding:1.4rem 1.6rem;color:var(--mute)}
 </style>
 {% endblock %}
 {% block content %}
@@ -116,11 +131,14 @@
             {% endif %}
           </div>
         </div>
-        {% if k.uploadable %}
+        {% if k.uploadable or k.current %}
         <div class="fi-up">
+          <button type="button" class="btn sm" data-preview="{{ k.current.id if k.current else '' }}" data-label="{{ k.label }}"{% if not k.current %} hidden{% endif %}>Preview<span class="sr"> {{ k.label }}</span></button>
+          {% if k.uploadable %}
           <input type="file" id="file-{{ k.kind }}" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" data-kind="{{ k.kind }}">
           <label for="file-{{ k.kind }}" class="btn sm" role="button" tabindex="0">{{ 'Replace' if k.current else 'Upload' }}<span class="sr"> {{ k.label }}</span></label>
           <button type="button" class="btn sm fi-del" data-del="{{ k.kind }}" data-label="{{ k.label }}"{% if not k.current %} hidden{% endif %}>Delete<span class="sr"> {{ k.label }}</span></button>
+          {% endif %}
         </div>
         {% endif %}
         <p class="fi-msg" data-msg role="status" aria-live="polite"></p>
@@ -128,6 +146,22 @@
       {% endfor %}
     </ul>
   </section>
+
+  {# Preview: the PDF itself, or the text SimiSI extracted (what the evaluation reads). js/founder_pitch.js #}
+  <dialog class="fi-pv" id="fi-pv" aria-labelledby="fi-pv-h">
+    <div class="fi-pv-bar">
+      <div><h2 id="fi-pv-h">Preview</h2><p class="fi-pv-meta" id="fi-pv-meta"></p></div>
+      <div class="fi-pv-acts">
+        <div class="fi-pv-tabs" id="fi-pv-tabs" role="group" aria-label="Show" hidden>
+          <button type="button" class="btn sm" data-pv-tab="file" aria-pressed="true">Document</button>
+          <button type="button" class="btn sm" data-pv-tab="text" aria-pressed="false">Text SimiSI reads</button>
+        </div>
+        <a class="btn sm" id="fi-pv-dl" href="#" hidden>Download</a>
+        <button type="button" class="btn sm" id="fi-pv-close" aria-label="Close preview">Close</button>
+      </div>
+    </div>
+    <div class="fi-pv-body" id="fi-pv-body"></div>
+  </dialog>
 
   {% if pitch_on %}
   <section class="fi-card" aria-labelledby="fi-pitch-h">
@@ -182,7 +216,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/founder_pitch.js') }}"></script>
+<script src="{{ url_for('static', filename='js/founder_pitch.js') }}?v=20261214"></script>
 {% endblock %}
 {# /founder/start (no venture yet) is the track's front door: public footer like the home page.
    The venture intake page keeps the compact app footer. #}

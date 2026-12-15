@@ -112,6 +112,82 @@ def delete_artifact(venture_id, kind):
                     'message': '%s deleted.' % fis.KIND_LABELS[kind]})
 
 
+def _member_artifact(venture_id, artifact_id):
+    """A document of a venture the user belongs to, or 404."""
+    from flask import abort
+    from app.extensions import db
+    from app.models.founder import VentureArtifact
+    v = _venture(venture_id)
+    a = db.session.get(VentureArtifact, artifact_id)
+    if a is None or a.venture_id != v.id:
+        abort(404)
+    return v, a
+
+
+def _original_ok(a) -> bool:
+    """Members may open the original of a self-serve upload. Concierge uploads
+    are encrypted and their originals stay admin-only (attachments, audited)."""
+    return bool(a.file_path) and not getattr(a, 'encrypted', False)
+
+
+def _is_pdf(a, data: bytes) -> bool:
+    return (a.filename or '').lower().endswith('.pdf') and data[:1024].find(b'%PDF-') >= 0
+
+
+@founder_bp.route('/api/founder/v/<venture_id>/artifacts/<artifact_id>/preview', methods=['GET'])
+@founder_required
+def preview_artifact(venture_id, artifact_id):
+    """What the intake page's Preview dialog shows: the PDF itself when there is
+    one, otherwise the text SimiSI extracted (the text the evaluation reads)."""
+    from app.services import founder_intake_service as fis
+    v, a = _member_artifact(venture_id, artifact_id)
+    try:
+        text = fis.artifact_text(a)
+    except fis.IntakeError as exc:
+        return _err(str(exc), exc.status)
+    pdf = False
+    if _original_ok(a):
+        try:
+            pdf = _is_pdf(a, fis.artifact_file_bytes(a))
+        except fis.IntakeError:
+            pdf = False
+    file_url = url_for('founder.artifact_file', venture_id=v.id, artifact_id=a.id) if _original_ok(a) else None
+    return jsonify({'ok': True, 'label': fis.KIND_LABELS.get(a.kind, a.kind), 'version': a.version,
+                    'filename': a.filename, 'created_at': a.to_dict()['created_at'], 'text': text,
+                    'pdf_url': file_url if pdf else None,
+                    'download_url': (file_url + '?download=1') if file_url else None})
+
+
+@founder_bp.route('/founder/v/<venture_id>/documents/<artifact_id>')
+@founder_required
+def artifact_file(venture_id, artifact_id):
+    """The original upload, for venture members. A real PDF opens inline (the
+    Preview dialog frames it); anything else, or ?download=1, downloads."""
+    import io
+    from flask import abort, send_file
+    from app.services import founder_intake_service as fis
+    v, a = _member_artifact(venture_id, artifact_id)
+    if not _original_ok(a):
+        abort(404)
+    try:
+        data = fis.artifact_file_bytes(a)
+    except fis.IntakeError:
+        abort(404)
+    pdf = _is_pdf(a, data)
+    inline = pdf and request.args.get('download') != '1'
+    name = a.filename or ('%s_v%d.%s' % (a.kind, a.version, 'pdf' if pdf else 'docx'))
+    mime = 'application/pdf' if pdf else (
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        if name.lower().endswith('.docx') else 'application/octet-stream')
+    resp = send_file(io.BytesIO(data), mimetype=mime, as_attachment=not inline, download_name=name, max_age=0)
+    resp.headers['X-Content-Type-Options'] = 'nosniff'
+    resp.headers['Cache-Control'] = 'no-store, private'
+    resp.headers['X-Frame-Options'] = 'SAMEORIGIN'
+    if not inline:
+        resp.headers['Content-Security-Policy'] = "default-src 'none'; sandbox"
+    return resp
+
+
 def _pitch_call(venture_id, fn):
     from app.services import founder_pitch_service as fps
     from app.services import founder_intake_service as fis

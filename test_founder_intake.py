@@ -262,10 +262,55 @@ def main():
             body = client.get('/founder/v/%s/intake' % VID).get_data(as_text=True)
             check('the page shows the current version with its date', 'Version 2 · %s' % now.strftime('%Y-%m-%d') in body)
 
+            print('\n5b. Preview uploaded documents')
+            cur = rows[1]
+            check('each current document has a Preview button carrying its id; gaps have a hidden one',
+                  'data-preview="%s"' % cur.id in body and 'id="fi-pv"' in body
+                  and 'data-preview="" data-label="Pitch deck" hidden' in body)
+            pv = client.get('/api/founder/v/%s/artifacts/%s/preview' % (VID, a1.id)).get_json()
+            check('a PDF previews as the PDF itself, with the extracted text alongside',
+                  pv['pdf_url'] == '/founder/v/%s/documents/%s' % (VID, a1.id) and PLAN_TEXT[:40] in pv['text']
+                  and pv['download_url'].endswith('?download=1') and pv['version'] == 1, pv)
+            r = client.get(pv['pdf_url'])
+            check('the PDF opens inline (application/pdf), never cached, frameable only by SimiSI',
+                  r.status_code == 200 and r.mimetype == 'application/pdf' and r.data.startswith(b'%PDF')
+                  and 'attachment' not in r.headers.get('Content-Disposition', '')
+                  and r.headers['X-Frame-Options'] == 'SAMEORIGIN' and 'no-store' in r.headers['Cache-Control']
+                  and r.headers['X-Content-Type-Options'] == 'nosniff', dict(r.headers))
+            r = client.get(pv['download_url'])
+            check('?download=1 downloads the PDF in a sandbox', 'attachment' in r.headers['Content-Disposition']
+                  and 'sandbox' in r.headers.get('Content-Security-Policy', ''))
+            pv = client.get('/api/founder/v/%s/artifacts/%s/preview' % (VID, cur.id)).get_json()
+            check('a Word file previews as its extracted text, with a download of the original',
+                  pv['pdf_url'] is None and 'Version two adds pricing' in pv['text'] and pv['download_url'], pv)
+            r = client.get(pv['download_url'])
+            check('...the original .docx downloads as an attachment', r.status_code == 200 and 'attachment' in
+                  r.headers['Content-Disposition'] and r.mimetype.endswith('wordprocessingml.document'))
+            tr = VentureArtifact(venture_id=VID, kind='pitch_transcript', version=1, is_current=True,
+                                 text_content='We help clinics fill cancelled slots.', char_count=37)
+            enc = VentureArtifact(venture_id=VID, kind='ops_plan', version=1, is_current=False, filename='ops.pdf',
+                                  file_path=a1.file_path, encrypted=True, text_content='')
+            db.session.add_all([tr, enc]); db.session.commit()
+            pv = client.get('/api/founder/v/%s/artifacts/%s/preview' % (VID, tr.id)).get_json()
+            check('the pitch transcript previews as text, nothing to download',
+                  pv['text'].startswith('We help clinics') and pv['pdf_url'] is None and pv['download_url'] is None)
+            body = client.get('/founder/v/%s/intake' % VID).get_data(as_text=True)
+            check('...and its row gets a Preview button (no upload controls)', 'data-preview="%s"' % tr.id in body)
+            pv = client.get('/api/founder/v/%s/artifacts/%s/preview' % (VID, enc.id)).get_json()
+            check('a concierge (encrypted) original stays admin-only: no file link in the preview',
+                  pv['pdf_url'] is None and pv['download_url'] is None, pv)
+            check('...and its file route is 404', client.get('/founder/v/%s/documents/%s' % (VID, enc.id)).status_code == 404)
+            check('another venture\'s document id is 404 here',
+                  client.get('/founder/v/%s/documents/NOPE00000' % VID).status_code == 404)
+            db.session.delete(tr); db.session.delete(enc); db.session.commit()
+
             print('\n6. Member access only')
             login(O_ID)
             check('a non-member gets 403 on the page', client.get('/founder/v/%s/intake' % VID).status_code == 403)
             check('a non-member gets 403 on the list', client.get('/api/founder/v/%s/artifacts' % VID).status_code == 403)
+            check('a non-member can\'t preview or open a document',
+                  client.get('/api/founder/v/%s/artifacts/%s/preview' % (VID, a1.id)).status_code == 403
+                  and client.get('/founder/v/%s/documents/%s' % (VID, a1.id)).status_code == 403)
             check('a non-member cannot upload', upload(VID, 'pitch_deck', make_pdf(PLAN_TEXT), 'd.pdf').status_code == 403)
             check('a non-member cannot pitch',
                   client.post('/api/founder/v/%s/pitch/start' % VID, json={}).status_code == 403)

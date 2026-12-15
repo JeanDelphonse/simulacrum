@@ -56,6 +56,56 @@
     if (lab) lab.firstChild.nodeValue = 'Replace';
     var del = row.querySelector('[data-del]');
     if (del) del.hidden = false;
+    var pv = row.querySelector('[data-preview]');
+    if (pv) { pv.setAttribute('data-preview', a.id); pv.hidden = false; }
+  }
+
+  /* ---------- preview: the PDF itself, or the text SimiSI extracted ---------- */
+  var pvDlg = $('fi-pv');
+  function pvShow(d, tab) {
+    var body = $('fi-pv-body');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pv-tab]'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-pv-tab') === tab ? 'true' : 'false'); });
+    if (tab === 'file' && d.pdf_url) {
+      body.innerHTML = '<iframe src="' + esc(d.pdf_url) + '#view=FitH" title="' + esc(d.label) + '"></iframe>';
+    } else if (d.text) {
+      body.innerHTML = '<pre class="fi-pv-text"></pre>';
+      body.firstChild.textContent = d.text;
+    } else {
+      body.innerHTML = '<p class="fi-pv-note">SimiSI could not read any text from this document.' +
+        (d.download_url ? ' Use Download to open the original.' : '') + '</p>';
+    }
+  }
+  if (pvDlg) {
+    var pvData = null;
+    $('fi-pv-close').addEventListener('click', function () { pvDlg.close(); });
+    pvDlg.addEventListener('close', function () { $('fi-pv-body').innerHTML = ''; pvData = null; });
+    pvDlg.addEventListener('click', function (e) { if (e.target === pvDlg) pvDlg.close(); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pv-tab]'), function (b) {
+      b.addEventListener('click', function () { if (pvData) pvShow(pvData, b.getAttribute('data-pv-tab')); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('[data-preview]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-preview'); if (!id) return;
+        var msg = btn.closest('.fi-doc').querySelector('[data-msg]');
+        btn.disabled = true;
+        api(BASE + '/artifacts/' + encodeURIComponent(id) + '/preview')
+          .then(function (d) {
+            pvData = d;
+            $('fi-pv-h').textContent = d.label;
+            $('fi-pv-meta').textContent = 'Version ' + d.version + ' · ' + (d.created_at || '').slice(0, 10) +
+              (d.filename && d.download_url ? ' · ' + d.filename : '');
+            $('fi-pv-tabs').hidden = !(d.pdf_url && d.text);
+            var dl = $('fi-pv-dl');
+            dl.hidden = !d.download_url; if (d.download_url) dl.href = d.download_url;
+            pvShow(d, d.pdf_url ? 'file' : 'text');
+            if (pvDlg.showModal) pvDlg.showModal(); else pvDlg.setAttribute('open', '');
+            msg.textContent = '';
+          })
+          .catch(function (e) { msg.className = 'fi-msg err'; msg.textContent = e.message; })
+          .then(function () { btn.disabled = false; });
+      });
+    });
   }
   Array.prototype.forEach.call(root.querySelectorAll('[data-del]'), function (btn) {
     btn.addEventListener('click', function () {
@@ -70,6 +120,8 @@
           var lab = row.querySelector('.fi-up label');
           if (lab) lab.firstChild.nodeValue = 'Upload';
           btn.hidden = true;
+          var pv = row.querySelector('[data-preview]');
+          if (pv) { pv.hidden = true; pv.setAttribute('data-preview', ''); }
           msg.className = 'fi-msg ok'; msg.textContent = d.message;
         })
         .catch(function (e) { msg.className = 'fi-msg err'; msg.textContent = e.message; })
