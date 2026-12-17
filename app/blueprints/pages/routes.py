@@ -391,7 +391,20 @@ def index():
                            testimonials=data['testimonials'],
                            pricing=site_context.pricing_context(),
                            partner_pct=_partner_commission_pct(),
+                           member_plan_url=_member_plan_url(),
                            playbook_url=current_app.config['PLAYBOOK_URL'])
+
+
+def _member_plan_url():
+    """Where a signed-in member's "See my plan" goes: their most recent resume
+    (/resumes/<id>, where a simulation starts), or /resumes to upload one.
+    None for visitors (they go to sign-up)."""
+    if not current_user.is_authenticated:
+        return None
+    from app.models.resume import Resume
+    latest = (Resume.query.filter_by(user_id=current_user.id)
+              .order_by(Resume.created_at.desc(), Resume.id.desc()).first())
+    return url_for('pages.resume_detail', resume_id=latest.id) if latest else url_for('pages.resumes_view')
 
 
 def _partner_commission_pct() -> str:

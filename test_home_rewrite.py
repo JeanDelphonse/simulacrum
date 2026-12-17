@@ -209,8 +209,26 @@ def main():
             s['_user_id'], s['_fresh'] = u.id, True
         page = client.get('/').get_data(as_text=True)
         plan_hrefs = re.findall(r'<a class="btn[^"]*" href="([^"]+)">See my plan</a>', page)
-        check('members: "See my plan" goes where the dashboard\'s "+ New Simulation" goes (/resumes)',
+        check('members without a resume: "See my plan" goes to /resumes to upload one',
               plan_hrefs and set(plan_hrefs) == {'/resumes'}, plan_hrefs)
+        from app.models.resume import Resume
+        from datetime import timedelta
+        old_r = Resume(user_id=u.id, label='Old resume', source='upload', created_at=datetime.utcnow() - timedelta(days=9))
+        new_r = Resume(user_id=u.id, label='New resume', source='upload', created_at=datetime.utcnow())
+        other = User(id=generate_id(), email='other@example.com', full_name='Other Person', password_hash='x',
+                     email_verified=True)
+        db.session.add_all([old_r, new_r, other])
+        db.session.flush()
+        db.session.add(Resume(user_id=other.id, label='Someone else', source='upload',
+                              created_at=datetime.utcnow() + timedelta(days=1)))
+        db.session.commit()
+        page = client.get('/').get_data(as_text=True)
+        plan_hrefs = re.findall(r'<a class="btn[^"]*" href="([^"]+)">See my plan</a>', page)
+        check('members with resumes: every "See my plan" goes to their most recent one (/resumes/<id>)',
+              plan_hrefs and set(plan_hrefs) == {'/resumes/%s' % new_r.id}, plan_hrefs)
+        check('...the section bar button too', 'href="/resumes/%s">See my plan' % new_r.id in
+              re.findall(r'class="ss-subnav".*?</nav>', page, re.S)[0])
+        check('...and the link opens their resume page', client.get('/resumes/%s' % new_r.id).status_code == 200)
         check('members: no sign-up link; the dashboard instead', 'Start with a free bio page' not in page
               and 'Go to your dashboard' in page)
         with client.session_transaction() as s:

@@ -39,8 +39,9 @@
 {% import 'partials/_mascot_svg.html' as mascot_ui %}
 {% set register = url_for('pages.register_page') %}
 {# "See my plan": visitors sign up (the onboarding wizard walks them to the
-   resume upload); members go where the dashboard's "+ New Simulation" goes. #}
-{% set plan_url = url_for('pages.resumes_view') if current_user.is_authenticated else register %}
+   resume upload); members go to their most recent resume, /resumes/<id>, or
+   to /resumes when they have none yet (pages.routes._member_plan_url). #}
+{% set plan_url = (member_plan_url or url_for('pages.resumes_view')) if current_user.is_authenticated else register %}
 {% set member = current_user.is_authenticated %}
 
 <!-- ON THIS PAGE: section links, pinned under the main menu (like /transition-package) -->
