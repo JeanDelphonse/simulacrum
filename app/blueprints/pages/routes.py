@@ -424,7 +424,8 @@ def methodology_page():
     sample plan). A first version: the layers, their agents and why they run in
     order, from agents.json."""
     from app.services import site_context
-    return render_template('marketing/methodology.html', site_layers=site_context.site_layers())
+    return render_template('marketing/methodology.html', site_layers=site_context.site_layers(),
+                           member_plan_url=_member_plan_url())
 
 
 def _guide_enabled_for_current_user() -> bool:

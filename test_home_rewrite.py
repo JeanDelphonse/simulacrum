@@ -229,6 +229,10 @@ def main():
         check('...the section bar button too', 'href="/resumes/%s">See my plan' % new_r.id in
               re.findall(r'class="ss-subnav".*?</nav>', page, re.S)[0])
         check('...and the link opens their resume page', client.get('/resumes/%s' % new_r.id).status_code == 200)
+        mp = client.get('/methodology').get_data(as_text=True)
+        mhrefs = re.findall(r'<a class="btn[^"]*" href="([^"]+)">See my plan</a>', mp)
+        check('/methodology: members\' "See my plan" (bar and page) goes to the latest resume too',
+              len(mhrefs) == 2 and set(mhrefs) == {'/resumes/%s' % new_r.id}, mhrefs)
         check('members: no sign-up link; the dashboard instead', 'Start with a free bio page' not in page
               and 'Go to your dashboard' in page)
         with client.session_transaction() as s:

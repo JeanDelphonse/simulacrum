@@ -14,7 +14,8 @@
 
 {% block content %}
 {% set L = site_layers.layers %}
-{% set plan_url = url_for('pages.resumes_view') if current_user.is_authenticated else url_for('pages.register_page') %}
+{# Same target as the home page: a member's latest resume, /resumes without one, sign-up for visitors. #}
+{% set plan_url = (member_plan_url or url_for('pages.resumes_view')) if current_user.is_authenticated else url_for('pages.register_page') %}
 <div class="ss-has-subnav">
 {# On this page: the shared section bar (partials/_page_subnav.html), as on the home page. #}
 {% import 'partials/_page_subnav.html' as subnav_ui %}
