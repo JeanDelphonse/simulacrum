@@ -226,6 +226,11 @@ def main():
         names = re.search(r'window.LAYER_NAMES = (\[.*?\]);', m)
         check('...with the layer names from agents.json', names is not None and 'Active Income' in names.group(1)
               and names.group(1).count('"') == 10, names.group(1) if names else None)
+        bar = re.findall(r'class="ss-subnav".*?</nav>', m, re.S)
+        check('/methodology has the section bar: Sample simulation, The layers, Why in order, Ranges, not promises',
+              bar and re.findall(r'href="#([\w-]+)"', bar[0]) == ['chart', 'model', 'order', 'ranges']
+              and all('id="%s"' % a in m for a in ('chart', 'model', 'order', 'ranges'))
+              and 'href="/register">See my plan' in bar[0] and 'class="ss-has-subnav"' in m)
         check('the chart script is on /methodology only, not the home page',
               'layer_chart.js' not in client.get('/').get_data(as_text=True))
         p = text_of(client.get('/partners').get_data(as_text=True))

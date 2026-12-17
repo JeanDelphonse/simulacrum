@@ -14,6 +14,11 @@
 
 {% block content %}
 {% set L = site_layers.layers %}
+{% set plan_url = url_for('pages.resumes_view') if current_user.is_authenticated else url_for('pages.register_page') %}
+<div class="ss-has-subnav">
+{# On this page: the shared section bar (partials/_page_subnav.html), as on the home page. #}
+{% import 'partials/_page_subnav.html' as subnav_ui %}
+{{ subnav_ui.subnav([('chart', 'Sample simulation'), ('model', 'The layers'), ('order', 'Why in order'), ('ranges', 'Ranges, not promises')], plan_url, 'See my plan') }}
 <header class="hero" id="top"><div class="wrap">
   <p class="hp-eyebrow">Methodology</p>
   <h1>The SimiSI five-layer model</h1>
@@ -57,16 +62,17 @@
     </details>
     {% endfor %}
   </div>
-  <div class="why">
+  <div class="why" id="order">
     <h3>Why the layers run in order</h3>
     <p>You can't productize expertise you haven't learned to sell one-to-one, or invest money the first four layers haven't earned yet. SimiSI works through the layers in order, and a Bayesian orchestrator decides which agent should act next based on your results so far.</p>
   </div>
-  <div class="why">
+  <div class="why" id="ranges">
     <h3>Ranges, not promises</h3>
     <p>Every projected income figure is a range with a confidence level and the source it's anchored to. {{ legal('estimate_label') }}. Not financial, legal or tax advice.</p>
   </div>
-  <div class="ctas"><a class="btn primary" href="{{ url_for('pages.resumes_view') if current_user.is_authenticated else url_for('pages.register_page') }}">See my plan</a><a class="btn" href="{{ url_for('pages.index') }}">Back to the home page</a></div>
+  <div class="ctas"><a class="btn primary" href="{{ plan_url }}">See my plan</a><a class="btn" href="{{ url_for('pages.index') }}">Back to the home page</a></div>
 </div></section>
+</div>
 {% endblock %}
 
 {% block footer %}{% include 'partials/_footer_public.html' %}{% endblock %}
