@@ -252,8 +252,8 @@ def main():
         check('a results testimonial carries the typical-results disclosure',
               'It booked me two new clients.' in home and legal_text.get('typical_results') in home)
         check('a review that is not approved never shows', 'PENDING REVIEW TEXT' not in home)
-        check('sample runs and Playbook case studies are labelled illustrative',
-              home.count(legal_text.get('illustrative_label').replace("'", '&#39;')) >= 2)
+        check('the sample plan is labelled illustrative (homepage rewrite)',
+              home.count(legal_text.get('illustrative_label').replace("'", '&#39;')) >= 1)
         for s_url in ('/samples/maya', '/samples/marcus'):
             body = client.get(s_url).get_data(as_text=True)
             check('%s is labelled an illustrative case study' % s_url,

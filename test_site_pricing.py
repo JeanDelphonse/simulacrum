@@ -51,8 +51,10 @@ def main():
         print('\n1. Template source has no hardcoded price')
         src = open(os.path.join(ROOT, 'app', 'templates', 'landing.html'), encoding='utf-8').read()
         body_src = re.sub(r'(?is)<(style|script)\b.*?</\1>', ' ', src)
-        literals = [m for m in re.findall(r'\$\d[\d,]*(?:\.\d+)?', body_src) if m != '$0']
-        check('no dollar literal in landing.html other than the free tier\'s $0', not literals, literals)
+        # The homepage rewrite's example ranges ("$4K–$9K", labelled Example) are not prices.
+        literals = [m.group(0) for m in re.finditer(r'\$\d[\d,]*(?:\.\d+)?', body_src)
+                    if m.group(0) != '$0' and body_src[m.end():m.end() + 1] != 'K']
+        check('no price literal in landing.html (only the labelled $xK example ranges)', not literals, literals)
         check('the old base-price-only variable is gone', 'sim_price_usd' not in src and 'sim_pricing' not in src)
 
         print('\n2. Base price, no discount')
@@ -64,7 +66,7 @@ def main():
         check('checkout quotes $167', api['amount_usd'] == '$167', api)
         check('pricing card shows the checkout price', '$167' in text and 'line-through' not in page.split('id="pricing"')[1][:200])
         check('no strikethrough or launch label without a discount', '% launch pricing' not in text)
-        check('FAQ quotes the same price', 'You pay $167 once' in text)
+        check('FAQ quotes the same price', 'one-time payment of $167' in text)
 
         print('\n3. 50% launch discount on (admin)')
         admin = User(id=generate_id(), email='a@x.com', full_name='A', password_hash='x', is_admin=True,
@@ -85,8 +87,8 @@ def main():
               and '<span class="price-current">$83.50</span>' in pricing_html)
         check('card labels it "50% launch pricing"', '50% launch pricing' in text_of(pricing_html))
         check('FAQ quotes original and current from the same source (the old bug)',
-              'normally $167; with 50% launch pricing you pay $83.50 once' in text)
-        check('FAQ no longer says "$167 once"', 'You pay $167 once' not in text)
+              'normally $167, now $83.50' in text)
+        check('FAQ doesn\'t quote the undiscounted price alone', 'one-time payment of $167' not in text)
         SimulationDiscount.query.update({'label': 'Founders'})
         db.session.commit()
         check('an admin label replaces the default label',
@@ -113,43 +115,30 @@ def main():
         text = text_of(page)
         check('no "6 layers" / "six layers" anywhere on the page',
               not re.search(r'\b(6|six)\s+(income\s+)?layers\b', text, re.I))
-        check('FAQ says five income layers', 'across 5 income layers' in text)
-        check('the layer stack renders five rows', page.count('<details class="layer"') == 5)
+        # The homepage rewrite moved the layer stack to /methodology.
+        mtext_html = client.get('/methodology').get_data(as_text=True)
+        mtext = text_of(mtext_html)
+        check('/methodology says five layers and renders five rows',
+              '5 layers of income' in mtext and mtext_html.count('<details class="layer"') == 5)
         for name in ('Active Income', 'Leveraged Income', 'Productized Income',
                      'Recurring Income', 'Wealth Deployment'):
-            check('ladder shows %s' % name, name in text)
+            check('the methodology ladder shows %s' % name, name in mtext)
+        check('the home page links the methodology', 'href="/methodology"' in page)
 
-        print('\n6. Positioning sections A-H')
-        # The hero's agents sentence gave way to the onboarding video (b29882c); the
-        # page still says what the agents do, with the channel limit, in the search
-        # description and in the "Agents act on it" step.
+        print('\n6. Positioning (homepage rewrite)')
         desc = re.search(r'<meta name="description" content="([^"]*)"', page)
-        check('A: the page says what the agents do, honestly (description and how-it-works)',
-              desc is not None and 'agents do the work' in desc.group(1)
-              and 'on the channels you allow' in desc.group(1)
-              and 'Agents act on it' in text and 'On the channels you allow' in text,
+        check('A: the description says what SimiSI does and who it is for',
+              desc is not None and 'after a layoff' in desc.group(1) and 'AI helps you take it' in desc.group(1),
               desc.group(1) if desc else None)
         how_html = page.split('id="how"')[1].split('</section>')[0]
-        how = text_of(how_html)
-        check('B: five how-it-works steps, generate then act',
-              all(t in how for t in ('Agents build the work', 'Agents act on it',
-                                     'Decide with foresight')) and how_html.count('<li><h3>') == 5)
-        act_html = page.split('id="act"')[1].split('</section>')[0]
-        check('C: "Agents that do the work" section with a 4-step loop',
-              'Agents that do the work, with you in charge' in text
-              and act_html.split('id="loopList"')[1].split('</ol>')[0].count('<li') == 4)
-        for card in ('Agents that act, not just advise', 'You decide what runs', 'Works through your tools'):
-            check('E: card "%s"' % card, card in text)
-        check('D: control pillar next to Calibrated / Validated',
-              all(t in text for t in ("You're always in control", 'Calibrated', 'Validated',
-                                      'Never touches your money')))
-        check('F: integrations section hidden by default',
-              'id="integrations"' not in page and 'href="#integrations"' not in page)
+        check('B: three how-it-works steps, upload / plan / first step with help',
+              how_html.count('<li><h3>') == 3 and all(t in text_of(how_html) for t in (
+                  'Upload your resume', 'See your plan', 'Take the first step, with help')))
+        check('C: the trust section says who is in charge', 'You stay in charge' in text
+              and 'Your money never moves.' in text)
+        check('F: no integrations section on the home page', 'id="integrations"' not in page)
         PlatformSetting.set('site_integrations_section', 'on')
         db.session.commit()
-        anon_on = client.get('/').get_data(as_text=True)
-        check('F: visitors never see it, even with the setting on',
-              'id="integrations"' not in anon_on and 'href="#integrations"' not in anon_on)
         member = app.test_client()
         with member.session_transaction() as sess:
             sess['_user_id'] = admin.id
@@ -158,29 +147,20 @@ def main():
         _g.pop('_login_user', None)
         shown = member.get('/').get_data(as_text=True)
         _g.pop('_login_user', None)
-        intg = shown.split('id="integrations"')[1].split('</section>')[0] if 'id="integrations"' in shown else ''
-        check('F: setting site_integrations_section=on shows it to signed-in members, listing what each unlocks',
-              'Connect your tools; your agents work through them.' in text_of(shown)
-              and all(n in intg for n in ('Apollo', 'ConvertKit', 'Cal.com', 'Stripe', 'Kajabi', 'PandaDoc'))
-              and 'href="#integrations"' in shown)
-        check('F: not-yet-live integrations are marked rolling out',
-              intg.count('Rolling out') == 2 and 'never places trades' in intg)
+        check('F: ...not even for members with site_integrations_section on', 'id="integrations"' not in shown)
         PlatformSetting.set('site_integrations_section', 'off')
         db.session.commit()
-        check('F: FAQ asks what each integration unlocks',
-              'What does each integration unlock?' in text and 'Do I need all nine' not in text)
-        check('G: value line', 'Not 49 documents. 49 agents that act.' in text)
-        for q in ('Will SimiSI email people without my permission?', 'Does it use my own email account?',
-                  'Can agents move my money?', 'What if an agent makes a mistake?'):
-            check('H: FAQ "%s"' % q, q in text)
+        check('G: no agent-count headline', '49 agents' not in text and '49 AI agents' not in text)
+        check('H: FAQ "Will SimiSI email people without my permission?"',
+              'Will SimiSI email people without my permission?' in text)
 
         print('\n7. Copy honesty (Rule 4)')
         for claim in ('never ours', 'nothing goes out without your okay', 'books the calls',
                       'approval at every step', 'from your own account'):
             check('does not claim "%s"' % claim, claim.lower() not in text.lower())
         check('brand email preserved', 'simi@simisi.io' in page)
-        check('checkout entry points still linked', page.count('Run your simulation') >= 1
-              and '/register' in page)
+        check('checkout entry points still linked', page.count('>See my plan</a>') >= 4
+              and 'href="/register"' in page)
 
         print('\n8. Careers posting')
         jobs = open(os.path.join(ROOT, 'config', 'jobs.json'), encoding='utf-8').read()

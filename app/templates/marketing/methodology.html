@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{# /methodology: the five-layer model behind every SimiSI plan. Linked from the
+   home page's sample plan ("Built on the SimiSI five-layer model"). A first
+   version (homepage rewrite, Dec 2026): the model section that used to sit on
+   the home page, with layers, lenses and agents live from agents.json via
+   site_context.site_layers(). Uses the home page styles (css/home.css). #}
+{% block full_title %}The SimiSI five-layer model | SimiSI{% endblock %}
+{% block body_class %}home{% endblock %}
+{% block head %}
+  <meta name="description" content="How SimiSI plans your next 24 months: five layers of income, from consulting to investing what you earn, each with its own agents and its own way of deciding what to do next.">
+  <link rel="canonical" href="https://simisi.io/methodology">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}?v=20261217">
+{% endblock %}
+
+{% block content %}
+{% set L = site_layers.layers %}
+<header class="hero" id="top"><div class="wrap">
+  <p class="hp-eyebrow">Methodology</p>
+  <h1>The SimiSI five-layer model</h1>
+  <p class="lede">A career isn't a ladder. It's a stack. One resume feeds {{ site_layers.count }} layers of income, from selling your expertise one-to-one to investing what you earn. Every plan SimiSI builds works through them in order.</p>
+</div></header>
+
+<section id="model"><div class="wrap">
+  <div class="sec-head">
+    <h2>The layers</h2>
+    <p>Each layer has its own agents and its own way of deciding what to do next. Open a layer to see its agents.</p>
+  </div>
+  <div class="stack">
+    {% for layer in L %}
+    <details class="layer" style="--c:var(--l{{ layer.n }})">
+      <summary><span class="sw"></span><span class="num">Layer {{ layer.n }}</span><span class="nm">{{ layer.name }}<small>Decision lens: {{ layer.lens }}</small></span><span class="man">{{ layer.tag }}.</span><span class="ct">{{ layer.agents }} agents</span><span class="tg" aria-hidden="true"></span></summary>
+      <div class="agents">
+        <ul>{% for a in layer.agent_names[:7] %}<li>{{ a }}</li>{% endfor %}{% if layer.agents > 7 %}<li class="more">and {{ layer.agents - 7 }} more</li>{% endif %}</ul>
+        {% if layer.n == 5 %}<p class="adv">{{ legal('l5_note_short') }}</p>{% endif %}
+      </div>
+    </details>
+    {% endfor %}
+  </div>
+  <div class="why">
+    <h3>Why the layers run in order</h3>
+    <p>You can't productize expertise you haven't learned to sell one-to-one, or invest money the first four layers haven't earned yet. SimiSI works through the layers in order, and a Bayesian orchestrator decides which agent should act next based on your results so far.</p>
+  </div>
+  <div class="why">
+    <h3>Ranges, not promises</h3>
+    <p>Every projected income figure is a range with a confidence level and the source it's anchored to. {{ legal('estimate_label') }}. Not financial, legal or tax advice.</p>
+  </div>
+  <div class="ctas"><a class="btn primary" href="{{ url_for('pages.resumes_view') if current_user.is_authenticated else url_for('pages.register_page') }}">See my plan</a><a class="btn" href="{{ url_for('pages.index') }}">Back to the home page</a></div>
+</div></section>
+{% endblock %}
+
+{% block footer %}{% include 'partials/_footer_public.html' %}{% endblock %}

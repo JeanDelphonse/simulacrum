@@ -51,6 +51,14 @@
     <priority>0.4</priority>
   </url>
 
+  <!-- The five-layer model behind every plan (home page "Built on the SimiSI five-layer model") -->
+  <url>
+    <loc>https://simisi.io/methodology</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+
   <!-- Employers: the Transition Package (PRD-SIM-TRANS-001) -->
   <url>
     <loc>https://simisi.io/transition-package</loc>

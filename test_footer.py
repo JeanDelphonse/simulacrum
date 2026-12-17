@@ -203,6 +203,7 @@ def main():
         'blog/post.html',
         'corporate/invite.html',
         'marketing/transition_package.html',
+        'marketing/methodology.html',
         'founder/intro.html',
         'founder/intake.html',
         'startup/directory.html',

@@ -785,10 +785,9 @@ def sale(ctx):
     from app.blueprints.pages.routes import _get_recent_startups
     pg.show_in_directory = True                     # the buyer opts back in to the directory
     db.session.commit()
-    home = ctx.client.get('/').get_data(as_text=True)
-    check('after sale and republish: the bought venture shows in "Startups on SimiSI" (home and /founder)',
+    check('after sale and republish: the bought venture shows in "Startups on SimiSI" (/founder; the home '
+          'page dropped the strip in the Dec 2026 rewrite)',
           any(s_['slug'] == pg.slug for s_ in _get_recent_startups())
-          and '/startup/%s"' % pg.slug in home
           and '/startup/%s"' % pg.slug in ctx.client.get('/founder').get_data(as_text=True))
     check('personal data never transferred (sign-ups stay with SimiSI, unlinked from the venture)',
           not hasattr(__import__('app.models.sdva', fromlist=['SdvaTestEvent']).SdvaTestEvent, 'venture_id'))

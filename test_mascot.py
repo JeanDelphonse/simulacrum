@@ -93,8 +93,8 @@ def main():
               and '<span class="shadow"></span>' in first)
         check('…on the home page only', 'mascot-bg' not in client.get('/login').get_data(as_text=True)
               and 'mascot-bg' not in client.get('/careers').get_data(as_text=True))
-        check('the slogan is unchanged',
-              'See the five ways your career becomes wealth before you live any of them.' in home)
+        check('the headline is the homepage rewrite\'s',
+              'Your next 24 months, mapped out before you live them.' in home)
 
     print('\n{} passed, {} failed'.format(len(PASS), len(FAIL)))
     if FAIL:

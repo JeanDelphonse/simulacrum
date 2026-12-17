@@ -72,8 +72,9 @@ def main():
         check('signed-out visitors still never see it', 'id="integrations"' not in home and 'href="#integrations"' not in home)
         as_user(member, 'MEMBRTG01')
         home = member.get('/').get_data(as_text=True)
-        check('signed-in members see it at once, with the FAQ link',
-              'id="integrations"' in home and 'href="#integrations"' in home)
+        # The homepage rewrite (Dec 2026) took the integrations section off the
+        # home page, so the switch no longer shows anything there.
+        check('members don\'t get it on the rewritten home page either', 'id="integrations"' not in home)
         t = toggle_html()
         check('the switch now reads on', t is not None and 'checked' in t.split('onchange')[0], t)
         check('the change is in the audit log', AuditLog.query.filter_by(action='setting_updated').count() >= 1)

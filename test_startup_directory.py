@@ -194,24 +194,14 @@ def main():
         db.session.add(BioPage(user_id=COF, slug='cora', status='published'))
         db.session.commit()
         home = client.get('/').get_data(as_text=True)
-        check('the home page has a "Startups on SimiSI" section', 'id="startups"' in home and 'Startups on SimiSI' in home)
-        check('... with a "Browse all startups" link to /startups', 'href="/startups">Browse all startups</a>' in home)
-        check('... listing the opted-in startups with links to their pages',
-              'Tinyledger' in home and 'href="/startup/%s"' % idea_p.slug in home and 'Idea · View page' in home)
-        check('... and not the ones that are unpublished or not listed', 'Draftly' not in home and 'Heldname' not in home
-              and 'Dockwise' not in home and 'Quietpre' not in home)
-        check('... placed after the bio section, before sample simulations', 'id="people"' in home
-              and home.index('id="bio"') < home.index('id="startups"') < home.index('id="sims"'))
-        check('People on SimiSI comes first, right above the model', home.index('id="people"') < home.index('id="model"')
-              and home.index('id="people"') < home.index('id="how"') and 'id="people" class="tint"' in home)
+        # The homepage rewrite (Dec 2026) took the startups strip off the home page;
+        # /founder and /startups keep it.
+        check('the home page no longer carries the startups strip', 'id="startups"' not in home
+              and 'Startups on SimiSI' not in home and 'Tinyledger' not in home)
         import re as _re
         secs = _re.findall(r'<section id="([\w-]+)"( class="tint")?>', home)
         check('section backgrounds alternate, starting tinted after the hero',
-              all(bool(t) == (i % 2 == 0) for i, (_, t) in enumerate(secs)) and len(secs) >= 10, secs)
-        i = home.find('<nav class="ss-subnav"')
-        bar = home[i:home.find('</nav>', i)]
-        check('the home section bar follows the new order: People, The model, How it works, Pricing, FAQ',
-              _re.findall(r'href="#([\w-]+)"', bar) == ['people', 'model', 'how', 'pricing', 'faq'], bar[:300])
+              all(bool(t) == (i % 2 == 0) for i, (_, t) in enumerate(secs)) and len(secs) >= 6, secs)
         fpage = client.get('/founder').get_data(as_text=True)
         check('/founder shows "Startups on SimiSI" with a Browse all startups link',
               'id="startups"' in fpage and 'Startups on SimiSI' in fpage and 'href="/startups"' in fpage
@@ -221,7 +211,6 @@ def main():
         db.session.commit()
         smap = client.get('/sitemap.xml').get_data(as_text=True)
         check('... and not when none is', '/startups</loc>' not in smap)
-        check('the home page hides the section when no startup is listed', 'id="startups"' not in client.get('/').get_data(as_text=True))
         check('/founder hides it too when no startup is listed', 'id="startups"' not in client.get('/founder').get_data(as_text=True))
         check('the empty directory explains how founders get listed',
               'Founders choose whether to appear here' in client.get('/startups').get_data(as_text=True))

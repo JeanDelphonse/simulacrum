@@ -389,16 +389,29 @@ def index():
     data = _get_landing_data()
     return render_template('landing.html',
                            testimonials=data['testimonials'],
-                           trust_stats=data['trust_stats'],
                            pricing=site_context.pricing_context(),
-                           site_layers=site_context.site_layers(),
-                           integrations=site_context.integration_unlocks(),
-                           show_integrations=site_context.show_integrations(current_user),
-                           recent_bio_pages=_get_recent_bio_pages(),
-                           recent_startups=_get_recent_startups(),
-                           hero_cards=_get_hero_cards(),
-                           playbook_url=current_app.config['PLAYBOOK_URL'],
-                           guide_enabled=_guide_enabled_for_current_user())
+                           partner_pct=_partner_commission_pct(),
+                           playbook_url=current_app.config['PLAYBOOK_URL'])
+
+
+def _partner_commission_pct() -> str:
+    """The default partner share (Admin: partner_commission_rate) as a
+    percentage for marketing copy, e.g. '20' or '12.5'."""
+    from app.models.platform_settings import PlatformSetting
+    try:
+        pct = float(PlatformSetting.get('partner_commission_rate', '0.20')) * 100
+    except (TypeError, ValueError):
+        pct = 20.0
+    return ('%.1f' % pct).rstrip('0').rstrip('.')
+
+
+@pages_bp.route('/methodology')
+def methodology_page():
+    """The five-layer model behind every plan (linked from the home page's
+    sample plan). A first version: the layers, their agents and why they run in
+    order, from agents.json."""
+    from app.services import site_context
+    return render_template('marketing/methodology.html', site_layers=site_context.site_layers())
 
 
 def _guide_enabled_for_current_user() -> bool:
