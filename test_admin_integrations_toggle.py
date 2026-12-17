@@ -1,4 +1,7 @@
-"""Admin switch for the home-page integrations section (site_integrations_section).
+"""The home-page integrations section and its Admin switch
+(site_integrations_section) are gone: the Dec 2026 homepage rewrite removed the
+section, then the switch that controlled it was removed from Admin. This keeps
+them from coming back half-wired.
 
     python test_admin_integrations_toggle.py
 """
@@ -13,6 +16,7 @@ os.environ.setdefault('SECRET_KEY', 'test-only')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 PASS, FAIL = [], []
+ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
 def check(label, condition, detail=''):
@@ -30,8 +34,8 @@ def main():
         from app import models as _models  # noqa: F401
         db.create_all()
         from app.models.user import User
-        from app.models.audit_log import AuditLog
         from app.models.platform_settings import PlatformSetting
+        from app.services import site_context
         for uid, admin in (('ADMINTG01', True), ('MEMBRTG01', False)):
             db.session.add(User(id=uid, email='%s@t.local' % uid.lower(), full_name='T ' + uid, password_hash='x',
                                 email_verified=True, is_admin=admin, onboarding_completed_at=datetime.utcnow()))
@@ -45,57 +49,42 @@ def main():
 
         admin, member, anon = app.test_client(), app.test_client(), app.test_client()
         as_user(admin, 'ADMINTG01')
-
-        def toggle_html():
-            g.pop('_login_user', None)
-            page = admin.get('/admin').get_data(as_text=True)
-            return page.split('id="siteIntegrationsToggle"')[1].split('>')[0] if 'id="siteIntegrationsToggle"' in page else None
+        as_user(member, 'MEMBRTG01')
 
         print('\nAdmin -> Platform Settings')
-        t = toggle_html()
-        check('the switch is on the main Admin page', t is not None)
-        check('it starts off, like the home page', t is not None and 'checked' not in t.split('onchange')[0], t)
-        check('it writes site_integrations_section on/off',
-              t is not None and "updateSetting('site_integrations_section', this.checked ? 'on' : 'off')" in t, t)
         g.pop('_login_user', None)
-        home = anon.get('/').get_data(as_text=True)
-        check('home page: section hidden while off', 'id="integrations"' not in home)
-        g.pop('_login_user', None)
-        check('the Admin text says members only', 'to signed-in members only' in admin.get('/admin').get_data(as_text=True))
+        r = admin.get('/admin')
+        page = r.get_data(as_text=True)
+        check('the main Admin page still renders', r.status_code == 200, r.status_code)
+        check('the "Show integrations on the home page" switch is gone',
+              'siteIntegrationsToggle' not in page and 'site_integrations_section' not in page
+              and 'Show integrations on the home page' not in page)
+        check('the other platform switches stay (LinkedIn, simulation price)',
+              'linkedinToggle' in page and 'simPriceInput' in page)
 
-        print('\nSwitching it')
-        g.pop('_login_user', None)
-        r = admin.put('/api/admin/settings/site_integrations_section', json={'value': 'on'})
-        check('an admin can turn it on', r.status_code == 200, r.status_code)
-        g.pop('_login_user', None)
-        home = anon.get('/').get_data(as_text=True)
-        check('signed-out visitors still never see it', 'id="integrations"' not in home and 'href="#integrations"' not in home)
-        as_user(member, 'MEMBRTG01')
-        home = member.get('/').get_data(as_text=True)
-        # The homepage rewrite (Dec 2026) took the integrations section off the
-        # home page, so the switch no longer shows anything there.
-        check('members don\'t get it on the rewritten home page either', 'id="integrations"' not in home)
-        t = toggle_html()
-        check('the switch now reads on', t is not None and 'checked' in t.split('onchange')[0], t)
-        check('the change is in the audit log', AuditLog.query.filter_by(action='setting_updated').count() >= 1)
-        g.pop('_login_user', None)
-        admin.put('/api/admin/settings/site_integrations_section', json={'value': 'off'})
-        g.pop('_login_user', None)
-        home = member.get('/').get_data(as_text=True)
-        check('turning it off hides it from members again', 'id="integrations"' not in home and 'href="#integrations"' not in home)
+        print('\nCode')
+        check('site_context no longer has the switch or the copy it showed',
+              not hasattr(site_context, 'show_integrations') and not hasattr(site_context, 'integration_unlocks'))
+        hits = []
+        for base in ('app',):
+            for dirpath, _dirs, files in os.walk(os.path.join(ROOT, base)):
+                for f in files:
+                    if f.endswith(('.py', '.html', '.js')):
+                        path = os.path.join(dirpath, f)
+                        if 'site_integrations_section' in open(path, encoding='utf-8', errors='ignore').read():
+                            hits.append(os.path.relpath(path, ROOT))
+        check('nothing in app/ reads site_integrations_section', not hits, hits)
 
-        print('\nOnly admins')
-        g.pop('_login_user', None)
-        r = member.put('/api/admin/settings/site_integrations_section', json={'value': 'on'})
-        check('a member cannot switch it', r.status_code in (401, 403)
-              and PlatformSetting.get('site_integrations_section') == 'off', r.status_code)
-        r = anon.put('/api/admin/settings/site_integrations_section', json={'value': 'on'})
-        check('a visitor cannot switch it', r.status_code in (302, 401, 403)
-              and PlatformSetting.get('site_integrations_section') == 'off', r.status_code)
+        print('\nHome page')
+        PlatformSetting.set('site_integrations_section', 'on')     # a stale row left in the database
+        db.session.commit()
+        for who, client in (('visitors', anon), ('members', member)):
+            g.pop('_login_user', None)
+            home = client.get('/').get_data(as_text=True)
+            check('%s never see an integrations section, even with a stale "on" row' % who,
+                  'id="integrations"' not in home and 'href="#integrations"' not in home)
 
     print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))
-    for label in FAIL:
-        print('  FAILED: ' + label)
     return 1 if FAIL else 0
 
 

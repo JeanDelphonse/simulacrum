@@ -220,6 +220,14 @@ def main():
         m = client.get('/methodology').get_data(as_text=True)
         check('/methodology shows the five layers from agents.json', 'The SimiSI five-layer model' in m
               and m.count('<details class="layer"') == 5 and 'Why the layers run in order' in m)
+        check('/methodology carries the five-layer chart (the old home hero), labelled illustrative',
+              'id="chart"' in m and '<svg id="svg"' in m and 'id="legend"' in m and 'js/layer_chart.js' in m
+              and 'Illustrative. In your simulation every figure is a range' in m)
+        names = re.search(r'window.LAYER_NAMES = (\[.*?\]);', m)
+        check('...with the layer names from agents.json', names is not None and 'Active Income' in names.group(1)
+              and names.group(1).count('"') == 10, names.group(1) if names else None)
+        check('the chart script is on /methodology only, not the home page',
+              'layer_chart.js' not in client.get('/').get_data(as_text=True))
         p = text_of(client.get('/partners').get_data(as_text=True))
         check('/partners: the one line under the headline',
               "SimiSI turns a client's resume into a 24-month income plan they can act on." in p)

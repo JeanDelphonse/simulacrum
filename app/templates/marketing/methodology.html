@@ -9,7 +9,7 @@
 {% block head %}
   <meta name="description" content="How SimiSI plans your next 24 months: five layers of income, from consulting to investing what you earn, each with its own agents and its own way of deciding what to do next.">
   <link rel="canonical" href="https://simisi.io/methodology">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}?v=20261217">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}?v=20261217c">
 {% endblock %}
 
 {% block content %}
@@ -19,6 +19,27 @@
   <h1>The SimiSI five-layer model</h1>
   <p class="lede">A career isn't a ladder. It's a stack. One resume feeds {{ site_layers.count }} layers of income, from selling your expertise one-to-one to investing what you earn. Every plan SimiSI builds works through them in order.</p>
 </div></header>
+
+{# The five-layer chart (js/layer_chart.js), the home page hero until the Dec 2026 rewrite. #}
+<section id="chart" class="tint"><div class="wrap">
+  <figure class="strata" aria-labelledby="chartCap">
+    <div class="strata-head">
+      <figcaption class="cap" id="chartCap"><b>A sample simulation.</b> Senior program manager, 12 years in enterprise data. Projected monthly income by layer, month 0 to 24.</figcaption>
+      <div class="legend" id="legend" role="group" aria-label="Show or hide layers"></div>
+    </div>
+    <div class="chart">
+      <div class="yax" id="yax" aria-hidden="true"></div>
+      <div class="plot" id="plot" tabindex="0" aria-label="Stacked income chart. Use the left and right arrow keys to read each month.">
+        <svg id="svg" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="cursor" id="cursor"></div>
+        <div class="tip" id="tip" role="status" aria-live="polite"></div>
+      </div>
+      <div class="labels" id="labels" aria-hidden="true"></div>
+    </div>
+    <div class="xax" aria-hidden="true"><span></span><div class="ticks"><span>Now</span><span>Month 6</span><span>Month 12</span><span>Month 18</span><span>Month 24</span></div><span></span></div>
+    <p class="strata-note">Illustrative. In your simulation every figure is a range, with its source and a confidence level.</p>
+  </figure>
+</div></section>
 
 <section id="model"><div class="wrap">
   <div class="sec-head">
@@ -49,3 +70,8 @@
 {% endblock %}
 
 {% block footer %}{% include 'partials/_footer_public.html' %}{% endblock %}
+
+{% block scripts %}
+<script>window.LAYER_NAMES = {{ site_layers.layers|map(attribute='name')|list|tojson }};</script>
+<script src="{{ url_for('static', filename='js/layer_chart.js', v='20261217') }}" defer></script>
+{% endblock %}

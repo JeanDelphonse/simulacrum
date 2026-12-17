@@ -137,19 +137,6 @@ def main():
         check('C: the trust section says who is in charge', 'You stay in charge' in text
               and 'Your money never moves.' in text)
         check('F: no integrations section on the home page', 'id="integrations"' not in page)
-        PlatformSetting.set('site_integrations_section', 'on')
-        db.session.commit()
-        member = app.test_client()
-        with member.session_transaction() as sess:
-            sess['_user_id'] = admin.id
-            sess['_fresh'] = True
-        from flask import g as _g
-        _g.pop('_login_user', None)
-        shown = member.get('/').get_data(as_text=True)
-        _g.pop('_login_user', None)
-        check('F: ...not even for members with site_integrations_section on', 'id="integrations"' not in shown)
-        PlatformSetting.set('site_integrations_section', 'off')
-        db.session.commit()
         check('G: no agent-count headline', '49 agents' not in text and '49 AI agents' not in text)
         check('H: FAQ "Will SimiSI email people without my permission?"',
               'Will SimiSI email people without my permission?' in text)

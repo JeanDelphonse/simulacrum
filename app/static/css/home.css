@@ -190,7 +190,7 @@
 .home .hp-hero h1{max-width:13em;}
 .home .hp-hero .lede{margin-top:20px;}
 .home .hp-tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:#FFF4DC;color:#7A5410;}
-.home .hp-card{margin:0;position:relative;z-index:6;background:#fff;border:1px solid var(--rule);border-radius:var(--r-ui);box-shadow:0 30px 60px -30px rgba(13,27,62,.35);padding:24px;display:grid;gap:18px;max-width:440px;justify-self:end;width:100%;}
+.home .hp-card{margin:0;position:relative;z-index:1;background:#fff;border:1px solid var(--rule);border-radius:var(--r-ui);box-shadow:0 30px 60px -30px rgba(13,27,62,.35);padding:24px;display:grid;gap:18px;max-width:440px;justify-self:end;width:100%;}
 .home .hp-card-top{display:flex;align-items:center;justify-content:space-between;gap:12px;}
 .home .hp-card-who{font-size:14px;color:var(--mute);}
 .home .hp-card-range{display:grid;gap:2px;padding-bottom:16px;border-bottom:1px solid var(--rule);}
@@ -275,9 +275,52 @@
 .home .close{padding-bottom:104px;}
 @media(max-width:900px){.home .close{padding:76px 0;}}
 .home .close .small .link{color:#fff;}
-/* The rewrite's hero has no gap between copy and visual: Simi sits behind the
-   plan card and peeks out above it, clear of the text (desktop and tablet). */
+/* The rewrite's hero has no gap between copy and visual: Simi sits over the
+   plan card, in front of it (owner, 2026-12-17), clear of the text (desktop and tablet). */
 @media(min-width:901px){
   .home .has-mascot-bg .mascot-bg{left:auto;top:28px;right:calc(max(32px,(100vw - 1180px) / 2) + 105px);}
 }
 .home .hero h1 + .lede{margin-top:18px;}
+
+/* Five-layer income chart (js/layer_chart.js): the home hero until the Dec 2026
+   rewrite, now on /methodology. */
+.home .strata{margin-top:48px;}
+.home .strata-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:18px;}
+.home .strata-head .cap{font-size:15px;color:var(--ink-2);max-width:34em;}
+.home .strata-head .cap b{color:var(--ink);font-weight:650;}
+.home .legend{display:flex;gap:6px;flex-wrap:wrap;}
+.home .legend button{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border:1px solid var(--rule);border-radius:999px;font-size:14px;font-weight:550;color:var(--ink);background:#fff;transition:opacity .15s,border-color .15s;}
+.home .legend button i{width:10px;height:10px;border-radius:3px;background:var(--c);}
+.home .legend button[aria-pressed="false"]{opacity:.45;}
+.home .legend button[aria-pressed="false"] i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--c);}
+.home .legend button:hover{border-color:var(--ink-2);}
+.home .chart{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 150px;}
+.home .chart .yax{position:relative;font-size:13px;color:var(--mute);}
+.home .chart .yax span{position:absolute;right:10px;transform:translateY(-50%);}
+.home .chart .plot{position:relative;height:clamp(220px,24vw,320px);outline:none;cursor:crosshair;}
+.home .chart svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible;}
+.home .chart .band{transition:opacity .25s;}
+.home .chart .grid line{stroke:var(--rule);stroke-width:1;vector-effect:non-scaling-stroke;}
+.home .chart .labels{position:relative;font-size:14px;}
+.home .chart .labels div{position:absolute;left:14px;transform:translateY(-50%);line-height:1.2;transition:opacity .25s;white-space:nowrap;}
+.home .chart .labels b{display:block;font-weight:650;}
+.home .chart .labels span{color:var(--mute);font-size:13px;}
+.home .xax{display:grid;grid-template-columns:44px minmax(0,1fr) 150px;font-size:13px;color:var(--mute);margin-top:8px;}
+.home .xax .ticks{display:flex;justify-content:space-between;}
+.home .cursor{position:absolute;top:0;bottom:0;width:0;border-left:1.5px solid var(--ink);pointer-events:none;opacity:0;transition:opacity .12s;}
+.home .tip{position:absolute;top:12px;min-width:210px;background:#fff;border:1px solid var(--rule);border-radius:10px;box-shadow:0 10px 30px -12px rgba(13,27,62,.35);padding:12px 14px;font-size:14px;pointer-events:none;opacity:0;transition:opacity .12s;}
+.home .tip h4{font-size:13px;font-weight:600;color:var(--mute);margin-bottom:6px;}
+.home .tip .row{display:flex;justify-content:space-between;gap:16px;}
+.home .tip .row i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:8px;background:var(--c);}
+.home .tip .tot{border-top:1px solid var(--rule);margin-top:6px;padding-top:6px;font-weight:650;}
+.home .plot.on .cursor,.home .plot.on .tip{opacity:1;}
+@keyframes home-grow{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.home .chart .band{animation:home-grow 1.1s cubic-bezier(.3,.7,.2,1) both;}
+.home .chart .labels div{animation:home-fade .5s ease both;}
+@keyframes home-fade{from{opacity:0}to{opacity:1}}
+.home .strata-note{font-size:14px;color:var(--mute);margin-top:14px;}
+@media(max-width:760px){
+  .home .chart,.home .xax{grid-template-columns:36px minmax(0,1fr) 0;}
+  .home .chart .labels{display:none;}
+}
+.home #chart .strata{margin-top:0;}
