@@ -130,8 +130,8 @@ def revoke_founder_payment(payment_intent_id: str, fully_refunded: bool = True) 
     locked. Commits."""
     from app.models.founder import FounderVenture
     from app.services import founder_ventures
-    if not payment_intent_id:
-        return False
+    if not payment_intent_id or payment_intent_id == founder_ventures.COMP_MARK:
+        return False                              # an admin comp is removed on the Ventures tab, not by Stripe
     v = FounderVenture.query.filter_by(payment_intent_id=payment_intent_id).first()
     if v is None:
         return False

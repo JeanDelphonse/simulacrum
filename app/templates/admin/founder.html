@@ -107,7 +107,7 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
       <h2>At a glance</h2>
       <div class="fa-grid">
         <div class="fa-stat"><b>{{ metrics.ventures }}</b><span>ventures</span></div>
-        <div class="fa-stat"><b>{{ metrics.paid }}</b><span>paid ({{ metrics.addon }} add-on)</span></div>
+        <div class="fa-stat"><b>{{ metrics.paid }}</b><span>paid ({{ metrics.addon }} add-on, {{ metrics.comped }} comped)</span></div>
         <div class="fa-stat"><b>${{ '{:,.2f}'.format(metrics.revenue_cents / 100) }}</b><span>collected</span></div>
         <div class="fa-stat"><b>{{ metrics.investors }}</b><span>investors in the directory</span></div>
         <div class="fa-stat"><b>{{ metrics.refunded }}</b><span>refunded (locked again)</span></div>
@@ -170,7 +170,12 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
           </div>
           <div class="fa-vcell" data-label="Progress">
             <div>{{ v.stage }} · rung {{ v.rung }}{% if v.rung_label %} ({{ v.rung_label }}){% endif %}</div>
-            <div>{% if v.paid_at %}Paid {{ v.paid_at }}{% if v.amount %} · {{ v.amount }} {{ v.track }}{% endif %}{% else %}<span class="fa-badge">unpaid</span>{% endif %}</div>
+            <div data-comp-cell>{% if v.comped %}<span class="fa-badge on">comped</span> {{ v.paid_at }}
+              <button class="btn sm btn-ghost" type="button" data-comp="remove" aria-label="Remove the comp for {{ v.name }}">Remove comp</button>
+              {% elif v.paid_at %}Paid {{ v.paid_at }}{% if v.amount %} · {{ v.amount }} {{ v.track }}{% endif %}
+              {% else %}<span class="fa-badge">unpaid</span>{% if v.owner %}
+              <button class="btn sm" type="button" data-comp="add" aria-label="Comp the Founder Track fee for {{ v.name }}">Comp the fee</button>{% endif %}{% endif %}
+              <span class="fa-msg" role="status"></span></div>
             <div>Evaluation: {% if v.evaluation %}<span class="fa-badge{{ ' on' if v.evaluation.status == 'done' else (' lock' if v.evaluation.status == 'failed' else '') }}">{{ v.evaluation.status }}</span> {{ v.evaluation.at }}{% else %}<span class="fa-note">not run</span>{% endif %}</div>
           </div>
           <div class="fa-vcell" data-label="Startup page">{% if v.page %}<span class="fa-badge{{ ' on' if v.page.status == 'published' }}">{{ v.page.status }}</span>{% if v.page.name_check != 'clear' %} <span class="fa-badge lock">name {{ v.page.name_check }}</span>{% endif %}{% if v.page.listed %} <span class="fa-badge on">in directory</span>{% endif %}
@@ -681,6 +686,27 @@ table.fa-t { width: 100%; border-collapse: collapse; font-size: 14px; }
     if (!confirm('Delete this investor from the directory?')) return;
     call('/api/admin/founder/investors/' + tr.dataset.investor, undefined, 'DELETE').then(function () { tr.remove(); })
       .catch(function (e) { alert(e.message); });
+  }; });
+
+  // Ventures: comp the Founder Track fee, or remove a comp
+  document.querySelectorAll('[data-comp]').forEach(function (b) { b.onclick = function () {
+    var row = b.closest('[data-venture]'), msg = b.parentNode.querySelector('.fa-msg');
+    var url = '/api/admin/founder/ventures/' + row.dataset.venture + '/comp', req;
+    if (b.dataset.comp === 'add') {
+      var reason = prompt('Comp the Founder Track fee for this venture. It unlocks the full report, team and plan at no charge.\n\nReason (kept in the audit log):');
+      if (reason === null) return;
+      req = call(url, { reason: reason });
+    } else {
+      if (!confirm('Remove the comp? The venture locks again until the founder pays.')) return;
+      req = call(url, undefined, 'DELETE');
+    }
+    b.disabled = true;
+    req.then(function (d) {
+      b.remove();
+      say(msg, d.comped ? 'Comped. The venture is unlocked.' : 'Comp removed. The venture is locked.');
+      var badge = row.querySelector('[data-comp-cell] .fa-badge');
+      if (badge) { badge.textContent = d.comped ? 'comped' : 'unpaid'; badge.classList.toggle('on', d.comped); }
+    }).catch(function (e) { b.disabled = false; say(msg, e.message, true); });
   }; });
 
   // Name checks

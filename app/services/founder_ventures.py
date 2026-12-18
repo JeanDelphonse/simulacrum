@@ -10,6 +10,7 @@ who isn't an active member.
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +95,53 @@ def is_paid(venture) -> bool:
         return True
     from app.services import paywall
     return bool(venture.owner_user_id) and not paywall.founder_on()
+
+
+# An admin comp (Admin -> Founder Track -> Ventures) unlocks a venture without
+# a payment. It is recorded on the venture itself, so no migration: paid_at set,
+# amount 0 and this marker in payment_intent_id, which no Stripe intent can
+# equal, so the refund webhook never matches it.
+COMP_MARK = 'comp'
+COMP_REASON_MAX = 300
+
+
+def is_comped(venture) -> bool:
+    return bool(venture is not None and venture.paid_at is not None and venture.payment_intent_id == COMP_MARK)
+
+
+def comp_venture(venture, admin_id: str, reason: str):
+    """Unlock an owned, unpaid venture without charging the fee. Commits."""
+    from app.extensions import db
+    reason = ' '.join(str(reason or '').split())
+    if len(reason) < 3:
+        raise VentureError('Give a reason for the comp (it goes in the audit log).')
+    if len(reason) > COMP_REASON_MAX:
+        raise VentureError('Keep the reason under %d characters.' % COMP_REASON_MAX)
+    if not venture.owner_user_id:
+        raise VentureError('This venture has no owner yet (a concierge case before acceptance). '
+                           'Comp it after the founder accepts.')
+    if venture.paid_at is not None:
+        raise VentureError('This venture is already unlocked.')
+    now = datetime.utcnow()
+    venture.paid_at, venture.payment_intent_id, venture.amount_cents = now, COMP_MARK, 0
+    venture.updated_at = now
+    log_event(venture.id, 'comped', 'Founder Track fee comped by admin %s: %s' % (admin_id, reason),
+              user_id=admin_id)
+    db.session.commit()
+    return venture
+
+
+def uncomp_venture(venture, admin_id: str):
+    """Lock a comped venture again. A real payment is never touched here
+    (refund it in Stripe; the webhook locks the venture). Commits."""
+    from app.extensions import db
+    if not is_comped(venture):
+        raise VentureError('Only a comped venture can be locked here. Refund a paid one in Stripe.')
+    venture.paid_at, venture.payment_intent_id, venture.amount_cents = None, None, None
+    venture.updated_at = datetime.utcnow()
+    log_event(venture.id, 'comp_removed', 'Founder Track comp removed by admin %s' % admin_id, user_id=admin_id)
+    db.session.commit()
+    return venture
 
 
 def create_venture(user, name: str, one_liner: str = '', stage: str = 'idea'):

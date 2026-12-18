@@ -444,6 +444,7 @@ def _ventures() -> list:
                            'primary_email': case.primary_email or ''} if case else None),
             'paid_at': v.paid_at.strftime('%Y-%m-%d') if v.paid_at else '',
             'amount': ('$%.0f' % (v.amount_cents / 100.0)) if v.amount_cents else '',
+            'comped': v.paid_at is not None and v.payment_intent_id == 'comp',
             'track': v.track,
             'page': ({'status': page.status, 'slug': page.slug, 'name_check': page.name_check,
                       'listed': bool(getattr(page, 'show_in_directory', False))} if page else None),
@@ -464,6 +465,7 @@ def _metrics() -> dict:
         'ventures': FounderVenture.query.count(),
         'paid': paid.count(),
         'addon': paid.filter(FounderVenture.track == 'addon').count(),
+        'comped': paid.filter(FounderVenture.payment_intent_id == 'comp').count(),
         'revenue_cents': int(db.session.query(db.func.coalesce(db.func.sum(FounderVenture.amount_cents), 0))
                              .filter(FounderVenture.paid_at.isnot(None)).scalar() or 0),
         'investors': InvestorProfile.query.count(),
@@ -623,6 +625,29 @@ def api_admin_counsel():
         db.session.rollback()
         return _err(exc)
     return jsonify({'counsel_signoff_at': fc.get('fnd_counsel_signoff_at')})
+
+
+@founder_bp.route('/api/admin/founder/ventures/<venture_id>/comp', methods=['POST', 'DELETE'])
+@admin_api
+def api_admin_venture_comp(venture_id):
+    """POST {reason}: unlock the venture without the Founder Track fee.
+    DELETE: remove a comp (locks the venture again). Paid ventures are refunded
+    in Stripe instead."""
+    from app.models.founder import FounderVenture
+    from app.services import founder_ventures as fv
+    v = FounderVenture.query.get(venture_id)
+    if v is None:
+        return _err('Not found.', 404)
+    try:
+        if request.method == 'DELETE':
+            fv.uncomp_venture(v, current_user.id)
+        else:
+            fv.comp_venture(v, current_user.id, (request.get_json(silent=True) or {}).get('reason'))
+    except fv.VentureError as exc:
+        db.session.rollback()
+        return _err(str(exc))
+    return jsonify({'id': v.id, 'paid': v.paid_at is not None, 'comped': fv.is_comped(v),
+                    'paid_at': v.paid_at.strftime('%Y-%m-%d') if v.paid_at else ''})
 
 
 @founder_bp.route('/api/admin/founder/name-checks/<page_id>', methods=['POST'])
