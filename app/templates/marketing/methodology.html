@@ -10,16 +10,51 @@
   <meta name="description" content="How SimiSI plans your next 24 months: five layers of income, from consulting to investing what you earn, each with its own agents and its own way of deciding what to do next.">
   <link rel="canonical" href="https://simisi.io/methodology">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}?v=20261217c">
+  <style>
+    /* Agents at work: the six agent videos (app/static/media/simisi_agents_*), one shared player dialog. */
+    .home #agents { row-gap:20px; }
+    .home .av-grid { grid-column:1 / -1; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px; }
+    .home .av-tile { position:relative; display:block; width:100%; padding:0; border:0; border-radius:14px; overflow:hidden; cursor:pointer;
+                     background:#0D1B3E; aspect-ratio:16/9; text-align:left; font:inherit; color:#fff; box-shadow:0 10px 28px rgba(13,27,62,.18); }
+    .home .av-tile.av-feature { grid-column:span 2; grid-row:span 2; aspect-ratio:auto; }
+    .home .av-tile img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transition:transform .3s; }
+    .home .av-tile:hover img, .home .av-tile:focus-visible img { transform:scale(1.03); }
+    .home .av-tile:focus-visible { outline:3px solid #C9952A; outline-offset:3px; }
+    .home .av-tile .av-lab { position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; gap:10px; padding:26px 12px 10px;
+                             font-size:14px; font-weight:650; background:linear-gradient(transparent, rgba(5,10,25,.92) 55%); }
+    .home .av-tile .av-lab small { font-weight:450; opacity:.8; margin-left:auto; }
+    .home .av-play { flex:none; width:30px; height:30px; border-radius:50%; background:#C9952A; display:grid; place-items:center; box-shadow:0 4px 14px rgba(0,0,0,.35); }
+    .home .av-feature .av-lab { font-size:18px; padding:60px 18px 16px; gap:14px; }
+    .home .av-feature .av-play { width:46px; height:46px; }
+    .home #agents .av-note { grid-column:1 / -1; max-width:none; margin:0; font-size:14px; color:var(--mute); }
+    @media (max-width:900px) { .home .av-grid { grid-template-columns:1fr 1fr; } .home .av-tile.av-feature { grid-row:auto; aspect-ratio:16/9; } }
+    @media (max-width:600px) { .home .av-grid { grid-template-columns:1fr; } .home .av-tile.av-feature { grid-column:auto; }
+      .home .av-feature .av-lab { font-size:16px; padding:40px 14px 12px; } .home .av-feature .av-play { width:36px; height:36px; } }
+    .home .layer .av-open { margin-top:14px; background:none; border:0; padding:0; font:inherit; font-size:15px; font-weight:650;
+                            color:var(--ink); cursor:pointer; border-bottom:2px solid #C9952A; }
+    .av-modal { position:fixed; inset:0; margin:auto; height:fit-content; padding:0; border:0; border-radius:14px;
+                width:min(1100px, 94vw); background:#000; overflow:hidden; }
+    .av-modal::backdrop { background:rgba(5,10,25,.8); }
+    .av-modal video { display:block; width:100%; height:auto; max-height:86vh; }
+    .av-close { position:absolute; top:10px; right:10px; z-index:2; width:38px; height:38px; border-radius:50%; border:0;
+                background:rgba(255,255,255,.92); color:#0D1B3E; font-size:24px; line-height:1; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.35); }
+    .av-close:focus-visible { outline:3px solid #C9952A; outline-offset:2px; }
+  </style>
 {% endblock %}
 
 {% block content %}
 {% set L = site_layers.layers %}
+{# The agent videos: layer number -> (file stem, running time). 0 is the all-layers video. #}
+{% set AV = {0: ('ALL_Five_Layers', '1:19'), 1: ('L1_Active', '1:40'), 2: ('L2_Leveraged', '1:27'), 3: ('L3_Productized', '1:33'), 4: ('L4_Automated', '1:23'), 5: ('L5_Wealth', '1:32')} %}
+{% macro av_attrs(n, title) -%}
+data-av-src="{{ url_for('static', filename='media/simisi_agents_' ~ AV[n][0] ~ '.mp4') }}" data-av-poster="{{ url_for('static', filename='media/simisi_agents_' ~ AV[n][0] ~ '.jpg') }}" data-av-title="{{ title }}"
+{%- endmacro %}
 {# Same target as the home page: a member's latest resume, /resumes without one, sign-up for visitors. #}
 {% set plan_url = (member_plan_url or url_for('pages.resumes_view')) if current_user.is_authenticated else url_for('pages.register_page') %}
 <div class="ss-has-subnav">
 {# On this page: the shared section bar (partials/_page_subnav.html), as on the home page. #}
 {% import 'partials/_page_subnav.html' as subnav_ui %}
-{{ subnav_ui.subnav([('chart', 'Sample simulation'), ('model', 'The layers'), ('order', 'Why in order'), ('ranges', 'Ranges, not promises')], plan_url, 'See my plan') }}
+{{ subnav_ui.subnav([('chart', 'Sample simulation'), ('model', 'The layers'), ('agents', 'Agents at work'), ('order', 'Why in order'), ('ranges', 'Ranges, not promises')], plan_url, 'See my plan') }}
 <header class="hero" id="top"><div class="wrap">
   <p class="hp-eyebrow">Methodology</p>
   <h1>The SimiSI five-layer model</h1>
@@ -59,9 +94,27 @@
       <div class="agents">
         <ul>{% for a in layer.agent_names[:7] %}<li>{{ a }}</li>{% endfor %}{% if layer.agents > 7 %}<li class="more">and {{ layer.agents - 7 }} more</li>{% endif %}</ul>
         {% if layer.n == 5 %}<p class="adv">{{ legal('l5_note_short') }}</p>{% endif %}
+        {% if AV[layer.n] %}<button type="button" class="av-open" {{ av_attrs(layer.n, 'Layer ' ~ layer.n ~ ': ' ~ layer.name ~ ', the agents at work') }}>&#9654; Watch the Layer {{ layer.n }} agents at work ({{ AV[layer.n][1] }})</button>{% endif %}
       </div>
     </details>
     {% endfor %}
+  </div>
+  <div class="why" id="agents">
+    <h3>See the agents at work</h3>
+    <p>Each layer's agents work like stations on a board: they pass work to each other, speak up about what they hand over, and stop at a gate where a person decides what goes out.</p>
+    <div class="av-grid">
+      <button type="button" class="av-tile av-feature" {{ av_attrs(0, 'All five layers, the agents at work') }}>
+        <img src="{{ url_for('static', filename='media/simisi_agents_ALL_Five_Layers.jpg') }}" alt="" loading="lazy" width="1920" height="1080">
+        <span class="av-lab"><span class="av-play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="#0D1B3E"/></svg></span>All five layers, one resume<small>{{ AV[0][1] }}</small></span>
+      </button>
+        {% for layer in L|sort(attribute='n') %}{% if AV[layer.n] %}
+        <button type="button" class="av-tile" {{ av_attrs(layer.n, 'Layer ' ~ layer.n ~ ': ' ~ layer.name ~ ', the agents at work') }}>
+          <img src="{{ url_for('static', filename='media/simisi_agents_' ~ AV[layer.n][0] ~ '.jpg') }}" alt="" loading="lazy" width="1920" height="1080">
+          <span class="av-lab"><span class="av-play" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="#0D1B3E"/></svg></span>Layer {{ layer.n }} · {{ layer.name }}<small>{{ AV[layer.n][1] }}</small></span>
+        </button>
+        {% endif %}{% endfor %}
+    </div>
+    <p class="av-note">Characters are fictional and AI-generated. Names, figures and replies are illustrative; rates and results are estimates, not promises. Captions are on screen.</p>
   </div>
   <div class="why" id="order">
     <h3>Why the layers run in order</h3>
@@ -74,6 +127,10 @@
   <div class="ctas"><a class="btn primary" href="{{ plan_url }}">See my plan</a><a class="btn" href="{{ url_for('pages.index') }}">Back to the home page</a></div>
 </div></section>
 </div>
+<dialog class="av-modal" id="avModal" aria-label="Agents at work video">
+  <button type="button" class="av-close" id="avClose" aria-label="Close">&times;</button>
+  <video id="avVideo" controls playsinline preload="none"></video>
+</dialog>
 {% endblock %}
 
 {% block footer %}{% include 'partials/_footer_public.html' %}{% endblock %}
@@ -81,4 +138,26 @@
 {% block scripts %}
 <script>window.LAYER_NAMES = {{ site_layers.layers|map(attribute='name')|list|tojson }};</script>
 <script src="{{ url_for('static', filename='js/layer_chart.js', v='20261217') }}" defer></script>
+<script>
+(function () {
+  var dlg = document.getElementById('avModal'), v = document.getElementById('avVideo'), opener = null;
+  function open(btn) {
+    var src = btn.getAttribute('data-av-src');
+    if (!dlg || typeof dlg.showModal !== 'function') { window.open(src, '_blank'); return; }
+    opener = btn;
+    v.poster = btn.getAttribute('data-av-poster');
+    v.src = src;
+    dlg.setAttribute('aria-label', btn.getAttribute('data-av-title'));
+    dlg.showModal();
+    v.play().catch(function () {});
+  }
+  function close() { v.pause(); if (dlg.open) dlg.close(); }
+  document.querySelectorAll('[data-av-src]').forEach(function (b) { b.addEventListener('click', function () { open(b); }); });
+  if (dlg) {
+    document.getElementById('avClose').addEventListener('click', close);
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) close(); });
+    dlg.addEventListener('close', function () { v.pause(); v.removeAttribute('src'); v.load(); if (opener) opener.focus(); });
+  }
+})();
+</script>
 {% endblock %}

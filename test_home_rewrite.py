@@ -249,10 +249,18 @@ def main():
         check('...with the layer names from agents.json', names is not None and 'Active Income' in names.group(1)
               and names.group(1).count('"') == 10, names.group(1) if names else None)
         bar = re.findall(r'class="ss-subnav".*?</nav>', m, re.S)
-        check('/methodology has the section bar: Sample simulation, The layers, Why in order, Ranges, not promises',
-              bar and re.findall(r'href="#([\w-]+)"', bar[0]) == ['chart', 'model', 'order', 'ranges']
-              and all('id="%s"' % a in m for a in ('chart', 'model', 'order', 'ranges'))
+        check('/methodology has the section bar: Sample simulation, The layers, Agents at work, Why in order, Ranges, not promises',
+              bar and re.findall(r'href="#([\w-]+)"', bar[0]) == ['chart', 'model', 'agents', 'order', 'ranges']
+              and all('id="%s"' % a in m for a in ('chart', 'model', 'agents', 'order', 'ranges'))
               and 'href="/register">See my plan' in bar[0] and 'class="ss-has-subnav"' in m)
+        vids = re.findall(r'data-av-src="([^"]+)"', m)
+        stems = ('ALL_Five_Layers', 'L1_Active', 'L2_Leveraged', 'L3_Productized', 'L4_Automated', 'L5_Wealth')
+        check('/methodology: Agents at work has the all-layers video and one per layer (tile + button in each layer)',
+              len(vids) == 11 and all(any(s in x for x in vids) for s in stems), vids)
+        check('...every video and poster it points at exists in app/static/media',
+              all(os.path.exists(os.path.join('app', 'static', 'media', 'simisi_agents_%s.%s' % (s, e))) for s in stems for e in ('mp4', 'jpg')))
+        check('...with the AI-generated characters note and one shared player dialog',
+              'Characters are fictional and AI-generated' in m and m.count('<dialog class="av-modal"') == 1)
         check('the chart script is on /methodology only, not the home page',
               'layer_chart.js' not in client.get('/').get_data(as_text=True))
         p = text_of(client.get('/partners').get_data(as_text=True))
