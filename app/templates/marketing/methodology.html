@@ -13,10 +13,9 @@
   <style>
     /* Agents at work: the six agent videos (app/static/media/simisi_agents_*), one shared player dialog. */
     .home #agents { row-gap:20px; }
-    .home .av-grid { grid-column:1 / -1; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px; }
+    .home .av-grid { grid-column:1 / -1; display:grid; grid-template-columns:minmax(0,1fr); gap:14px; max-width:880px; }
     .home .av-tile { position:relative; display:block; width:100%; padding:0; border:0; border-radius:14px; overflow:hidden; cursor:pointer;
                      background:#0D1B3E; aspect-ratio:16/9; text-align:left; font:inherit; color:#fff; box-shadow:0 10px 28px rgba(13,27,62,.18); }
-    .home .av-tile.av-feature { grid-column:span 2; grid-row:span 2; aspect-ratio:auto; }
     .home .av-tile img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transition:transform .3s; }
     .home .av-tile:hover img, .home .av-tile:focus-visible img { transform:scale(1.03); }
     .home .av-tile:focus-visible { outline:3px solid #C9952A; outline-offset:3px; }
@@ -27,8 +26,7 @@
     .home .av-feature .av-lab { font-size:18px; padding:60px 18px 16px; gap:14px; }
     .home .av-feature .av-play { width:46px; height:46px; }
     .home #agents .av-note { grid-column:1 / -1; max-width:none; margin:0; font-size:14px; color:var(--mute); }
-    @media (max-width:900px) { .home .av-grid { grid-template-columns:1fr 1fr; } .home .av-tile.av-feature { grid-row:auto; aspect-ratio:16/9; } }
-    @media (max-width:600px) { .home .av-grid { grid-template-columns:1fr; } .home .av-tile.av-feature { grid-column:auto; }
+    @media (max-width:600px) {
       .home .av-feature .av-lab { font-size:16px; padding:40px 14px 12px; } .home .av-feature .av-play { width:36px; height:36px; } }
     .home .layer .av-open { margin-top:14px; background:none; border:0; padding:0; font:inherit; font-size:15px; font-weight:650;
                             color:var(--ink); cursor:pointer; border-bottom:2px solid #C9952A; }
@@ -107,14 +105,8 @@ data-av-src="{{ url_for('static', filename='media/simisi_agents_' ~ AV[n][0] ~ '
         <img src="{{ url_for('static', filename='media/simisi_agents_ALL_Five_Layers.jpg') }}" alt="" loading="lazy" width="1920" height="1080">
         <span class="av-lab"><span class="av-play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="#0D1B3E"/></svg></span>All five layers, one resume<small>{{ AV[0][1] }}</small></span>
       </button>
-        {% for layer in L|sort(attribute='n') %}{% if AV[layer.n] %}
-        <button type="button" class="av-tile" {{ av_attrs(layer.n, 'Layer ' ~ layer.n ~ ': ' ~ layer.name ~ ', the agents at work') }}>
-          <img src="{{ url_for('static', filename='media/simisi_agents_' ~ AV[layer.n][0] ~ '.jpg') }}" alt="" loading="lazy" width="1920" height="1080">
-          <span class="av-lab"><span class="av-play" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="#0D1B3E"/></svg></span>Layer {{ layer.n }} · {{ layer.name }}<small>{{ AV[layer.n][1] }}</small></span>
-        </button>
-        {% endif %}{% endfor %}
     </div>
-    <p class="av-note">Characters are fictional and AI-generated. Names, figures and replies are illustrative; rates and results are estimates, not promises. Captions are on screen.</p>
+    <p class="av-note">Each layer has its own video too: open a layer above and choose its "Watch" link. Characters are fictional and AI-generated. Names, figures and replies are illustrative; rates and results are estimates, not promises. Captions are on screen.</p>
   </div>
   <div class="why" id="order">
     <h3>Why the layers run in order</h3>

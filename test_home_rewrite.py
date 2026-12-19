@@ -255,8 +255,9 @@ def main():
               and 'href="/register">See my plan' in bar[0] and 'class="ss-has-subnav"' in m)
         vids = re.findall(r'data-av-src="([^"]+)"', m)
         stems = ('ALL_Five_Layers', 'L1_Active', 'L2_Leveraged', 'L3_Productized', 'L4_Automated', 'L5_Wealth')
-        check('/methodology: Agents at work has the all-layers video and one per layer (tile + button in each layer)',
-              len(vids) == 11 and all(any(s in x for x in vids) for s in stems), vids)
+        check('/methodology: Agents at work shows only the all-layers video; each layer video is in its own layer, once',
+              len(vids) == 6 and all(sum(s in x for x in vids) == 1 for s in stems)
+              and 'simisi_agents_ALL_Five_Layers.mp4' in m and m.count('class="av-tile') == 1, vids)
         check('...every video and poster it points at exists in app/static/media',
               all(os.path.exists(os.path.join('app', 'static', 'media', 'simisi_agents_%s.%s' % (s, e))) for s in stems for e in ('mp4', 'jpg')))
         check('...with the AI-generated characters note and one shared player dialog',
