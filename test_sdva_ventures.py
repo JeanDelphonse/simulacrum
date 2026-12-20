@@ -697,12 +697,23 @@ def site(ctx):
     check('sitemap lists /ventures', '/ventures</loc>' in sm)
     st = client.get('/startups').get_data(as_text=True)
     check('/startups no longer lists SDVA ventures SimiSI owns', 'Aster' not in st and 'Dune' not in st)
+    def product_col(html):
+        m = re.search(r'<h4>Product</h4>(.*?)</ul>', html, re.S)
+        return m.group(1) if m else ''
+    home = client.get('/').get_data(as_text=True)
+    col = product_col(home)
+    check('footer Product column links to /ventures and /startups (home page and /ventures)',
+          'href="/ventures">Own a venture</a>' in col and 'href="/startups">Explore startups</a>' in col
+          and 'href="/ventures"' in product_col(client.get('/ventures').get_data(as_text=True)), col)
     ff.set_mode(ff.TRACK, 'off', ctx.admin.id)
     with ctx.app.test_request_context('/'):
         nav = site_nav.resolve()
     check('with the startup pages off, /ventures is off and out of the menu',
           client.get('/ventures').status_code == 404
           and 'own_venture' not in {it['id'] for g_ in nav['groups'] for it in g_['items']})
+    col = product_col(client.get('/').get_data(as_text=True))
+    check('with the startup pages off, the footer drops both links', col and '/ventures' not in col
+          and '/startups' not in col, col)
     ff.set_mode(ff.TRACK, 'allowlist', ctx.admin.id)
 
 

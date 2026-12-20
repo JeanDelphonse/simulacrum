@@ -161,12 +161,16 @@ def _gates() -> dict:
         blog = bool(blog_service.nav_visible())
     except Exception:
         blog = False
+    return {'blog': blog, 'founder_public': _founder_public(), 'ventures': startup_pages_public()}
+
+
+def startup_pages_public() -> bool:
+    """/ventures and /startups are open (one switch for both)."""
     try:
         from app.services import founder_feature
-        ventures = bool(founder_feature.public_pages_enabled())
+        return bool(founder_feature.public_pages_enabled())
     except Exception:
-        ventures = False
-    return {'blog': blog, 'founder_public': _founder_public(), 'ventures': ventures}
+        return False
 
 
 def _founder_public() -> bool:

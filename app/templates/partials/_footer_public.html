@@ -43,6 +43,8 @@
         <ul class="pf-links">
           <li><a href="{{ url_for('pages.index') }}#model">The model for professionals</a></li>
           {% if founder_public() %}<li><a href="{{ url_for('founder.intro') }}">Founder Track</a></li>{% endif %}
+          {% if startup_pages_public() %}<li><a href="{{ url_for('ventures.index') }}">Own a venture</a></li>
+          <li><a href="{{ url_for('startup.directory') }}">Explore startups</a></li>{% endif %}
           <li><a href="{{ url_for('marketing.transition_package') }}">For employers</a></li>
           <li><a href="{{ url_for('pages.partner_apply_page') }}">Partners</a></li>
         </ul>

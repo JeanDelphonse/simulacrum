@@ -466,6 +466,8 @@ def create_app(config_name=None):
     app.jinja_env.globals['member_nav'] = _site_nav.resolve_member
     # The public footer's Founder Track link follows the same gate as the menu.
     app.jinja_env.globals['founder_public'] = _site_nav._founder_public
+    # /ventures and /startups share one switch (founder_feature.public_pages_enabled).
+    app.jinja_env.globals['startup_pages_public'] = _site_nav.startup_pages_public
 
     def _guide_available():
         try:
