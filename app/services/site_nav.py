@@ -29,6 +29,10 @@ GROUPS = [
             {'id': 'run_simulation', 'title': 'Run a simulation',
              'desc': 'Free to start: 24 months of income across five layers', 'endpoint': 'pages.register_page',
              'audience': 'visitor'},
+            # SDVA ventures for sale (/ventures), while the startup pages are public.
+            {'id': 'own_venture', 'title': 'Own a venture',
+             'desc': 'Take over a SimiSI venture and run it as yours', 'endpoint': 'ventures.index',
+             'gate': 'ventures'},
             {'id': 'people', 'title': 'People on SimiSI',
              'desc': 'Browse live bio pages', 'endpoint': 'public.explore'},
             {'id': 'journal', 'title': 'The Journal',
@@ -157,7 +161,12 @@ def _gates() -> dict:
         blog = bool(blog_service.nav_visible())
     except Exception:
         blog = False
-    return {'blog': blog, 'founder_public': _founder_public()}
+    try:
+        from app.services import founder_feature
+        ventures = bool(founder_feature.public_pages_enabled())
+    except Exception:
+        ventures = False
+    return {'blog': blog, 'founder_public': _founder_public(), 'ventures': ventures}
 
 
 def _founder_public() -> bool:

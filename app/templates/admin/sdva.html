@@ -27,7 +27,7 @@
       <h1>Self-Directed Venture Agent</h1>
       <p class="fa-sub">SDVA finds an idea, drafts its documents, runs the Founder Track evaluation and team, tests the
         riskiest assumption with a real test you approve, gives a verdict from the evidence and, with your approval,
-        lists the venture on /startups for sale. It may write hypotheses and plans; it never writes evidence.</p>
+        lists the venture on /ventures for sale. It may write hypotheses and plans; it never writes evidence.</p>
     </div>
     <a class="btn" href="{{ url_for('pages.admin_observability_view') }}">Observability</a>
   </div>
@@ -83,6 +83,66 @@
     {% endif %}
   </section>
 
+  {% elif tab == 'picks' %}
+  <section class="fa-card" aria-labelledby="h-picks">
+    <h2 id="h-picks">Daily picks for /ventures</h2>
+    <p class="fa-note">Each day at <b>{{ picks.run_at }}</b> ({{ picks.tz }}) the job draws <b>{{ picks.per_day }}</b> of the
+      <b>{{ picks.eligible }}</b> published, unsold SDVA ventures at random for the next day, then researches one sourced market
+      fact for each. A fact shows on <a href="{{ url_for('ventures.index') }}">/ventures</a> only
+      {% if picks.unreviewed %}once its checks pass (publishing without review is <b>on</b>){% else %}after you approve it{% endif %}.
+      Interview results and evidence rungs never show there.</p>
+    {% if picks.budget is none %}
+    <p class="fa-banner">The job is off: set "Maximum AI spend per daily run" under <a href="{{ url_for('sdva.admin_page', tab='settings') }}">Settings</a>.</p>
+    {% else %}
+    <p class="fa-note">Spend cap per run: <b>${{ '%.2f'|format(picks.budget) }}</b>.
+      <button class="btn" type="button" id="pkRunNow">Run what is due now</button> <span class="fa-msg" id="pkRunMsg" role="status"></span></p>
+    {% endif %}
+  </section>
+  {% for day in picks.days %}
+  {% set r = day.run %}
+  <section class="fa-card" aria-labelledby="h-day-{{ loop.index }}">
+    <h2 id="h-day-{{ loop.index }}">{{ day.date.strftime('%A %B %d, %Y') }}{% if day.date == picks.today %} (today){% elif day.date > picks.today %} (tomorrow){% endif %}</h2>
+    <p class="fa-note">Run: <span class="fa-badge{{ ' on' if r.status == 'done' else (' bad' if r.status == 'failed' else ' lock') }}">{{ r.status }}</span>
+      · spent ${{ '%.4f'|format(r.spent_usd or 0) }}{% if r.budget_usd %} of ${{ '%.2f'|format(r.budget_usd) }}{% endif %}
+      · started {{ r.started_at.strftime('%Y-%m-%d %H:%M') }} UTC{% if r.finished_at %}, finished {{ r.finished_at.strftime('%H:%M') }}{% endif %}
+      {% if r.error %}<br><span class="fa-msg err">{{ r.error }}</span>{% endif %}</p>
+    {% if day.picks %}
+    {% for row in day.picks %}{% set p = row.pick %}
+    <form class="pk-form sd-set" data-pick="{{ p.id }}" style="border-top:1px solid var(--rule);padding-top:.75rem" autocomplete="off">
+      <div>
+        <b>{{ p.position }}. {% if row.page %}<a href="/startup/{{ row.page.slug }}">{{ row.page.name }}</a>{% else %}{{ row.venture.name }}{% endif %}</b>
+        <p class="fa-note"><span class="fa-badge{{ ' on' if p.status == 'approved' else (' bad' if p.status in ('rejected', 'failed') else '') }}">{{ p.status.replace('_', ' ') }}</span>
+          {% if picks.shows(p) %}<span class="fa-badge on">shows on /ventures</span>{% endif %}
+          {% if p.researched_at %}researched {{ p.researched_at.strftime('%Y-%m-%d %H:%M') }} UTC · ${{ '%.4f'|format(p.cost_usd or 0) }}{% else %}not researched yet{% endif %}</p>
+        {% if p.note %}<p class="fa-note">{{ p.note }}</p>{% endif %}
+        {% if p.source_url %}<p class="fa-note"><a href="{{ p.source_url }}" rel="nofollow noopener" target="_blank">Open the source</a> and check the figure before approving.</p>{% endif %}
+      </div>
+      <div style="display:grid;gap:.4rem">
+        <label>Best run by <input type="text" name="best_run_by" maxlength="300" value="{{ p.best_run_by or '' }}" style="width:100%"></label>
+        <label>Figure <input type="text" name="stat" maxlength="120" value="{{ p.stat or '' }}" style="width:100%"></label>
+        <label>Sentence <input type="text" name="why" maxlength="500" value="{{ p.why or '' }}" style="width:100%"></label>
+        <label>Source name <input type="text" name="source_name" maxlength="200" value="{{ p.source_name or '' }}" style="width:100%"></label>
+        <label>Source URL <input type="url" name="source_url" maxlength="1000" value="{{ p.source_url or '' }}" style="width:100%"></label>
+        <label>Source date <input type="date" name="source_date" value="{{ p.source_date.isoformat() if p.source_date else '' }}"></label>
+        <label>The hard part <textarea name="hard_part" maxlength="2000" style="width:100%;min-height:4rem">{{ p.hard_part or '' }}</textarea></label>
+        <div class="fa-row">
+          <button class="btn" type="submit" value="save">Save</button>
+          <button class="btn primary" type="submit" value="approve">Approve</button>
+          <button class="btn" type="submit" value="reject">Reject</button>
+          <button class="btn" type="submit" value="rerun">Rerun research</button>
+          <span class="fa-msg" role="status"></span>
+        </div>
+      </div>
+    </form>
+    {% endfor %}
+    {% else %}
+    <p class="fa-note">No ventures were available to pick.</p>
+    {% endif %}
+  </section>
+  {% else %}
+  <p class="fa-note">No daily picks yet.</p>
+  {% endfor %}
+
   {% elif tab == 'settings' %}
   <form id="sdSettings" autocomplete="off">
     {% for g in settings %}
@@ -130,15 +190,13 @@
           <td>{{ row.tier_label }}</td>
           <td>{{ l.status.replace('_', ' ') }} · {{ l.visibility }}</td>
           <td>{{ row.price }}</td>
-          <td>{{ '%g'|format(l.stake_pct) }}%</td>
+          <td>{{ '%g'|format(row.stake_pct) }}%</td>
           <td>{{ row.buyer or '—' }}</td>
           <td>{% if t %}<select name="incorporation_status">{% for s in ('pending', 'incorporated') %}<option value="{{ s }}"{{ ' selected' if t.incorporation_status == s }}>{{ s }}</option>{% endfor %}</select>{% else %}—{% endif %}</td>
           <td>{% if t %}<input type="date" name="stake_issued_on" value="{{ t.stake_issued_at.strftime('%Y-%m-%d') if t.stake_issued_at else '' }}"><input type="text" name="stake_instrument" placeholder="Instrument" value="{{ t.stake_instrument or '' }}" style="margin-top:.3rem">{% else %}—{% endif %}</td>
           <td>{% if t %}<button class="btn sd-save-t" type="button">Save</button>
               {% elif l.status != 'sold' %}
               <select name="visibility">{% for v in ('listed', 'unlisted') %}<option value="{{ v }}"{{ ' selected' if l.visibility == v }}>{{ v }}</option>{% endfor %}</select>
-              <input type="number" name="price_dollars" step="0.01" min="0.5" value="{{ '%.2f'|format(l.price_cents / 100) }}" aria-label="Price in dollars">
-              <input type="number" name="stake_pct" step="0.1" min="0" max="100" value="{{ l.stake_pct }}" aria-label="Stake percent">
               <button class="btn sd-save-l" type="button">Save</button>
               {% if l.status == 'for_sale' %}<button class="btn sd-withdraw" type="button">Withdraw</button>{% endif %}
               {% endif %}
@@ -181,6 +239,26 @@
     post('/admin/sdva/api/settings', {changes: changes})
       .then(function (d) { msg.textContent = Object.keys(d.saved).length ? 'Saved ' + Object.keys(d.saved).length + ' setting(s).' : 'No changes.'; })
       .catch(function (err) { msg.className = 'fa-msg err'; msg.textContent = err.message; });
+  });
+  var runNow = document.getElementById('pkRunNow');
+  if (runNow) runNow.addEventListener('click', function () {
+    var msg = document.getElementById('pkRunMsg');
+    msg.className = 'fa-msg'; msg.textContent = 'Starting…';
+    post('/admin/sdva/api/picks/run', {}).then(function (d) { msg.textContent = d.message; })
+      .catch(function (err) { msg.className = 'fa-msg err'; msg.textContent = err.message; });
+  });
+  document.querySelectorAll('form.pk-form').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var action = (e.submitter && e.submitter.value) || 'save', msg = f.querySelector('.fa-msg'), fields = {};
+      if (action === 'approve' && !confirm('Approve this fact for /ventures? Check the source first.')) return;
+      if (action === 'rerun' && !confirm('Research this pick again? The current fact is cleared.')) return;
+      f.querySelectorAll('input,textarea').forEach(function (el) { fields[el.name] = el.value; });
+      msg.className = 'fa-msg'; msg.textContent = 'Saving…';
+      post('/admin/sdva/api/pick/' + f.dataset.pick, {action: action, fields: action === 'rerun' ? {} : fields})
+        .then(function (d) { msg.textContent = d.message || 'Saved.'; if (action !== 'rerun') setTimeout(function () { location.reload(); }, 400); })
+        .catch(function (err) { msg.className = 'fa-msg err'; msg.textContent = err.message; });
+    });
   });
   function rowVals(tr) {
     var o = {}; tr.querySelectorAll('input,select').forEach(function (el) { o[el.name] = el.value; }); return o;

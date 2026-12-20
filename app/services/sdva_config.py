@@ -29,7 +29,10 @@ DEFAULT_AREAS = ['Sales and revenue operations', 'Finance and accounting', 'Huma
                  'Legal and compliance', 'IT and security', 'Product and engineering', 'Healthcare administration',
                  'Education and training']
 
-# key -> (type, default, extra, label, help). Types: float, int, choice, str, json, date.
+ON_OFF = ('off', 'on')
+
+# key -> (type, default, extra, label, help).
+# Types: float, int, choice, str, json, date, optfloat (blank allowed), time (HH:MM), tz (IANA zone).
 _SPEC = {
     # Budget
     'sdva_budget_usd': ('float', 10.0, (0.1, 1000.0), 'Budget per idea (USD)',
@@ -53,6 +56,8 @@ _SPEC = {
     'sdva_price_sonnet_out': ('float', 15.0, (0.0, 1000.0), 'Sonnet output $/Mtok', ''),
     'sdva_price_opus_in': ('float', 5.0, (0.0, 1000.0), 'Opus input $/Mtok', ''),
     'sdva_price_opus_out': ('float', 25.0, (0.0, 1000.0), 'Opus output $/Mtok', ''),
+    'sdva_price_web_search': ('float', 0.01, (0.0, 10.0), 'Web search $ per search',
+                              'Used for the daily picks research cost.'),
     'sdva_chars_per_token': ('float', 3.5, (1.0, 10.0), 'Characters per token (estimate)',
                              'Used to estimate input tokens before a call.'),
     # Discovery
@@ -89,8 +94,14 @@ _SPEC = {
                                  'Responses behind the passed riskiest assumption.'),
     'sdva_validated_sample': ('int', 100, (1, 100000), 'Validated: sample size per assumption', ''),
     # Sale
-    'sdva_default_price_cents': ('int', 250000, (50, 100000000), 'Default price (cents)', ''),
-    'sdva_default_stake_pct': ('float', 10.0, (0.0, 100.0), 'Default SimiSI stake (%)', ''),
+    'sdva_default_price_cents': ('int', 49900, (50, 100000000), 'SDVA sale price (cents)',
+                                 'What every unsold SDVA venture sells for, on /ventures, venture pages and '
+                                 'checkout. Sold ventures keep the price that was paid.'),
+    'sdva_default_stake_pct': ('float', 10.0, (0.0, 100.0), 'SimiSI retained stake (%)',
+                               'The equity SimiSI keeps in every unsold venture; the buyer owns the rest.'),
+    'sdva_checkout_hold_minutes': ('int', 35, (31, 1440), 'Checkout hold (minutes)',
+                                   'While one buyer is at checkout nobody else can start one. Stripe needs '
+                                   'more than 30 minutes.'),
     'sdva_refund_policy': ('choice', 'none_after_transfer', REFUND_POLICIES, 'Refund policy', ''),
     'sdva_refund_days': ('int', 0, (0, 365), 'Refund window (days)', 'Used when the policy is "window".'),
     'sdva_incorporated_on': ('date', '', None, 'SimiSI incorporated on',
@@ -98,6 +109,18 @@ _SPEC = {
     'sdva_counsel_signoff_at': ('date', '', None, 'Counsel sign-off (sale terms)', ''),
     'sdva_stake_instrument': ('str', '', 200, 'Default stake instrument',
                               'As chosen by counsel, for example common stock at incorporation.'),
+    # Daily picks (/ventures)
+    'sdva_picks_per_day': ('int', 5, (1, 50), 'Picks per day', 'Ventures shown under "Today\'s five".'),
+    'sdva_picks_run_at': ('time', '21:00', None, 'Daily run time (HH:MM)',
+                          'Local time in the zone below. Each run picks the next day\'s ventures.'),
+    'sdva_picks_tz': ('tz', 'America/Los_Angeles', None, 'Time zone', 'An IANA zone, for example America/Los_Angeles.'),
+    'sdva_picks_max_source_months': ('int', 12, (1, 120), 'Maximum source age (months)',
+                                     'Older market facts are not shown and not accepted from research.'),
+    'sdva_picks_max_usd': ('optfloat', '', (0.01, 1000.0), 'Maximum AI spend per daily run (USD)',
+                           'Leave blank to keep the daily job switched off.'),
+    'sdva_picks_publish_unreviewed': ('choice', 'off', ON_OFF, 'Publish market facts without review',
+                                      'Off: a fact shows on /ventures only after an admin approves it.'),
+    'sdva_picks_model': ('choice', 'sonnet', MODEL_TIERS, 'Model: market research', 'Runs web search and checks the source.'),
     # Personal data
     'sdva_retention_days': ('int', 90, (1, 3650), 'Personal data retention (days)',
                             'Landing-page sign-up emails are deleted after this.'),
@@ -108,18 +131,23 @@ GROUPS = (
     ('Budget', ('sdva_budget_usd', 'sdva_warn_pct', 'sdva_max_concurrent')),
     ('Models', ('sdva_model_scan', 'sdva_model_draft', 'sdva_model_evaluate', 'sdva_model_verdict',
                 'sdva_price_haiku_in', 'sdva_price_haiku_out', 'sdva_price_sonnet_in', 'sdva_price_sonnet_out',
-                'sdva_price_opus_in', 'sdva_price_opus_out', 'sdva_chars_per_token')),
+                'sdva_price_opus_in', 'sdva_price_opus_out', 'sdva_price_web_search', 'sdva_chars_per_token')),
     ('Discovery', ('sdva_areas', 'sdva_locations', 'sdva_location_pct', 'sdva_explore_pct', 'sdva_discovery_candidates', 'sdva_similarity_pct',
                    'sdva_artifact_max_words')),
     ('Tests and kill rules', ('sdva_methods', 'sdva_min_sample', 'sdva_landing_days', 'sdva_max_pivots',
                               'sdva_top_assumptions')),
     ('Evidence tiers', ('sdva_min_publish_tier', 'sdva_early_signal_sample', 'sdva_validated_sample')),
-    ('Sale', ('sdva_default_price_cents', 'sdva_default_stake_pct', 'sdva_refund_policy', 'sdva_refund_days',
+    ('Sale', ('sdva_default_price_cents', 'sdva_default_stake_pct', 'sdva_checkout_hold_minutes',
+              'sdva_refund_policy', 'sdva_refund_days',
               'sdva_incorporated_on', 'sdva_counsel_signoff_at', 'sdva_stake_instrument')),
+    ('Daily picks (/ventures)', ('sdva_picks_per_day', 'sdva_picks_run_at', 'sdva_picks_tz',
+                                 'sdva_picks_max_source_months', 'sdva_picks_max_usd',
+                                 'sdva_picks_publish_unreviewed', 'sdva_picks_model')),
     ('Personal data', ('sdva_retention_days',)),
 )
 
 _DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+_TIME_RE = re.compile(r'^([01]?\d|2[0-3]):([0-5]\d)$')
 LOCATION_SEP = '>'
 LOCATION_MAX_LEVELS = 4
 ANYWHERE = 'Anywhere'
@@ -189,6 +217,31 @@ def _validate(key: str, value):
         return v
     if kind == 'str':
         return str(value or '').strip()[:extra]
+    if kind == 'optfloat':
+        raw = str(value if value is not None else '').strip()
+        if not raw:
+            return ''
+        try:
+            v = float(raw)
+        except ValueError:
+            raise SdvaConfigError('%s must be a number or blank.' % label)
+        lo, hi = extra
+        if v != v or v < lo or v > hi:
+            raise SdvaConfigError('%s must be between %s and %s, or blank.' % (label, lo, hi))
+        return v
+    if kind == 'time':
+        m = _TIME_RE.match(str(value or '').strip())
+        if not m:
+            raise SdvaConfigError('%s must be a time such as 21:00.' % label)
+        return '%02d:%s' % (int(m.group(1)), m.group(2))
+    if kind == 'tz':
+        v = str(value or '').strip()
+        try:
+            from zoneinfo import ZoneInfo
+            ZoneInfo(v)
+        except Exception:
+            raise SdvaConfigError('%s must be a time zone such as America/Los_Angeles.' % label)
+        return v
     if kind == 'json':
         v = value
         if isinstance(v, str):

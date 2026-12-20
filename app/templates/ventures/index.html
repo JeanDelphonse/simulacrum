@@ -1,0 +1,301 @@
+{% extends 'base.html' %}
+{# /ventures (docs/sdva-ventures-claude-code.md Step 5, Appendix A copy and layout).
+   SDVA ventures for buyers and operators. Every row is a real link rendered by the
+   server (?venture=<slug>); every venture's details are rendered too, so the page
+   works without JavaScript. JS only swaps the visible panel, the address and the
+   highlighted row. No evidence rungs, interview results or test outcomes here.
+   Web-sourced text (market facts) is escaped like everything else. #}
+{% block full_title %}Own a venture — SimiSI{% endblock %}
+{% block head %}
+  <meta name="description" content="Take over an idea-stage venture from SimiSI and run it as yours. {{ t.price }} each, no Founder Track fee. You own {{ t.buyer_stake }}; SimiSI keeps {{ t.simisi_stake }}.">
+  <meta property="og:title" content="Take over a venture. Run it as yours.">
+  <meta property="og:description" content="Idea-stage ventures from SimiSI's venture agent, for people who will run them. {{ t.price }} each, no Founder Track fee.">
+  <meta property="og:type" content="website">
+  <link rel="canonical" href="{{ canonical_origin }}{{ url_for('ventures.index') }}">
+  <meta property="og:url" content="{{ canonical_origin }}{{ url_for('ventures.index') }}">
+  <meta name="robots" content="{{ 'noindex, follow' if selected_param else 'index, follow' }}">
+  <style>
+    .vx { --vx-navy: #0D1B3E; --vx-teal: #1F6672; --vx-sea: #2E7D8C; --vx-gold: #F0B93A; --vx-amber: #C9952A;
+          --vx-mist: #F3F5FA; --vx-line: #CCD3E3; --vx-cream: #FFF3D1; --vx-pale: #DCE3F2;
+          color: var(--vx-navy); font-size: 18px; line-height: 1.5; background: #fff; }
+    .vx p, .vx h1, .vx h2, .vx h3 { margin: 0; }
+    .vx a { color: var(--vx-navy); }
+    .vx a:hover { color: var(--vx-teal); }
+    .vx a:focus-visible, .vx summary:focus-visible, .vx .vx-list:focus-visible { outline: 3px solid var(--vx-amber); outline-offset: 3px; }
+    .vx summary { cursor: pointer; }
+    .vx-wrap { max-width: 1200px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+    .vx-btn { display: inline-block; font-weight: 600; padding: 15px 26px; border-radius: 8px; text-decoration: none; }
+    .vx .vx-btn.gold { background: var(--vx-gold); color: var(--vx-navy); }
+    .vx .vx-btn.navy { background: var(--vx-navy); color: #fff; padding: 14px 24px; }
+    .vx .vx-btn.navy:hover { color: #fff; background: var(--vx-teal); }
+
+    .vx-hero { background: var(--vx-navy); color: #fff; }
+    .vx-hero .vx-wrap { padding-top: 40px; display: flex; flex-wrap: wrap; gap: 40px; align-items: center; }
+    .vx-hero-copy { flex: 1 1 440px; min-width: 0; padding-bottom: 56px; display: flex; flex-direction: column; gap: 24px; align-items: flex-start; }
+    .vx-hero h1 { font-size: clamp(42px, 6vw, 72px); line-height: 1.02; font-weight: 600; letter-spacing: -0.02em; color: #fff; }
+    .vx-hero-lead { font-size: 21px; max-width: 30em; color: var(--vx-pale); }
+    .vx-hero-cta { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+    .vx-hero-cta span { color: var(--vx-pale); }
+    .vx-hero svg { flex: 1 1 400px; min-width: 0; max-width: 600px; width: 100%; display: block; align-self: flex-end; }
+
+    .vx-sale { padding-top: 80px; padding-bottom: 72px; }
+    .vx-sale-head { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: end; justify-content: space-between; padding-bottom: 32px; }
+    .vx h2.vx-big { font-size: 46px; line-height: 1.08; font-weight: 600; }
+    .vx-sale-head p { max-width: 34em; }
+    .vx-notice { background: var(--vx-cream); border-radius: 8px; padding: 14px 18px; margin: 0 0 20px; }
+    .vx-browse { display: grid; grid-template-columns: 340px minmax(0, 1fr); border: 2px solid var(--vx-navy); border-radius: 12px; overflow: hidden; }
+    .vx-list { height: 700px; overflow-y: auto; background: var(--vx-mist); border-right: 2px solid var(--vx-navy); }
+    .vx-group { font-size: 16px; font-weight: 600; padding: 16px 20px 10px; color: var(--vx-teal); }
+    .vx-group + .vx-group, .vx-row + .vx-group { padding-top: 24px; }
+    .vx .vx-row { display: block; width: 100%; min-height: 44px; padding: 12px 20px; border-bottom: 1px solid var(--vx-line);
+                  text-decoration: none; background: var(--vx-mist); color: var(--vx-navy); box-sizing: border-box; }
+    .vx .vx-row:hover { background: #E6EAF3; color: var(--vx-navy); }
+    .vx .vx-row[aria-current="true"] { background: var(--vx-navy); color: #fff; }
+    .vx .vx-row:focus-visible { outline: 3px solid var(--vx-amber); outline-offset: -3px; }
+    .vx-row-name { display: block; font-size: 19px; font-weight: 600; line-height: 1.3; }
+    .vx-row-field { display: block; font-size: 15px; line-height: 1.4; }
+    .vx-detail { padding: clamp(24px, 4vw, 48px); display: flex; flex-direction: column; gap: 28px; align-items: flex-start; min-width: 0; scroll-margin-top: 88px; }
+    .vx-detail[hidden] { display: none; }
+    .vx-detail h3 { font-size: clamp(36px, 5vw, 52px); line-height: 1.05; font-weight: 600; }
+    .vx-desc { font-size: 21px; padding-top: 14px; max-width: 34em; }
+    .vx-terms { margin: 0; width: 100%; display: flex; flex-wrap: wrap; gap: 16px 40px; }
+    .vx-terms dt { font-size: 15px; }
+    .vx-terms dd { margin: 0; font-size: 22px; font-weight: 600; }
+    .vx-fact { width: 100%; display: flex; flex-wrap: wrap; gap: 24px 36px; }
+    .vx-fact > div { flex: 1 1 260px; min-width: 0; }
+    .vx-stat { font-size: 46px; line-height: 1.1; font-weight: 600; color: var(--vx-teal); overflow-wrap: anywhere; }
+    .vx-fact .pt { padding-top: 8px; }
+    .vx-src { padding-top: 8px; font-size: 15px; }
+    .vx-hard { background: var(--vx-cream); border-radius: 8px; padding: 20px 22px; }
+    .vx-hard p + p { padding-top: 6px; }
+    .vx-nodata { background: var(--vx-mist); border-radius: 8px; padding: 20px 22px; }
+    .vx-empty { padding: 40px; text-align: center; border: 2px solid var(--vx-navy); border-radius: 12px; }
+
+    .vx-included { background: var(--vx-teal); color: #fff; }
+    .vx-included .vx-wrap { padding-top: 72px; padding-bottom: 72px; display: flex; flex-wrap: wrap; gap: 40px 72px; }
+    .vx-included .vx-col { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+    .vx-included h2 { color: #fff; }
+    .vx-included p { font-size: 20px; }
+    .vx-included ul { flex: 1 1 420px; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: 20px; }
+    .vx-included li { padding: 14px 0; border-bottom: 1px solid #7FB0B8; }
+    .vx-included li:last-child { border-bottom: 0; }
+
+    .vx-steps { padding-top: 80px; padding-bottom: 80px; }
+    .vx-steps h2 { padding-bottom: 32px; }
+    .vx-steps ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 32px; }
+    .vx-steps li { border-top: 6px solid var(--vx-gold); padding-top: 18px; }
+    .vx-steps h3 { font-size: 24px; font-weight: 600; }
+    .vx-steps li p { padding-top: 6px; }
+
+    .vx-faq { background: var(--vx-cream); }
+    .vx-faq .vx-wrap { padding-top: 72px; padding-bottom: 72px; display: flex; flex-wrap: wrap; gap: 32px 72px; }
+    .vx-faq h2 { flex: 1 1 280px; min-width: 0; }
+    .vx-faq .vx-qs { flex: 2 1 480px; min-width: 0; }
+    .vx-faq details { padding: 18px 0; border-bottom: 1px solid var(--vx-navy); }
+    .vx-faq details:last-child { border-bottom: 0; }
+    .vx-faq summary { font-size: 22px; font-weight: 600; }
+    .vx-faq details p { padding-top: 8px; }
+
+    .vx-end { background: var(--vx-navy); color: #fff; }
+    .vx-end .vx-wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-wrap: wrap; gap: 24px 48px; align-items: center; justify-content: space-between; }
+    .vx-end h2 { font-size: 34px; line-height: 1.1; font-weight: 600; color: #fff; }
+    .vx-end p { flex: 1 1 100%; font-size: 15px; color: var(--vx-pale); }
+    .vx .vx-end p a { color: #fff; }
+
+    .vx-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    @media (max-width: 820px) {
+      .vx-browse { grid-template-columns: minmax(0, 1fr); }
+      .vx-list { height: 300px; border-right: 0; border-bottom: 2px solid var(--vx-navy); }
+      .vx h2.vx-big { font-size: 36px; }
+    }
+  </style>
+{% endblock %}
+{% block content %}
+{% macro row(v) -%}
+<a class="vx-row" href="{{ url_for('ventures.index', venture=v.slug) }}" data-slug="{{ v.slug }}"{% if v.position %} data-pos="{{ v.position }}"{% endif %}{% if d and v.slug == d.slug %} aria-current="true"{% endif %}><span class="vx-row-name">{{ v.name }}</span>{% if v.field %}<span class="vx-row-field">{{ v.field }}</span>{% endif %}</a>
+{%- endmacro %}
+<div class="vx">
+  <section class="vx-hero" aria-labelledby="vx-h1">
+    <div class="vx-wrap">
+      <div class="vx-hero-copy">
+        <h1 id="vx-h1">Take over a venture. Run it as yours.</h1>
+        <p class="vx-hero-lead">SimiSI's venture agent finds a problem and writes the starting plan. You bring the industry knowledge and find the first customer.</p>
+        <div class="vx-hero-cta">
+          <a class="vx-btn gold" href="#ventures">See the ventures</a>
+          <span>{{ t.price }} each. No Founder Track fee. You own {{ t.buyer_stake }}.</span>
+        </div>
+      </div>
+      <svg viewBox="0 0 560 440" role="img" aria-label="A small shop with its door open and a sign reading Yours to run">
+        <circle cx="430" cy="96" r="52" fill="#F0B93A"></circle>
+        <rect x="60" y="120" width="440" height="320" fill="#2E7D8C"></rect>
+        <rect x="44" y="100" width="472" height="28" fill="#1F6672"></rect>
+        <rect x="100" y="142" width="360" height="52" rx="4" fill="#fff"></rect>
+        <text x="280" y="178" text-anchor="middle" font-size="28" font-weight="600" fill="#0D1B3E">Yours to run</text>
+        <g><path d="M60 208h74v46a37 24 0 0 1-74 0z" fill="#F0B93A"></path><path d="M134 208h73v46a36.5 24 0 0 1-73 0z" fill="#fff"></path><path d="M207 208h73v46a36.5 24 0 0 1-73 0z" fill="#F0B93A"></path><path d="M280 208h73v46a36.5 24 0 0 1-73 0z" fill="#fff"></path><path d="M353 208h73v46a36.5 24 0 0 1-73 0z" fill="#F0B93A"></path><path d="M426 208h74v46a37 24 0 0 1-74 0z" fill="#fff"></path></g>
+        <rect x="88" y="296" width="212" height="104" fill="#FFE9B0"></rect>
+        <path d="M88 366h212" stroke="#1F6672" stroke-width="6"></path>
+        <rect x="106" y="330" width="30" height="36" fill="#C9952A"></rect><rect x="146" y="318" width="26" height="48" fill="#0D1B3E"></rect><circle cx="206" cy="350" r="16" fill="#2E7D8C"></circle><rect x="236" y="336" width="44" height="30" fill="#C9952A"></rect>
+        <rect x="340" y="290" width="112" height="150" fill="#FFE9B0"></rect>
+        <path d="M340 290l-44 20v130h44z" fill="#fff"></path><circle cx="306" cy="372" r="5" fill="#C9952A"></circle>
+        <path d="M340 440h112l40 0z" fill="#FFE9B0"></path>
+        <path d="M0 440h560" stroke="#F0B93A" stroke-width="4"></path>
+      </svg>
+    </div>
+  </section>
+
+  <section id="ventures" class="vx-wrap vx-sale" aria-labelledby="vx-h-sale">
+    <div class="vx-sale-head">
+      <h2 id="vx-h-sale" class="vx-big">Ventures for sale</h2>
+      <p>Choose a venture to see its details. Five are drawn at random each day and checked against current industry sources.</p>
+    </div>
+    {% if notice %}<p class="vx-notice" role="status">{{ notice }}</p>{% endif %}
+    {% if d %}
+    <div class="vx-browse" id="vxBrowse">
+      <nav class="vx-list" aria-label="Ventures for sale" tabindex="0">
+        {% if today %}<h3 class="vx-group">Today's {{ today_word }}, {{ pick_date.strftime('%B') }} {{ pick_date.day }}</h3>
+        {% for v in today %}{{ row(v) }}{% endfor %}{% endif %}
+        <h3 class="vx-group">{{ 'More ventures' if today else 'All ventures' }}</h3>
+        {% for v in more %}{{ row(v) }}{% endfor %}
+      </nav>
+      <div>
+        <p class="vx-sr" id="vxLive" aria-live="polite"></p>
+        {% for v in items %}
+        <article class="vx-detail" id="vd-{{ v.slug }}" data-slug="{{ v.slug }}" data-name="{{ v.name }}"{% if v.slug != d.slug %} hidden{% endif %}>
+          <div>
+            <h3>{{ v.name }}</h3>
+            {% if v.description %}<p class="vx-desc">{{ v.description }}</p>{% endif %}
+          </div>
+          <dl class="vx-terms">
+            <div><dt>Price</dt><dd>{{ t.price }}</dd></div>
+            <div><dt>You own</dt><dd>{{ t.buyer_stake }}</dd></div>
+            <div><dt>Stage</dt><dd>{{ v.stage }}</dd></div>
+            {% if v.market %}<div><dt>Market</dt><dd>{{ v.market }}</dd></div>{% endif %}
+          </dl>
+          {% if v.best_run_by %}<p><b>Best run by</b> {{ v.best_run_by }}</p>{% endif %}
+          {% if v.show_market_fact %}{% set f = v.fact %}
+          <div class="vx-fact">
+            <div>
+              <p class="vx-stat">{{ f.stat }}</p>
+              <p class="pt">{{ f.why }}</p>
+              <p class="vx-src">Source: <a href="{{ f.source_url }}" rel="nofollow noopener" target="_blank">{{ f.source_name or 'source' }}</a>, {{ f.source_date.strftime('%B %Y') }}</p>
+            </div>
+            {% if f.hard_part %}
+            <div class="vx-hard">
+              <p><b>The hard part</b></p>
+              <p>{{ f.hard_part }}</p>
+            </div>
+            {% endif %}
+          </div>
+          {% else %}
+          <p class="vx-nodata">No current market data to show yet. Ventures are researched when they are drawn for the daily five.</p>
+          {% endif %}
+          <a class="vx-btn navy" href="{{ v.url }}" data-buy="{{ v.slug }}">View {{ v.name }}, {{ t.price }}</a>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <p class="vx-empty" role="status">All sold for now. New ventures are added as SimiSI's venture agent finds them.</p>
+    {% endif %}
+  </section>
+
+  <section id="included" class="vx-included" aria-labelledby="vx-h-inc">
+    <div class="vx-wrap">
+      <div class="vx-col">
+        <h2 id="vx-h-inc" class="vx-big">You get a head start, not a running company</h2>
+        <p>Every venture is at the idea stage. The plans are hypotheses for you to test with real customers.</p>
+      </div>
+      <ul>
+        <li>The venture's page and web address on SimiSI</li>
+        <li>Startup plan, operations plan and financial model</li>
+        <li>Executive summary and pitch</li>
+        <li>An agent team with a step-by-step plan</li>
+        <li>The evidence ledger, including what failed</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="vx-wrap vx-steps" aria-labelledby="vx-h-steps">
+    <h2 id="vx-h-steps" class="vx-big">From buyer to operator</h2>
+    <ol>
+      <li><h3>Pick your field</h3><p>Choose a venture whose customers you already know how to reach.</p></li>
+      <li><h3>Read everything</h3><p>A free account opens the plans. Review the transfer agreement before you pay.</p></li>
+      <li><h3>Take ownership</h3><p>The venture transfers to you. SimiSI keeps a {{ t.simisi_stake }} stake.</p></li>
+      <li><h3>Talk to customers</h3><p>Test the riskiest assumption first. Change the plan when the answers do.</p></li>
+    </ol>
+  </section>
+
+  <section id="questions" class="vx-faq" aria-labelledby="vx-h-faq">
+    <div class="vx-wrap">
+      <h2 id="vx-h-faq" class="vx-big">Before you buy</h2>
+      <div class="vx-qs">
+        <details open><summary>Does it have customers or revenue?</summary><p>No. Winning the first customer is your job, and some ventures will fail that test.</p></details>
+        <details open><summary>Who is this for?</summary><p>People who want to run something themselves. It suits experienced professionals starting out on their own. It is not an investment product.</p></details>
+        <details open><summary>Do I also pay the Founder Track fee?</summary><p>No. You pay {{ t.price }} for the venture, and buyers don't pay the Founder Track fee.</p></details>
+        <details open><summary>What does SimiSI keep?</summary><p>A {{ t.simisi_stake }} equity stake, set out in the transfer agreement. The outcome after the sale is the buyer's responsibility.</p></details>
+        <details open><summary>How are today's five chosen?</summary><p>At random each day. We then look for current data from industry publications and publish what we find, good or bad. Being picked is not a prediction of success.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="vx-end" aria-labelledby="vx-h-end">
+    <div class="vx-wrap">
+      <h2 id="vx-h-end">Find the one you already understand.</h2>
+      <a class="vx-btn gold" href="#ventures">See the ventures</a>
+      <p>Have your own idea? <a href="{{ url_for('founder.intro') }}">Start on the Founder Track</a>. Nothing here is financial, legal or tax advice, or an offer of securities.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var browse = document.getElementById('vxBrowse');
+  if (!browse) return;
+  var list = browse.querySelector('.vx-list'), live = document.getElementById('vxLive');
+  var EVT = {{ url_for('ventures.event')|tojson }};
+  function beacon(event, slug) {
+    try {
+      var body = JSON.stringify({event: event, venture: slug});
+      if (navigator.sendBeacon) navigator.sendBeacon(EVT, new Blob([body], {type: 'application/json'}));
+      else fetch(EVT, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: body, keepalive: true});
+    } catch (e) {}
+  }
+  function show(slug, push) {
+    var panel = document.getElementById('vd-' + slug);
+    if (!panel) return false;
+    browse.querySelectorAll('.vx-detail').forEach(function (a) { a.hidden = a !== panel; });
+    list.querySelectorAll('.vx-row').forEach(function (r) {
+      if (r.getAttribute('data-slug') === slug) r.setAttribute('aria-current', 'true');
+      else r.removeAttribute('aria-current');
+    });
+    live.textContent = 'Showing ' + panel.getAttribute('data-name');
+    if (push) history.pushState({venture: slug}, '', '?venture=' + encodeURIComponent(slug));
+    return true;
+  }
+  list.addEventListener('click', function (e) {
+    var a = e.target.closest('.vx-row');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return;
+    var slug = a.getAttribute('data-slug');
+    if (!show(slug, true)) return;
+    e.preventDefault();
+    a.focus();
+    beacon('select', slug);
+    if (window.matchMedia('(max-width: 820px)').matches) {
+      var panel = document.getElementById('vd-' + slug);
+      panel.scrollIntoView({behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+    }
+  });
+  browse.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-buy]');
+    if (b) beacon('buy_click', b.getAttribute('data-buy'));
+  });
+  window.addEventListener('popstate', function () {
+    var m = /[?&]venture=([^&]+)/.exec(location.search), first = list.querySelector('.vx-row');
+    show(m ? decodeURIComponent(m[1]) : (first && first.getAttribute('data-slug')), false);
+  });
+  var cur = list.querySelector('.vx-row[aria-current="true"]');
+  if (cur && cur.offsetTop > list.clientHeight) list.scrollTop = cur.offsetTop - 40;
+})();
+</script>
+{% endblock %}

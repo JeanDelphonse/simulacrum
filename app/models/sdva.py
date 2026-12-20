@@ -223,7 +223,7 @@ class SdvaListing(db.Model):
 class SdvaTransfer(db.Model):
     __tablename__ = 'sdva_transfer'
 
-    STATUSES = ('accepted', 'transferred', 'payment_problem')
+    STATUSES = ('accepted', 'transferred', 'payment_problem', 'abandoned')
     INCORPORATION = ('pending', 'incorporated')
 
     id = db.Column(db.String(9), primary_key=True, default=generate_pk)
@@ -256,4 +256,51 @@ class SdvaTestEvent(db.Model):
     kind = db.Column(db.String(8), nullable=False)                   # visit | signup
     visitor_hash = db.Column(db.String(64), nullable=True)
     email = db.Column(db.String(255), nullable=True)                 # sign-ups only; purged after retention
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class SdvaPickRun(db.Model):
+    """One daily-picks run (/ventures "Today's five"), unique per pick date.
+    The row is the claim: a second run for the same date finds it and resumes."""
+    __tablename__ = 'sdva_pick_run'
+    STATUSES = ('picking', 'researching', 'done', 'failed')
+
+    id = db.Column(db.String(9), primary_key=True, default=generate_pk)
+    pick_date = db.Column(db.Date, nullable=False, unique=True)
+    status = db.Column(db.String(12), nullable=False, default='picking')
+    spent_usd = db.Column(db.Float, nullable=False, default=0.0)
+    budget_usd = db.Column(db.Float, nullable=True)
+    obs_run_id = db.Column(db.String(64), nullable=True)
+    error = db.Column(db.Text, nullable=True)
+    started_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    finished_at = db.Column(db.DateTime, nullable=True)
+
+
+class SdvaDailyPick(db.Model):
+    """One of the day's randomly picked SDVA ventures, with at most one sourced
+    market fact. Facts show publicly only when approved (or when the admin
+    allows publishing without review) and are never research made up."""
+    __tablename__ = 'sdva_daily_pick'
+    __table_args__ = (db.UniqueConstraint('pick_date', 'position', name='uq_sdva_daily_pick_position'),
+                      db.UniqueConstraint('pick_date', 'venture_id', name='uq_sdva_daily_pick_venture'))
+    STATUSES = ('draft', 'approved', 'rejected', 'no_data', 'failed')
+
+    id = db.Column(db.String(9), primary_key=True, default=generate_pk)
+    pick_date = db.Column(db.Date, nullable=False, index=True)
+    position = db.Column(db.Integer, nullable=False)
+    venture_id = db.Column(db.String(9), db.ForeignKey('founder_venture.id', ondelete='CASCADE'), nullable=False,
+                           index=True)
+    best_run_by = db.Column(db.String(300), nullable=True)
+    stat = db.Column(db.String(120), nullable=True)
+    why = db.Column(db.String(500), nullable=True)
+    source_name = db.Column(db.String(200), nullable=True)
+    source_url = db.Column(db.String(1000), nullable=True)
+    source_date = db.Column(db.Date, nullable=True)
+    hard_part = db.Column(db.Text, nullable=True)
+    status = db.Column(db.String(10), nullable=False, default='draft')
+    researched_at = db.Column(db.DateTime, nullable=True)
+    cost_usd = db.Column(db.Float, nullable=False, default=0.0)
+    note = db.Column(db.String(500), nullable=True)
+    reviewed_by = db.Column(db.String(9), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)

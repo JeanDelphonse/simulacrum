@@ -39,7 +39,7 @@ import random
 import re
 import secrets
 import threading
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -2178,13 +2178,9 @@ def do_publish(run, admin, visibility: str = 'listed', price_cents=None, stake_p
                         % (TIER_LABELS[run.evidence_tier], TIER_LABELS[_cfg('sdva_min_publish_tier')]))
     if visibility not in ('listed', 'unlisted'):
         raise SdvaError('Visibility must be listed or unlisted.', 400)
-    try:
-        price = int(price_cents) if price_cents not in (None, '') else int(_cfg('sdva_default_price_cents'))
-        stake = float(stake_pct) if stake_pct not in (None, '') else float(_cfg('sdva_default_stake_pct'))
-    except (TypeError, ValueError):
-        raise SdvaError('Price and stake must be numbers.', 400)
-    if price < 50 or not (0 <= stake <= 100):
-        raise SdvaError('The price must be at least 50 cents and the stake between 0 and 100%.', 400)
+    # Every unsold venture sells at the Admin sale price and stake (Settings ->
+    # Sale); price_cents / stake_pct arguments are accepted and ignored.
+    price, stake = int(_cfg('sdva_default_price_cents')), float(_cfg('sdva_default_stake_pct'))
     venture = venture_of(run)
     page = sps.ensure_page(venture)
     if name and _clean(name, 200) and _clean(name, 200) != page.name:
@@ -2250,16 +2246,8 @@ def update_listing(listing, admin, visibility: str = None, price_cents=None, sta
                 listing.status = 'for_sale'
             _set_visibility(page, listing, visibility, admin)
             changes['visibility'] = visibility
-        if price_cents not in (None, ''):
-            p = int(price_cents)
-            if p < 50:
-                raise SdvaError('The price must be at least 50 cents.', 400)
-            listing.price_cents = changes['price_cents'] = p
-        if stake_pct not in (None, ''):
-            s = float(stake_pct)
-            if not 0 <= s <= 100:
-                raise SdvaError('The stake must be between 0 and 100%.', 400)
-            listing.stake_pct = changes['stake_pct'] = round(s, 2)
+        if price_cents not in (None, '') or stake_pct not in (None, ''):
+            raise SdvaError('The price and stake of every unsold venture come from Settings -> Sale.', 400)
     db.session.commit()
     _note(run, 'decision', 'Listing changed: %s.' % json.dumps(changes), agent_key='sdva_listing', actor=admin)
     _audit('sdva_listing_changed', admin, run, listing=listing.id, changes=changes)
@@ -2273,6 +2261,21 @@ def update_listing(listing, admin, visibility: str = None, price_cents=None, sta
 def listing_for_venture(venture_id: str):
     from app.models.sdva import SdvaListing
     return SdvaListing.query.filter_by(venture_id=venture_id).first() if venture_id else None
+
+
+def sale_price_cents(listing) -> int:
+    """What the venture sells for: the Admin sale price while unsold, what
+    was paid once sold (past orders never change)."""
+    if listing is not None and listing.status == 'sold':
+        return int(listing.price_cents)
+    return int(_cfg('sdva_default_price_cents'))
+
+
+def sale_stake_pct(listing) -> float:
+    """SimiSI's retained stake: the Admin setting while unsold, the agreed one once sold."""
+    if listing is not None and listing.status == 'sold':
+        return float(listing.stake_pct)
+    return float(_cfg('sdva_default_stake_pct'))
 
 
 def ledger_summary(run) -> list:
@@ -2325,8 +2328,8 @@ def page_labels(page):
             'founder_label': None if sold else 'SimiSI',
             'tier': tier, 'tier_label': TIER_LABELS.get(tier, tier),
             'market': market_label(run.location),
-            'price': money(listing.price_cents) if listing else '',
-            'stake_pct': ('%g' % listing.stake_pct) if listing else '',
+            'price': money(sale_price_cents(listing)) if listing else '',
+            'stake_pct': ('%g' % sale_stake_pct(listing)) if listing else '',
             'listing_id': listing.id if listing else None,
             'roles': [] if sold else _roles_with_members(run.human_roles or []),
             'ledger': [] if sold else ledger_summary(run),
@@ -2375,7 +2378,7 @@ def card_labels(page):
             'location': (run.location if run else None) or None,
             'tier_label': TIER_LABELS.get(listing.evidence_tier, listing.evidence_tier),
             'tier_rank': TIER_RANK.get(listing.evidence_tier, 0),
-            'price': money(listing.price_cents), 'stake_pct': '%g' % listing.stake_pct,
+            'price': money(sale_price_cents(listing)), 'stake_pct': '%g' % sale_stake_pct(listing),
             'for_sale': listing.status == 'for_sale'}
 
 
@@ -2415,8 +2418,8 @@ def agreement_text(listing) -> str:
     from app.models.founder import FounderVenture
     from app.services import legal_text
     v = _db().session.get(FounderVenture, listing.venture_id)
-    return legal_text.get('sdva_transfer_agreement', venture_name=v.name if v else '', price=money(listing.price_cents),
-                          stake_pct='%g' % listing.stake_pct,
+    return legal_text.get('sdva_transfer_agreement', venture_name=v.name if v else '', price=money(sale_price_cents(listing)),
+                          stake_pct='%g' % sale_stake_pct(listing),
                           instrument=_cfg('sdva_stake_instrument') or 'to be chosen by counsel',
                           refund_policy=refund_policy_text())
 
@@ -2429,57 +2432,96 @@ def buyable(listing) -> bool:
     return sps.is_public(_db().session.get(StartupPage, listing.startup_page_id))
 
 
+def held_by_other(listing, user):
+    """The open checkout of another buyer that holds this venture, or None.
+    A hold lasts sdva_checkout_hold_minutes, the life of its Stripe checkout."""
+    from app.models.sdva import SdvaTransfer
+    since = _now() - timedelta(minutes=int(_cfg('sdva_checkout_hold_minutes')))
+    q = SdvaTransfer.query.filter(SdvaTransfer.listing_id == listing.id, SdvaTransfer.status == 'accepted',
+                                  SdvaTransfer.stripe_checkout_id.isnot(None), SdvaTransfer.created_at > since)
+    if getattr(user, 'id', None):
+        q = q.filter(SdvaTransfer.buyer_user_id != user.id)
+    return q.order_by(SdvaTransfer.created_at.desc()).first()
+
+
 def buy_refusal(listing, user):
-    """Why this user cannot buy now, or None."""
-    from app.services import founder_feature, sdva_config
+    """Why this user cannot buy now, or None. A free SimiSI account is enough:
+    buying never needs (or charges) the Founder Track fee or switch."""
+    from app.services import sdva_config
     if not buyable(listing):
         return 'This venture is not for sale.'
     if not sdva_config.sales_open():
         return 'Sales of SDVA ventures open once SimiSI completes its incorporation and legal review.'
     if not getattr(user, 'is_authenticated', False):
         return 'Sign in to buy this venture.'
-    if not founder_feature.is_enabled(user):
-        return 'Buying a venture needs a Founder Track account.'
     if not getattr(user, 'email_verified', True):
         return 'Verify your email address first.'
+    hold = held_by_other(listing, user)
+    if hold is not None:
+        free_at = hold.created_at + timedelta(minutes=int(_cfg('sdva_checkout_hold_minutes')))
+        mins = max(1, int((free_at - _now()).total_seconds() // 60) + 1)
+        return ('Another buyer is checking out this venture. If they do not finish, it is available again in '
+                'about %d minute%s.' % (mins, '' if mins == 1 else 's'))
     return None
 
 
-def start_purchase(listing, user, accepted: bool, success_url: str, cancel_url: str) -> str:
-    """Record the electronic acceptance, then open a Stripe checkout. Returns its URL."""
+def start_purchase(listing, user, accepted: bool, success_url: str, cancel_url: str, ref: dict = None) -> str:
+    """Record the electronic acceptance, then open a Stripe checkout for the
+    sale price only (never the Founder Track fee). Returns its URL. ref: the
+    /ventures pick date and list position, carried for analytics."""
     from app.models.audit_log import AuditLog
     from app.models.sdva import SdvaTransfer
     from app.services import stripe_service
+    from app.models.sdva import SdvaListing
     db = _db()
-    why = buy_refusal(listing, user)
-    if why:
-        raise SdvaError(why)
     if not accepted:
         raise SdvaError('Accept the transfer agreement to continue.', 400)
+    # Lock the listing so two buyers cannot both open a checkout (the hold).
+    listing = db.session.query(SdvaListing).filter(SdvaListing.id == listing.id).with_for_update().first()
+    why = buy_refusal(listing, user)
+    if why:
+        db.session.rollback()
+        raise SdvaError(why)
     now = _now()
+    price, stake = sale_price_cents(listing), sale_stake_pct(listing)
     t = SdvaTransfer(listing_id=listing.id, venture_id=listing.venture_id, buyer_user_id=user.id,
-                     agreement_version=agreement_version(), accepted_at=now, amount_cents=int(listing.price_cents),
-                     stake_pct=float(listing.stake_pct), status='accepted',
+                     agreement_version=agreement_version(), accepted_at=now, amount_cents=price,
+                     stake_pct=stake, status='accepted',
                      stake_instrument=_cfg('sdva_stake_instrument') or None, created_at=now, updated_at=now)
     db.session.add(t)
     db.session.flush()
     AuditLog.log('sdva_agreement_accepted', user_id=user.id, resource_id=listing.venture_id,
                  metadata={'listing': listing.id, 'transfer': t.id, 'agreement_version': t.agreement_version,
                            'accepted_at': now.isoformat(), 'amount_cents': t.amount_cents, 'stake_pct': t.stake_pct})
+    # Mark the hold before the lock is released; the checkout id replaces it below.
+    t.stripe_checkout_id = 'pending'
     db.session.commit()
     from app.models.founder import FounderVenture
     v = db.session.get(FounderVenture, listing.venture_id)
     s = stripe_service._stripe()
-    session = s.checkout.Session.create(
-        payment_method_types=['card'], mode='payment', client_reference_id=t.id,
-        line_items=[{'price_data': {'currency': 'usd', 'unit_amount': int(listing.price_cents),
-                                    'product_data': {'name': 'SimiSI venture transfer: ' + (v.name or '')[:80]}},
-                     'quantity': 1}],
-        success_url=success_url, cancel_url=cancel_url, customer_email=getattr(user, 'email', None),
-        metadata={'product': PURCHASE_PRODUCT, 'listing_id': listing.id, 'transfer_id': t.id, 'user_id': user.id,
-                  'venture_id': listing.venture_id, 'amount_cents': str(int(listing.price_cents))})
+    hold_minutes = int(_cfg('sdva_checkout_hold_minutes'))
+    try:
+        session = s.checkout.Session.create(
+            payment_method_types=['card'], mode='payment', client_reference_id=t.id,
+            expires_at=int((now + timedelta(minutes=hold_minutes)).replace(tzinfo=timezone.utc).timestamp()),
+            line_items=[{'price_data': {'currency': 'usd', 'unit_amount': price,
+                                        'product_data': {'name': 'SimiSI venture transfer: ' + (v.name or '')[:80]}},
+                         'quantity': 1}],
+            success_url=success_url, cancel_url=cancel_url, customer_email=getattr(user, 'email', None),
+            metadata={'product': PURCHASE_PRODUCT, 'listing_id': listing.id, 'transfer_id': t.id, 'user_id': user.id,
+                      'venture_id': listing.venture_id, 'amount_cents': str(price),
+                      'ventures_pick_date': str((ref or {}).get('pick_date') or ''),
+                      'ventures_position': str((ref or {}).get('position') or '')})
+    except Exception:
+        t.status, t.stripe_checkout_id = 'abandoned', None      # release the hold
+        db.session.commit()
+        raise
     t.stripe_checkout_id = getattr(session, 'id', None) or (session.get('id') if isinstance(session, dict) else None)
     db.session.commit()
+    from app.services import ventures_service
+    ventures_service.track('ventures_checkout', {'venture_id': listing.venture_id, 'transfer': t.id,
+                                                 'amount_cents': price, 'pick_date': (ref or {}).get('pick_date'),
+                                                 'position': (ref or {}).get('position')}, user)
     return getattr(session, 'url', None) or (session.get('url') if isinstance(session, dict) else None)
 
 
@@ -2534,6 +2576,11 @@ def fulfil(session) -> bool:
     if user is None:
         return problem('the buyer account no longer exists')
     transfer_venture(listing, t, user, pi)
+    from app.services import ventures_service
+    ventures_service.track('ventures_purchase', {'venture_id': t.venture_id, 'transfer': t.id,
+                                                 'amount_cents': t.amount_cents,
+                                                 'pick_date': _g(meta, 'ventures_pick_date') or None,
+                                                 'position': _g(meta, 'ventures_position') or None}, user)
     return True
 
 
@@ -2565,6 +2612,7 @@ def transfer_venture(listing, t, user, payment_intent_id) -> None:
     VenturePlanStep.query.filter_by(venture_id=venture.id, owner_member_id=None).update(
         {'owner_member_id': owner.id}, synchronize_session=False)
     listing.status, listing.sold_at = 'sold', now
+    listing.price_cents, listing.stake_pct = int(t.amount_cents), float(t.stake_pct)   # what was agreed and paid
     page = db.session.get(StartupPage, listing.startup_page_id)
     if page is not None and page.status != 'unpublished':
         # Off /startups the moment it is sold; the buyer republishes it when
@@ -2642,7 +2690,8 @@ def portfolio() -> list:
         out.append({'listing': listing, 'venture': v, 'page': page, 'transfer': t,
                     'buyer': (getattr(buyer, 'full_name', None) or getattr(buyer, 'email', '')) if buyer else '',
                     'tier_label': TIER_LABELS.get(listing.evidence_tier, listing.evidence_tier),
-                    'price': money(listing.price_cents), 'payment_problems': problems})
+                    'price': money(sale_price_cents(listing)),
+                    'stake_pct': sale_stake_pct(listing), 'payment_problems': problems})
     return out
 
 
@@ -2762,8 +2811,8 @@ def snapshot(run) -> dict:
                        'at': _iso(a.created_at)}
                       for a in SdvaApproval.query.filter_by(sdva_run_id=run.id).order_by(SdvaApproval.created_at)],
         'listing': ({'id': listing.id, 'visibility': listing.visibility, 'status': listing.status,
-                     'price_cents': listing.price_cents, 'price': money(listing.price_cents),
-                     'stake_pct': listing.stake_pct, 'tier': listing.evidence_tier} if listing else None),
+                     'price_cents': sale_price_cents(listing), 'price': money(sale_price_cents(listing)),
+                     'stake_pct': sale_stake_pct(listing), 'tier': listing.evidence_tier} if listing else None),
         'tier_report': tier_report(run),
         'methods': [{'key': m, 'label': METHOD_LABELS[m]} for m in METHOD_COST_ORDER if m in _cfg('sdva_methods')],
         'max_extra_budget': float(_cfg('sdva_budget_usd')),

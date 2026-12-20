@@ -67,16 +67,23 @@ def _run_or_404(run_id):
 # Admin pages
 # ---------------------------------------------------------------------------
 
-TABS = (('runs', 'Runs'), ('settings', 'Settings'), ('portfolio', 'Portfolio'))
+TABS = (('runs', 'Runs'), ('picks', 'Daily picks'), ('settings', 'Settings'), ('portfolio', 'Portfolio'))
 
 
 @sdva_bp.route('/admin/sdva')
 @admin_only
 def admin_page():
-    from app.services import sdva_config, sdva_service as ss
+    from app.services import sdva_config, sdva_picks_service as sps, sdva_service as ss
     tab = request.args.get('tab', 'runs')
     tab = tab if tab in dict(TABS) else 'runs'
-    return render_template('admin/sdva.html', tab=tab, tabs=TABS, runs=ss.runs(),
+    picks = {}
+    if tab == 'picks':
+        picks = {'days': sps.admin_days(), 'today': sps.local_today(), 'budget': sps.budget_usd(),
+                 'eligible': len(sps.eligible_rows()), 'per_day': sdva_config.get('sdva_picks_per_day'),
+                 'run_at': sdva_config.get('sdva_picks_run_at'), 'tz': sdva_config.get('sdva_picks_tz'),
+                 'unreviewed': sdva_config.get('sdva_picks_publish_unreviewed') == 'on',
+                 'shows': sps.shows_publicly}
+    return render_template('admin/sdva.html', tab=tab, tabs=TABS, runs=ss.runs(), picks=picks,
                            status_labels=ss.STATUS_LABELS, step_labels=ss.STEP_LABELS, tier_labels=ss.TIER_LABELS,
                            settings=sdva_config.spec_rows(), portfolio=ss.portfolio(),
                            budget=sdva_config.get('sdva_budget_usd'), areas=sdva_config.get('sdva_areas'),
@@ -245,11 +252,8 @@ def api_approval(approval_id):
 
     def go():
         publish = None
-        if ap.kind == 'publish':
-            price = d.get('price_dollars')
-            publish = {'visibility': d.get('visibility') or 'listed',
-                       'price_cents': int(round(float(price) * 100)) if price not in (None, '') else None,
-                       'stake_pct': d.get('stake_pct'), 'name': d.get('name')}
+        if ap.kind == 'publish':        # price and stake come from Settings -> Sale
+            publish = {'visibility': d.get('visibility') or 'listed', 'name': d.get('name')}
         out = ss.decide(ap, action == 'approve', current_user, d.get('note') or '', publish=publish)
         return jsonify(dict(out, snapshot=ss.snapshot(ss.get_run(ap.sdva_run_id))))
     try:
@@ -286,13 +290,9 @@ def api_listing(listing_id):
     d = _data()
 
     def go():
-        price = d.get('price_dollars')
-        try:
-            cents = int(round(float(price) * 100)) if price not in (None, '') else None
-        except ValueError:
-            raise ss.SdvaError('The price must be a number.', 400)
-        ss.update_listing(listing, current_user, visibility=d.get('visibility') or None, price_cents=cents,
-                          stake_pct=d.get('stake_pct'), withdraw=bool(d.get('withdraw')))
+        # Price and stake are not per listing: every unsold venture follows Settings -> Sale.
+        ss.update_listing(listing, current_user, visibility=d.get('visibility') or None,
+                          withdraw=bool(d.get('withdraw')))
         return jsonify({'ok': True})
     return _act(go)
 
@@ -313,6 +313,48 @@ def api_transfer(transfer_id):
                            note=d.get('note'))
         return jsonify({'ok': True})
     return _act(go)
+
+
+def _picks_act(fn):
+    from app.services import sdva_picks_service as sps
+    try:
+        return fn()
+    except sps.PicksError as exc:
+        db.session.rollback()
+        return _err(exc, exc.status)
+
+
+@sdva_bp.route('/admin/sdva/api/pick/<pick_id>', methods=['POST'])
+@admin_api
+def api_pick(pick_id):
+    """Edit, approve or reject one daily pick (action: save | approve | reject | rerun)."""
+    from app.models.sdva import SdvaDailyPick
+    from app.services import sdva_picks_service as sps
+    pick = db.session.get(SdvaDailyPick, pick_id)
+    if pick is None:
+        abort(404)
+    d = _data()
+    action = d.get('action')
+
+    def go():
+        if action == 'rerun':
+            sps.rerun_pick(pick, current_user)
+            return jsonify({'ok': True, 'message': 'Research started; reload in a minute or two.'})
+        fields = d.get('fields') if isinstance(d.get('fields'), dict) else {}
+        sps.review(pick, current_user, action, fields)
+        return jsonify({'ok': True, 'pick': sps.as_json(pick)})
+    return _picks_act(go)
+
+
+@sdva_bp.route('/admin/sdva/api/picks/run', methods=['POST'])
+@admin_api
+def api_picks_run():
+    from app.services import sdva_picks_service as sps
+
+    def go():
+        sps.run_now(current_user)
+        return jsonify({'ok': True, 'message': 'Started. Reload in a few minutes.'})
+    return _picks_act(go)
 
 
 @sdva_bp.route('/admin/sdva/api/settings', methods=['POST'])
@@ -398,12 +440,15 @@ def buy(listing_id):
     page = db.session.get(StartupPage, listing.startup_page_id)
     error = ss.buy_refusal(listing, current_user)
     if request.method == 'POST' and not error:
+        from flask import session as flask_session
+        from app.services import ventures_service as vs
+        ref = flask_session.get(vs.SESSION_KEY) or {}
+        ref = ref if ref.get('venture_id') == listing.venture_id else {}
         try:
             url = ss.start_purchase(
                 listing, current_user, request.form.get('accept') == 'yes',
-                success_url=url_for('sdva.buy_done', listing_id=listing.id, _external=True)
-                + '?session_id={CHECKOUT_SESSION_ID}',
-                cancel_url=url_for('sdva.buy', listing_id=listing.id, cancelled=1, _external=True))
+                success_url=url_for('sdva.buy_done', listing_id=listing.id, _external=True),
+                cancel_url=url_for('sdva.buy', listing_id=listing.id, cancelled=1, _external=True), ref=ref)
             return redirect(url, code=303)
         except ss.SdvaError as exc:
             db.session.rollback()
@@ -414,7 +459,8 @@ def buy(listing_id):
             error = 'Payments are not available right now. Please try again later.'
     return render_template('sdva/buy.html', listing=listing, venture=venture, page=page, error=error,
                            agreement=ss.agreement_text(listing), version=ss.agreement_version(),
-                           price=ss.money(listing.price_cents), sold=listing.status == 'sold',
+                           price=ss.money(ss.sale_price_cents(listing)), stake_pct=ss.sale_stake_pct(listing),
+                           sold=listing.status == 'sold',
                            cancelled=bool(request.args.get('cancelled')),
                            tier_label=ss.TIER_LABELS.get(listing.evidence_tier, listing.evidence_tier))
 
@@ -422,20 +468,10 @@ def buy(listing_id):
 @sdva_bp.route('/founder/buy/<listing_id>/done')
 @login_required
 def buy_done(listing_id):
+    """After checkout. Ownership is granted only by the verified Stripe webhook
+    (payments routes -> sdva_service.fulfil); this page just waits for it."""
     from app.models.sdva import SdvaTransfer
-    from app.services import sdva_service as ss
     listing = _listing_or_404(listing_id)
-    session_id = (request.args.get('session_id') or '').strip()
-    if listing.status != 'sold' and session_id and current_app.config.get('STRIPE_SECRET_KEY'):
-        try:      # webhook fallback: ask Stripe, fulfil only a paid session for this buyer
-            from app.services import stripe_service
-            s = stripe_service._stripe().checkout.Session.retrieve(session_id)
-            meta = ss._g(s, 'metadata', {}) or {}
-            if ss._g(meta, 'listing_id') == listing.id and str(ss._g(meta, 'user_id')) == str(current_user.id):
-                ss.fulfil(s)
-        except Exception as exc:
-            logger.warning('sdva checkout verify failed for %s: %s', listing.id, exc)
-        db.session.expire_all()
     t = SdvaTransfer.query.filter_by(listing_id=listing.id, buyer_user_id=current_user.id,
                                      status='transferred').first()
     if t is not None:

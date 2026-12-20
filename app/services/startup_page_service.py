@@ -49,7 +49,7 @@ RESERVED = frozenset((
     'about', 'search', 'explore', 'directory', 'index', 'home', 'www', 'mail', 'support', 'security', 'legal',
     'terms', 'privacy', 'pricing', 'billing', 'checkout', 'pay', 'payments', 'investor', 'investors', 'invest',
     'simisi', 'simulacrum', 'simi', 'official', 'verified', 'null', 'none', 'undefined', 'logo', 'preview',
-    'page', 'pages', 'sitemap', 'robots', 'feed', 'rss', 'u', 'v', 'test',
+    'page', 'pages', 'sitemap', 'robots', 'feed', 'rss', 'u', 'v', 'test', 'ventures', 'venture',
 ))
 
 # competition and why_now: outside forces (sql/084), drafted from the Competitor
@@ -1304,6 +1304,8 @@ def directory(stage_filter: str = None, origin_filter: str = None, market_filter
         sdva_labels = None
         if origin == 'sdva':
             from app.services import sdva_service
+            if sdva_service.owned_by_simisi(page):
+                continue        # SDVA ventures for sale are listed on /ventures, not here (Dec 2026)
             sdva_labels = sdva_service.card_labels(page)
         location = (sdva_labels or {}).get('location')
         same_origin = origin_filter not in ORIGINS or origin == origin_filter

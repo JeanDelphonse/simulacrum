@@ -158,6 +158,17 @@ def sitemap():
     except Exception:
         logger.warning('sitemap: could not append the startup directory', exc_info=True)
 
+    # SDVA ventures for sale (/ventures), while the startup pages are public.
+    try:
+        from app.services import bio_seo, founder_feature
+        if founder_feature.public_pages_enabled():
+            root = bio_seo.canonical_origin(request.url_root)
+            base = base.replace('</urlset>', '\n  <!-- Ventures for sale -->\n  <url>\n    <loc>%s/ventures</loc>\n'
+                                '    <changefreq>daily</changefreq>\n    <priority>0.7</priority>\n  </url>\n</urlset>'
+                                % _xesc(root))
+    except Exception:
+        logger.warning('sitemap: could not append /ventures', exc_info=True)
+
     # Founder Track: published public startup pages (none while the switch is off).
     try:
         from app.services import founder_feature

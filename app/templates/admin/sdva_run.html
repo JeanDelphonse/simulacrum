@@ -251,8 +251,7 @@
         if (a.status === 'pending') body += '<form class="sr-form" data-ap="' + a.id + '">' +
           '<label>Name <input type="text" name="name" value="' + esc(p.name) + '" maxlength="200"></label>' +
           '<label>Visibility <select name="visibility"><option value="listed">Listed on /startups</option><option value="unlisted">Unlisted (admins only)</option></select></label>' +
-          '<label>Price (USD) <input type="number" name="price_dollars" step="0.01" min="0.5" value="' + (p.price_cents / 100).toFixed(2) + '"></label>' +
-          '<label>SimiSI equity stake (%) <input type="number" name="stake_pct" step="0.1" min="0" max="100" value="' + esc(p.stake_pct) + '"></label>';
+          '<p class="fa-note">Sells at the SDVA sale price and SimiSI stake in Settings &rarr; Sale; changing those changes every unsold venture.</p>';
       } else {
         body = '<b>' + esc(METHODS[a.kind] || a.kind) + '</b> test of: ' + esc(p.assumption) +
           '<br>Success: ' + esc(p.metric) + '. Kill below ' + esc(p.kill_below_pct) + '%, pass at ' + esc(p.persevere_at_pct) + '%, minimum sample ' + esc(p.min_sample) + '.' +

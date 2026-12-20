@@ -491,10 +491,14 @@ def publish_and_labels(ctx):
     print('\n8. Publish (admin approval) and the /startups labels')
     run = ss.get_run(ctx.run.id)
     ap = SdvaApproval.query.filter_by(sdva_run_id=run.id, kind='publish', status='pending').first()
-    check('the publish gate carries the default price and stake', ap.payload['price_cents'] == 250000
+    check('the publish gate carries the Settings sale price and stake', ap.payload['price_cents'] == 49900
           and ap.payload['stake_pct'] == 10.0)
+    # Dec 2026: price and stake are not per listing; every unsold venture follows Settings -> Sale.
+    from app.services import sdva_config as _sc
+    _sc.set('sdva_default_price_cents', 150000, ctx.admin.id)
+    _sc.set('sdva_default_stake_pct', 12.5, ctx.admin.id)
     r = ctx.client.post('/admin/sdva/api/approval/%s' % ap.id, json={
-        'action': 'approve', 'visibility': 'listed', 'price_dollars': '1500', 'stake_pct': '12.5'})
+        'action': 'approve', 'visibility': 'listed', 'price_dollars': '9', 'stake_pct': '50'})
     check('publish approved', r.status_code == 200, r.data[:300])
     run = ss.get_run(run.id)
     page = StartupPage.query.filter_by(venture_id=run.venture_id).first()
@@ -553,17 +557,12 @@ def publish_and_labels(ctx):
     open(path, 'wb').write(keep_logo)
     ctx.login(None)
     body = ctx.client.get('/startups').get_data(as_text=True)
-    check('/startups card shows the logo instead of the initial',
-          '/startup/%s/logo' % page.slug in body and ctx.client.get('/startup/%s/logo' % page.slug).status_code == 200)
-    check('/startups card: SDVA badge, Founder: SimiSI, tier, for sale with price and stake',
-          'SDVA venture' in body and 'Founder: SimiSI' in body and 'Evidence: Early signal' in body
-          and '$1,500' in body and '12.5%' in body)
-    body = ctx.client.get('/startups?origin=human').get_data(as_text=True)
-    check('origin filter: founders only hides SDVA ventures', 'Onboard Kit' not in body)
-    check('filter bar: SDVA ventures filter with counts, shown on every view', all(
-        'SDVA ventures<span class="n">1</span>' in ctx.client.get(u).get_data(as_text=True)
-        for u in ('/startups', '/startups?origin=human', '/startups?stage=validated')))
-    body = ctx.client.get('/startups?origin=sdva').get_data(as_text=True)
+    check('/startups leaves out SDVA ventures SimiSI owns (they are listed on /ventures, Dec 2026)',
+          'Onboard Kit' not in body and 'Onboard Kit' not in ctx.client.get('/startups?origin=sdva').get_data(as_text=True)
+          and ctx.client.get('/startup/%s/logo' % page.slug).status_code == 200)
+    body = ctx.client.get('/ventures').get_data(as_text=True)
+    check('/ventures lists it with the Settings price and the buyer\'s share, and no evidence tier',
+          'Onboard Kit' in body and '$1,500' in body and '87.5%' in body and 'Early signal' not in body)
     from app.blueprints.pages.routes import _get_recent_startups
     home, fpage = ctx.client.get('/'), ctx.client.get('/founder')
     check('"Startups on SimiSI" on the home page and /founder leaves out SDVA ventures SimiSI owns',
@@ -571,24 +570,13 @@ def publish_and_labels(ctx):
           and home.status_code == 200 and fpage.status_code == 200
           and 'Onboard Kit' not in home.get_data(as_text=True) and 'Onboard Kit' not in fpage.get_data(as_text=True),
           (home.status_code, fpage.status_code, _get_recent_startups()))
-    check('SDVA ventures filter shows only SDVA ventures', 'Onboard Kit' in body and 'aria-current="page">SDVA ventures' in body)
     from app.models.sdva import SdvaRun
     from app.services import startup_page_service as sps
     prun = SdvaRun.query.filter_by(venture_id=page.venture_id).first()
     prun.location = 'United States > Texas > Austin'
     db.session.commit()
-    body = ctx.client.get('/startups').get_data(as_text=True)
-    check('market filter lists every level with counts, broadest first',
-          'id="sdMarket"' in body and body.index('>United States (1)') < body.index('Texas (1)') < body.index('Austin (1)')
-          and 'value="United States &gt; Texas"' in body)
-    hit = ctx.client.get('/startups?market=united+states').get_data(as_text=True)
-    deep = ctx.client.get('/startups?market=United+States+%3E+Texas+%3E+Austin&origin=sdva').get_data(as_text=True)
-    miss = ctx.client.get('/startups?market=Canada').get_data(as_text=True)
-    check('a country includes its states and cities (case-insensitive); the note explains the filter',
-          'Onboard Kit' in hit and 'designed for <b>United States</b>' in hit and 'Clear market' in hit
-          and 'Onboard Kit' in deep and 'designed for <b>Austin, Texas, United States</b>' in deep)
-    check('an unknown market is ignored rather than emptying the page', 'Onboard Kit' in miss and 'Clear market' not in miss)
-    check('stage and origin links keep the chosen market', 'market=United+States' in hit)
+    body = ctx.client.get('/ventures').get_data(as_text=True)
+    check('/ventures shows the market the venture was designed for', 'Austin, Texas, United States' in body)
     check('market_in matches a level and below, never a sibling or a prefix of a word',
           sps.market_in('United States > Texas > Austin', 'united states > texas')
           and not sps.market_in('United States > Texas', 'United States > Texas > Austin')
@@ -730,9 +718,23 @@ def sale(ctx):
           r.status_code == 303 and t1 is not None and t1.accepted_at and t1.agreement_version ==
           'sdva_transfer_agreement@v1' and created[0]['metadata']['product'] == 'sdva_purchase'
           and created[0]['line_items'][0]['price_data']['unit_amount'] == 150000)
+    check('checkout is for the sale price only, held for the hold window',
+          len(created[0]['line_items']) == 1 and created[0].get('expires_at'))
     ctx.login(ctx.buyer2.id)
+    body = ctx.client.get('/founder/buy/%s' % listing.id).get_data(as_text=True)
+    r = ctx.client.post('/founder/buy/%s' % listing.id, data={'accept': 'yes'})
+    check('a second buyer cannot open a checkout while the first one is held',
+          'Another buyer is checking out' in body and r.status_code == 200 and len(created) == 1
+          and SdvaTransfer.query.filter_by(buyer_user_id=ctx.buyer2.id).count() == 0)
+    # The hold expires: the second buyer may open a checkout (the paid-first rule below still applies).
+    t1.created_at = datetime.utcnow() - timedelta(minutes=int(sc.get('sdva_checkout_hold_minutes')) + 1)
+    db.session.commit()
     ctx.client.post('/founder/buy/%s' % listing.id, data={'accept': 'yes'})
     t2 = SdvaTransfer.query.filter_by(buyer_user_id=ctx.buyer2.id).first()
+    ctx.login(ctx.buyer.id)
+    r = ctx.client.get('/founder/buy/%s/done?session_id=%s' % (listing.id, t1.stripe_checkout_id))
+    check('the success page never grants ownership (only the webhook does)',
+          r.status_code == 200 and db.session.get(SdvaListing, listing.id).status == 'for_sale')
 
     def session(t, pi):
         return {'id': t.stripe_checkout_id, 'payment_status': 'paid', 'payment_intent': pi, 'amount_total': 150000,
@@ -767,9 +769,9 @@ def sale(ctx):
     check('after sale: the page is unpublished, out of the directory and no longer public',
           pg.status == 'unpublished' and not pg.show_in_directory and gone == 404
           and ctx.page.slug not in directory, (pg.status, pg.show_in_directory, gone))
-    check('buy and payment pages tell the buyer the page comes off /startups',
-          'comes off /startups' in io.open(os.path.join(ROOT, 'app/templates/sdva/buy.html'), encoding='utf-8').read()
-          and 'taken off /startups' in io.open(os.path.join(ROOT, 'app/templates/sdva/buy_pending.html'),
+    check('buy and payment pages tell the buyer the page comes off /ventures',
+          'comes off /ventures' in io.open(os.path.join(ROOT, 'app/templates/sdva/buy.html'), encoding='utf-8').read()
+          and 'taken off /ventures' in io.open(os.path.join(ROOT, 'app/templates/sdva/buy_pending.html'),
                                                encoding='utf-8').read())
     try:
         sps.publish(pg, ctx.buyer)

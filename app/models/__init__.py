@@ -105,7 +105,7 @@ from app.models.founder import (
 )
 from app.models.sdva import (
     SdvaRun, SdvaStepLog, SdvaAssumption, SdvaKillRule, SdvaEvidence, SdvaApproval, SdvaListing,
-    SdvaTransfer, SdvaTestEvent,
+    SdvaTransfer, SdvaTestEvent, SdvaPickRun, SdvaDailyPick,
 )
 
 __all__ = [
