@@ -162,6 +162,7 @@ def run_all(app, db):
     picks(ctx)
     research(ctx)
     page(ctx)
+    filters(ctx)
     prices(ctx)
     purchase(ctx)
     admin_screen(ctx)
@@ -506,6 +507,57 @@ def page(ctx):
     check('nothing for sale: "All sold for now"', 'All sold for now' in client.get('/ventures').get_data(as_text=True))
     for lid, st in saved:
         db.session.get(SdvaListing, lid).status = st
+    db.session.commit()
+
+
+def filters(ctx):
+    db, client = ctx.db, ctx.client
+    print('\n5b. /ventures market filter, keyword search, theme and footer')
+    ctx.login(None)
+    locs = {'Aster': 'United States > Texas > Austin', 'Beacon': 'United States > Texas > Dallas',
+            'Cobalt': 'Canada > Ontario'}
+    for n, loc in locs.items():
+        ctx.v[n].run.location = loc
+    ctx.v['Dune'].page.customer = 'Dental clinics with two to five chairs'
+    db.session.commit()
+
+    def slugs(html):
+        return [s for _h, s in re.findall(r'<a class="vx-row" href="([^"]+)" data-slug="([^"]+)"', html)]
+    body = client.get('/ventures').get_data(as_text=True)
+    check('the market list holds every level with counts, broadest first',
+          'value="United States"' in body and 'United States (2)' in body and 'Texas (2)' in body
+          and 'value="Canada &gt; Ontario"' in body and 'All markets' in body)
+    b = client.get('/ventures?market=United+States+%3E+Texas').get_data(as_text=True)
+    check('a market keeps only ventures in it (a state includes its cities)',
+          sorted(slugs(b)) == ['aster', 'beacon'] and 'Showing 2 of 8 ventures' in b and 'Texas, United States' in b)
+    check('row links keep the market filter', 'href="/ventures?venture=aster&amp;market=United+States+%3E+Texas"' in b
+          or 'market=United%20States%20%3E%20Texas' in b, re.findall(r'href="(/ventures\?venture=aster[^"]*)"', b))
+    check('a filtered page is not indexed', 'noindex, follow' in b)
+    b = client.get('/ventures?market=Mars').get_data(as_text=True)
+    check('an unknown market is ignored (full list)', len(slugs(b)) == len(NAMES) and 'class="vx-count"' not in b)
+    b = client.get('/ventures?q=dental').get_data(as_text=True)
+    check('keyword search looks past the name (customer text)', slugs(b) == ['dune'] and '“dental”' in b)
+    b = client.get('/ventures?q=FABLE+works').get_data(as_text=True)
+    check('every word must match, any case', slugs(b) == ['fable-works'])
+    b = client.get('/ventures?q=fable+dental').get_data(as_text=True)
+    check('no match: a clear message and a way back, not "All sold"',
+          not slugs(b) and 'No ventures match' in b and 'See all ventures' in b and 'All sold for now' not in b)
+    b = client.get('/ventures?q=small+teams&market=Canada').get_data(as_text=True)
+    check('search and market combine', slugs(b) == ['cobalt'])
+    b = client.get('/ventures?q=%3Cscript%3Ealert(1)%3C/script%3E').get_data(as_text=True)
+    check('the search text is escaped', '<script>alert(1)</script>' not in b)
+    b = client.get('/ventures?venture=dune&market=Canada').get_data(as_text=True)
+    check('a venture outside the filter: the first match shows, no "not for sale" notice',
+          slugs(b) == ['cobalt'] and 'not for sale any more' not in b)
+    body = client.get('/ventures').get_data(as_text=True)
+    check('footer is the public footer the home page uses',
+          '<footer class="pf">' in body)
+    check('/founder theme: eyebrow, On this page bar, step cards, FAQ and final band',
+          'class="vx-eyebrow"' in body and 'class="ss-subnav"' in body and 'vx-stepc' in body
+          and 'class="vx-final"' in body and 'var(--alt)' in body and '--vx-teal' not in body)
+    for n in locs:
+        ctx.v[n].run.location = None
+    ctx.v['Dune'].page.customer = None
     db.session.commit()
 
 

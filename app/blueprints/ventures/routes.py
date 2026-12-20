@@ -33,7 +33,9 @@ def index():
     from app.services import bio_seo, ventures_service as vs
     raw = (request.args.get('venture') or '').strip().lower()
     slug = raw if _SLUG_RE.match(raw) else None
-    data = vs.page_data(slug)
+    market = (request.args.get('market') or '').strip()[:250] or None
+    q = re.sub(r'\s+', ' ', request.args.get('q') or '').strip()[:100] or None
+    data = vs.page_data(slug, market=market, q=q)
     if raw and not slug and data['d'] is not None:
         data['notice'] = 'That venture is not for sale any more, so here is the first one on the list.'
     if not _is_bot():
@@ -41,9 +43,11 @@ def index():
         vs.track('ventures_view', {'pick_date': data['pick_date'].isoformat() if data['pick_date'] else None,
                                    'selected': d['slug'] if d else None,
                                    'position': d['position'] if d else None,
-                                   'ventures': len(data['items'])}, current_user)
+                                   'ventures': len(data['items']), 'market': data['market'],
+                                   'q': data['q'][:60] or None}, current_user)
     n = len(data['today'])
-    return render_template('ventures/index.html', t=vs.terms(), selected_param=bool(raw),
+    return render_template('ventures/index.html', t=vs.terms(),
+                           selected_param=bool(raw or data['market'] or data['q']),
                            today_word=_WORDS[n] if n < len(_WORDS) else str(n),
                            canonical_origin=bio_seo.canonical_origin(request.url_root), **data)
 

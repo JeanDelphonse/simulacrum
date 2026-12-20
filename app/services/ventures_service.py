@@ -34,12 +34,23 @@ def _short(text, n: int) -> str:
     return t if len(t) <= n else t[:n - 1].rsplit(' ', 1)[0] + '…'
 
 
-def page_data(selected_slug: str = None) -> dict:
-    """{'today', 'more', 'd', 'pick_date', 'notice', 'items'} for the template.
+def _haystack(*parts) -> str:
+    return re.sub(r'\s+', ' ', ' '.join(str(p or '') for p in parts)).lower()
+
+
+def _words(q: str) -> list:
+    return [w for w in re.split(r'\s+', (q or '').lower()) if w][:8]
+
+
+def page_data(selected_slug: str = None, market: str = None, q: str = None) -> dict:
+    """{'today', 'more', 'd', 'pick_date', 'notice', 'items', 'total', 'markets',
+    'market', 'market_label', 'q'} for the template. Market and keyword filter
+    the list; "Today's" keeps its pick order inside the filter.
     Never raises: a failure gives an empty list, not an error page."""
     from app.services import sdva_picks_service as sps, sdva_service as ss
-    from app.services.startup_page_service import STAGE_LABELS
-    out = {'today': [], 'more': [], 'd': None, 'pick_date': None, 'notice': None, 'items': []}
+    from app.services import startup_page_service as pgs
+    out = {'today': [], 'more': [], 'd': None, 'pick_date': None, 'notice': None, 'items': [], 'total': 0,
+           'markets': [], 'market': None, 'market_label': '', 'q': ''}
     try:
         rows = sps.eligible_rows()
     except Exception as exc:
@@ -61,12 +72,15 @@ def page_data(selected_slug: str = None) -> dict:
         pick = picks.get(venture.id)
         fact = facts.get(venture.id)
         stage = page.stage or getattr(venture, 'stage', None)
+        location = (srun.location if srun is not None else None) or None
+        area = (srun.area if srun is not None else '') or ''
+        mlabel = ss.market_label(location) if location else ''
         items.append({
             'slug': page.slug, 'name': page.name or venture.name, 'venture_id': venture.id,
-            'field': _short((srun.area if srun is not None else '') or page.one_liner, 90),
+            'field': _short(area or page.one_liner, 90),
             'description': _short(page.one_liner or page.problem or '', 400),
-            'stage': STAGE_LABELS.get(stage, '') or 'Idea',
-            'market': ss.market_label(srun.location) if srun is not None and srun.location else '',
+            'stage': pgs.STAGE_LABELS.get(stage, '') or 'Idea',
+            'market': mlabel, 'location': location,
             'best_run_by': ((pick.best_run_by if pick else None) or (fact.best_run_by if fact else None)
                             or sps.best_run_by(srun) or ''),
             'url': '/startup/%s' % page.slug,
@@ -74,7 +88,20 @@ def page_data(selected_slug: str = None) -> dict:
             'pick_date': today_date.isoformat() if pick else None,
             'fact': fact,
             'show_market_fact': fact is not None,
+            'search': _haystack(page.name, venture.name, page.one_liner, area, page.problem, page.customer,
+                                page.solution, mlabel),
         })
+    out['total'] = len(items)
+    out['markets'] = pgs._market_options([i['location'] for i in items if i['location']])
+    m = re.sub(r'\s+', ' ', market or '').strip()[:250]
+    known = next((o for o in out['markets'] if o['value'].lower() == m.lower()), None) if m else None
+    if known:
+        out['market'], out['market_label'] = known['value'], known['full']
+        items = [i for i in items if pgs.market_in(i['location'], known['value'])]
+    words = _words(q)
+    out['q'] = ' '.join(words)
+    if words:
+        items = [i for i in items if all(w in i['search'] for w in words)]
     today = sorted((i for i in items if i['position']), key=lambda i: i['position'])
     more = sorted((i for i in items if not i['position']), key=lambda i: i['name'].casefold())
     out.update(today=today, more=more, items=today + more,
@@ -84,7 +111,7 @@ def page_data(selected_slug: str = None) -> dict:
         return out
     wanted = (selected_slug or '').strip().lower()
     chosen = next((i for i in ordered if i['slug'] == wanted), None) if wanted else None
-    if wanted and chosen is None:
+    if wanted and chosen is None and not any(r[1].slug == wanted for r in rows):
         out['notice'] = 'That venture is not for sale any more, so here is the first one on the list.'
     out['d'] = chosen or ordered[0]
     return out
