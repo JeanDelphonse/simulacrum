@@ -313,6 +313,25 @@ def picks(ctx):
     check('after 21:00 Pacific the due date is the next Pacific day (and today if it has none)',
           sps.due_dates(at_2130) == [date(2026, 12, 20), date(2026, 12, 21)])
     check('before 21:00 only a missing today is due', sps.due_dates(at_1000) == [date(2026, 12, 20)])
+    d20 = date(2026, 12, 20)
+    stuck = SdvaPickRun(pick_date=d20, status='failed', error='boom', started_at=datetime.utcnow())
+    db.session.add(stuck)
+    db.session.commit()
+    check('a day whose run failed is due again (it used to be skipped forever)',
+          sps.due_dates(at_1000) == [d20])
+    stuck.status = 'researching'
+    db.session.commit()
+    check('a day whose run was cut off mid-way is due again', sps.due_dates(at_1000) == [d20])
+    stuck.status = 'done'
+    db.session.commit()
+    check('a finished day is never redone', sps.due_dates(at_1000) == []
+          and sps.due_dates(at_2130) == [date(2026, 12, 21)])
+    db.session.delete(stuck)
+    db.session.commit()
+    import cron_sdva_picks as _cron
+    src = open(_cron.__file__, encoding='utf-8').read()
+    check('the cron log says why it skipped (no spend cap) instead of staying silent',
+          "daily picks skipped" in src)
 
 
 def research(ctx):

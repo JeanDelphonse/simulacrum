@@ -55,6 +55,8 @@ def main():
         out = sps.run_due()
         if out.get('ran') or out.get('failed'):
             log.info('daily picks: ran %s, failed %s', out.get('ran'), out.get('failed'))
+        elif out.get('skipped'):
+            log.info('daily picks skipped: %s', out['skipped'])
         return 1 if out.get('failed') else 0
 
 

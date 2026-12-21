@@ -102,18 +102,18 @@ def budget_usd():
 
 def due_dates(now: datetime = None) -> list:
     """Pick dates the job should have done by now: tomorrow once the run time
-    has passed, and today if it has no run at all (a missed night or the first
-    deploy). Never an older date."""
+    has passed, and today if it isn't finished (no run yet after a missed night
+    or the first deploy, or a run that failed or was cut off). Never an older
+    date. A finished date is never redone; an unfinished one resumes with the
+    same picks, and its spend so far still counts against the cap."""
     from app.models.sdva import SdvaPickRun
     ln = local_now(now)
     today = ln.date()
-    out = []
-    if SdvaPickRun.query.filter_by(pick_date=today).first() is None:
-        out.append(today)
     hh, mm = (int(x) for x in str(_cfg('sdva_picks_run_at')).split(':'))
-    if (ln.hour, ln.minute) >= (hh, mm):
-        out.append(today + timedelta(days=1))
-    return out
+    dates = [today] + ([today + timedelta(days=1)] if (ln.hour, ln.minute) >= (hh, mm) else [])
+    done = {r.pick_date for r in SdvaPickRun.query.filter(SdvaPickRun.pick_date.in_(dates),
+                                                          SdvaPickRun.status == 'done').all()}
+    return [d for d in dates if d not in done]
 
 
 # ---------------------------------------------------------------------------
