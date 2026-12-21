@@ -19,6 +19,7 @@ Responsibilities:
 import hashlib
 import html as _html
 import logging
+import re
 from datetime import datetime, timedelta
 
 logger = logging.getLogger(__name__)
@@ -361,10 +362,11 @@ def user_has_simulation(user_id: str) -> bool:
 
 
 def resolve_segment(segment: str, phase: str = None, signup_from=None,
-                    signup_to=None) -> list:
+                    signup_to=None, user_ids=None) -> list:
     """Return a list of eligible (not suppressed / not opted-out) User rows for a segment.
 
-    segment: 'new' | 'existing' | 'existing_phase' | 'all'
+    segment: 'new' | 'existing' | 'existing_phase' | 'all' | 'member'
+    ('member' = the named user_ids only; the signup dates don't apply to it).
     """
     from app.models.user import User
     from app.models.outreach_email import EmailSuppression
@@ -377,6 +379,9 @@ def resolve_segment(segment: str, phase: str = None, signup_from=None,
         ids = _existing_user_ids(phase=phase)
     elif segment == 'all':
         ids = None
+    elif segment == 'member':
+        ids = {str(i) for i in (user_ids or []) if i}
+        signup_from = signup_to = None
     else:
         ids = set()
 
@@ -395,6 +400,38 @@ def resolve_segment(segment: str, phase: str = None, signup_from=None,
     suppressed = {s.email for s in EmailSuppression.query.all()}
     return [u for u in users
             if u.email and u.email.lower().strip() not in suppressed]
+
+
+def find_members(q: str, limit: int = 10) -> list:
+    """Members matching an email or name fragment, for sending to one member.
+    Each says whether they can be emailed and when outreach last reached them."""
+    from sqlalchemy import func, or_
+    from app.models.user import User
+    from app.models.outreach_campaign import OutreachSend
+    q = re.sub(r'\s+', ' ', q or '').strip()[:120]
+    if len(q) < 2:
+        return []
+    like = '%' + q.lower().replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+    users = (User.query.filter(User.deleted_at.is_(None))
+             .filter(or_(func.lower(User.email).like(like, escape='\\'),
+                         func.lower(User.full_name).like(like, escape='\\')))
+             .order_by(User.email).limit(limit).all())
+    out = []
+    for u in users:
+        email = (u.email or '').lower().strip()
+        last = (db_session().query(func.max(OutreachSend.sent_at))
+                .filter(OutreachSend.user_id == u.id, OutreachSend.status == OutreachSend.STATUS_SENT).scalar())
+        reason = None
+        if not email:
+            reason = 'no email address'
+        elif is_suppressed(email):
+            reason = 'unsubscribed or suppressed'
+        out.append({'id': u.id, 'name': u.full_name or '', 'email': u.email or '',
+                    'can_email': reason is None, 'reason': reason,
+                    'last_outreach_at': last.isoformat() if last else None,
+                    'cap_until': ((last + timedelta(hours=24)).isoformat()
+                                  if last and last > datetime.utcnow() - timedelta(hours=24) else None)})
+    return out
 
 
 def segment_counts() -> dict:

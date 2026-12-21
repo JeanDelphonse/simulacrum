@@ -47,6 +47,15 @@
 .pill-scheduled { background:#ede9fe; color:#6d28d9; }
 .pill-sent { background:#dcfce7; color:#16a34a; }
 .pill-skipped, .pill-suppressed, .pill-failed { background:#fee2e2; color:#b91c1c; }
+.out-member-results { list-style:none; margin:.35rem 0 0; padding:0; border:1px solid #e5e7eb; border-radius:8px; max-height:240px; overflow-y:auto; }
+.out-member-results:empty { display:none; }
+.out-member-results li { padding:.5rem .7rem; border-bottom:1px solid #f3f4f6; font-size:.82rem; cursor:pointer; }
+.out-member-results li:last-child { border-bottom:none; }
+.out-member-results li:hover, .out-member-results li:focus { background:#f0fdfa; outline:none; }
+.out-member-results li.off { color:#9ca3af; cursor:not-allowed; background:#fff; }
+.out-member-results small { display:block; color:#6b7280; }
+.out-member-chosen { margin-top:.5rem; padding:.55rem .75rem; border:1px solid #99f6e4; background:#f0fdfa; border-radius:8px; font-size:.82rem; display:flex; justify-content:space-between; gap:.5rem; align-items:center; }
+.out-member-chosen button { background:none; border:none; color:#0d9488; font-weight:600; cursor:pointer; }
 .out-editor-grid { display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; }
 @media (max-width:820px){ .out-editor-grid{ grid-template-columns:1fr; } }
 .out-msg { font-size:.8rem; margin-top:.6rem; }
@@ -249,7 +258,14 @@
               <option value="existing">Existing users (has a simulation)</option>
               <option value="existing_phase">Existing users by phase</option>
               <option value="all">All users</option>
+              <option value="member">A specific member</option>
             </select>
+          </div>
+          <div class="out-field" id="bcMemberField" style="display:none;">
+            <label for="bcMemberQ">Member (search by email or name)</label>
+            <input type="text" id="bcMemberQ" autocomplete="off" placeholder="At least 2 characters" oninput="searchMembers()">
+            <ul class="out-member-results" id="bcMemberResults" role="listbox" aria-label="Matching members"></ul>
+            <div class="out-member-chosen" id="bcMemberChosen" style="display:none;"></div>
           </div>
           <div class="out-field" id="bcPhaseField" style="display:none;">
             <label>Phase</label>
@@ -259,7 +275,7 @@
               <option value="dormant">Dormant</option>
             </select>
           </div>
-          <div class="out-row">
+          <div class="out-row" id="bcDates">
             <div class="out-field">
               <label>Signed up from (optional)</label>
               <input type="datetime-local" id="bcFrom" onchange="refreshCount()">
@@ -548,15 +564,55 @@ async function removeEnrollment(id){
 function bcPayload(){
   const p = {segment:document.getElementById('bcSegment').value};
   if(p.segment==='existing_phase') p.phase = document.getElementById('bcPhase').value;
+  if(p.segment==='member'){ p.user_id = BC_MEMBER ? BC_MEMBER.id : ''; return p; }
   const f=document.getElementById('bcFrom').value, t=document.getElementById('bcTo').value;
   if(f) p.signup_from=f; if(t) p.signup_to=t;
   return p;
 }
 function onSegmentChange(){
-  document.getElementById('bcPhaseField').style.display =
-    document.getElementById('bcSegment').value==='existing_phase' ? 'block':'none';
+  const seg = document.getElementById('bcSegment').value;
+  document.getElementById('bcPhaseField').style.display = seg==='existing_phase' ? 'block':'none';
+  document.getElementById('bcMemberField').style.display = seg==='member' ? 'block':'none';
+  document.getElementById('bcDates').style.display = seg==='member' ? 'none':'';
   refreshCount();
 }
+// ── One member ──
+let BC_MEMBER = null, BC_FOUND = [], _memTimer = null;
+function searchMembers(){
+  clearTimeout(_memTimer);
+  const q = document.getElementById('bcMemberQ').value.trim();
+  const ul = document.getElementById('bcMemberResults');
+  if(q.length < 2){ ul.innerHTML=''; return; }
+  _memTimer = setTimeout(async ()=>{
+    const d = await jget(OUT+'/members?q='+encodeURIComponent(q));
+    BC_FOUND = d.members||[];
+    ul.innerHTML = BC_FOUND.length ? BC_FOUND.map((m,i)=>
+      `<li role="option" tabindex="0" data-i="${i}" class="${m.can_email?'':'off'}" aria-disabled="${m.can_email?'false':'true'}">`+
+      `<b>${esc(m.name||'(no name)')}</b> &lt;${esc(m.email||'no email')}&gt;`+
+      `<small>${m.can_email ? (m.last_outreach_at ? 'Last outreach '+fmtDate(m.last_outreach_at) : 'No outreach yet') : 'Can\'t email: '+esc(m.reason)}</small></li>`).join('')
+      : '<li class="off">No members match.</li>';
+  }, 250);
+}
+function pickMember(i){
+  const m = BC_FOUND[i];
+  if(!m || !m.can_email) return;
+  BC_MEMBER = m;
+  document.getElementById('bcMemberResults').innerHTML='';
+  document.getElementById('bcMemberQ').value='';
+  const box = document.getElementById('bcMemberChosen');
+  box.innerHTML = `<span>To <b>${esc(m.name||m.email)}</b> &lt;${esc(m.email)}&gt;`+
+    (m.cap_until ? `<br><small>Already emailed in the last 24 hours, so this waits until ${esc(fmtDate(m.cap_until))}.</small>` : '')+
+    `</span><button type="button" onclick="clearMember()">Change</button>`;
+  box.style.display='flex';
+  refreshCount();
+}
+function clearMember(){
+  BC_MEMBER=null; const box=document.getElementById('bcMemberChosen'); box.style.display='none'; box.innerHTML='';
+  document.getElementById('bcMemberQ').focus(); refreshCount();
+}
+document.addEventListener('click', e=>{ const li=e.target.closest('#bcMemberResults li[data-i]'); if(li) pickMember(+li.dataset.i); });
+document.addEventListener('keydown', e=>{ const li=e.target.closest && e.target.closest('#bcMemberResults li[data-i]');
+  if(li && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); pickMember(+li.dataset.i); } });
 async function refreshCount(){
   const r = await jsend(OUT+'/broadcast/count','POST',bcPayload());
   document.getElementById('bcCount').textContent = r.ok ? r.data.count : '—';
@@ -599,6 +655,11 @@ function buildBroadcastBody(confirm){
   return p;
 }
 async function sendBroadcast(){
+  if(document.getElementById('bcSegment').value==='member'){
+    if(!BC_MEMBER){ const m=document.getElementById('bcMsg'); m.textContent='Choose a member first.'; m.className='out-msg err'; return; }
+    const when = document.getElementById('bcSchedule').value ? 'Schedule this email for ' : 'Send this email now to ';
+    if(!confirm(when + (BC_MEMBER.name||BC_MEMBER.email) + ' <' + BC_MEMBER.email + '>?')) return;
+  }
   const r=await jsend(OUT+'/broadcast/send','POST',buildBroadcastBody(false));
   if(r.status===409 && r.data.requires_confirmation){
     document.getElementById('confirmText').textContent = r.data.message;
@@ -616,7 +677,9 @@ async function confirmSend(){
 }
 function finishBroadcast(r){
   const m=document.getElementById('bcMsg');
-  if(r.ok){ m.textContent = `Done — ${r.data.recipient_count} recipients, ${r.data.sent||0} sent${r.data.created&&!r.data.sent?', '+r.data.created+' scheduled':''}.`;
+  if(r.ok){ const dfr = r.data.deferred_frequency_cap||0;
+    m.textContent = `Done — ${r.data.recipient_count} recipient${r.data.recipient_count===1?'':'s'}, ${r.data.sent||0} sent`+
+      (dfr ? `, ${dfr} held 24 hours (already emailed today)` : (r.data.created&&!r.data.sent?', '+r.data.created+' scheduled':''))+'.';
     m.className='out-msg ok'; loadOverview(); }
   else { m.textContent='Error: '+(r.data.error||r.status); m.className='out-msg err'; }
 }

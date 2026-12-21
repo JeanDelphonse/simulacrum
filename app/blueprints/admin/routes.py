@@ -1735,8 +1735,18 @@ def _broadcast_recipients(data):
             signup_to = _dt.fromisoformat(data['signup_to'].replace('Z', ''))
         except ValueError:
             pass
+    user_ids = [str(data.get('user_id') or '').strip()] if segment == 'member' else None
     return ocs.resolve_segment(segment, phase=phase,
-                               signup_from=signup_from, signup_to=signup_to)
+                               signup_from=signup_from, signup_to=signup_to, user_ids=user_ids)
+
+
+@admin_bp.route('/outreach/members', methods=['GET'])
+@login_required
+@admin_required
+def outreach_find_members():
+    """Members matching ?q= (email or name), for a broadcast to one member."""
+    from app.services import outreach_campaign_service as ocs
+    return jsonify({'members': ocs.find_members(request.args.get('q') or '')}), 200
 
 
 @admin_bp.route('/outreach/broadcast/count', methods=['POST'])
@@ -1783,6 +1793,13 @@ def outreach_broadcast_send():
 
     recipients = _broadcast_recipients(data)
     count = len(recipients)
+    if count == 0 and data.get('segment') == 'member':
+        from app.models.user import User
+        u = User.query.filter(User.id == str(data.get('user_id') or ''), User.deleted_at.is_(None)).first()
+        if u is None:
+            return jsonify({'error': 'Choose a member first'}), 400
+        return jsonify({'error': 'This member can\'t be emailed: no address, or they unsubscribed '
+                                 'or are suppressed'}), 400
     if count == 0:
         return jsonify({'error': 'No eligible recipients in this segment'}), 400
 
@@ -1811,6 +1828,7 @@ def outreach_broadcast_send():
     )
     AuditLog.log('outreach_broadcast_sent', user_id=current_user.id, metadata={
         'segment': data.get('segment'), 'count': count,
+        'member_id': recipients[0].id if data.get('segment') == 'member' else None,
         'scheduled': bool(schedule_at), 'subject': subject[:120],
     })
     db.session.commit()
