@@ -403,13 +403,22 @@ def page(ctx):
     r = client.get('/ventures')
     body = r.get_data(as_text=True)
     check('loads for signed-out visitors', r.status_code == 200, r.status_code)
-    rows = re.findall(r'<a class="vx-row" href="([^"]+)" data-slug="([^"]+)"', body)
+    rows = re.findall(r'<a class="vx-(?:row|pick)" href="([^"]+)" data-slug="([^"]+)"', body)
     first = rows[0][1] if rows else None
     check('Today\'s group first, in pick order, then the rest A-Z; each venture once',
           "Today's eight" in body and len(rows) == len(NAMES) and len({s for _h, s in rows}) == len(NAMES))
+    picks_html = re.findall(r'<a class="vx-pick"[^>]*data-slug="([^"]+)" data-pos="(\d+)"', body)
+    list_html = re.findall(r'<a class="vx-row"[^>]*data-slug="([^"]+)"', body)
+    check('today\'s ventures are cards in a row below the search, in pick order, and not repeated in the list',
+          [int(n) for _s, n in picks_html] == list(range(1, len(picks_html) + 1)) and len(picks_html) == len(NAMES)
+          and not set(list_html) & {s for s, _n in picks_html}
+          and body.index('id="vxFilters"') < body.index('class="vx-today"') < body.index('id="vxBrowse"'),
+          (picks_html, list_html))
+    check('when every venture is in today\'s cards, the details panel takes the full width (no empty list)',
+          'class="vx-browse solo"' in body and 'class="vx-list"' not in body)
     today_slugs = [p.venture_id for p in sps.picks_for(sps.local_today())]
     def selected(html):
-        return re.findall(r'<a class="vx-row"[^>]*data-slug="([^"]+)"[^>]*aria-current="true"', html)
+        return re.findall(r'<a class="vx-(?:row|pick)"[^>]*data-slug="([^"]+)"[^>]*aria-current="true"', html)
 
     def showing(html):
         return re.findall(r'<article class="vx-detail" id="vd-([^"]+)" data-slug="[^"]+" data-name="[^"]*">', html)
@@ -456,7 +465,7 @@ def page(ctx):
     db.session.commit()
     body = client.get('/ventures?venture=aster').get_data(as_text=True)
     check('no picks for today: no "Today\'s" group, never an old set; the full list A-Z',
-          "Today's" not in body and 'All ventures' in body)
+          "Today's" not in body and 'All ventures' in body and 'class="vx-pick"' not in body)
     check('approved research from an earlier pick shows while within the maximum source age', '655,000' in body)
     sc.set('sdva_picks_max_source_months', 1, ctx.admin.id)
     check('past the maximum source age it no longer shows',
@@ -497,7 +506,7 @@ def page(ctx):
     check('no investment, returns, validated or proven language',
           not re.search(r'\b(returns?|validated|proven|invest in)\b', lower.replace('not an investment', '')))
     check('accessible list: labelled nav, aria-current, live region, 360px layout rule',
-          'aria-label="Ventures for sale"' in body and 'aria-live="polite"' in body
+          ('ventures for sale"' in body.lower() or 'aria-labelledby="vx-h-today"' in body) and 'aria-live="polite"' in body
           and '@media (max-width: 820px)' in body and 'height: 300px' in body)
     # All sold
     from app.models.sdva import SdvaListing
@@ -522,7 +531,7 @@ def filters(ctx):
     db.session.commit()
 
     def slugs(html):
-        return [s for _h, s in re.findall(r'<a class="vx-row" href="([^"]+)" data-slug="([^"]+)"', html)]
+        return [s for _h, s in re.findall(r'<a class="vx-(?:row|pick)" href="([^"]+)" data-slug="([^"]+)"', html)]
     body = client.get('/ventures').get_data(as_text=True)
     check('the market list holds every level with counts, broadest first',
           'value="United States"' in body and 'United States (2)' in body and 'Texas (2)' in body
@@ -558,9 +567,9 @@ def filters(ctx):
     ctx.v['Aster'].page.logo_path = 'startup_logos/%s.png' % ctx.v['Aster'].page.id
     db.session.commit()
     body = client.get('/ventures').get_data(as_text=True)
-    nav = body.split('aria-label="Ventures for sale"', 1)[-1].split('</nav>', 1)[0]
+    nav = body.split('id="vxPicker"', 1)[-1].split('class="vx-detail"', 1)[0]
     check('list rows show the venture logo as a thumbnail, from the public logo route',
-          '<img class="vx-logo" src="/startup/aster/logo"' in nav and 'alt=""' in nav)
+          'class="vx-logo" src="/startup/aster/logo"' in nav and 'alt=""' in nav)
     check('a venture without a logo shows its first letter instead (and a failed logo falls back to it)',
           '<span class="vx-logo vx-logo-ph" aria-hidden="true">B</span>' in nav
           and 'onerror="vxLogoFail(this)"' in nav and 'function vxLogoFail' in body.split('</head>', 1)[0])
