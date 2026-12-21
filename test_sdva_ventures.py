@@ -555,6 +555,16 @@ def filters(ctx):
     check('/founder theme: eyebrow, On this page bar, step cards, FAQ and final band',
           'class="vx-eyebrow"' in body and 'class="ss-subnav"' in body and 'vx-stepc' in body
           and 'class="vx-final"' in body and 'var(--alt)' in body and '--vx-teal' not in body)
+    ctx.v['Aster'].page.logo_path = 'startup_logos/%s.png' % ctx.v['Aster'].page.id
+    db.session.commit()
+    body = client.get('/ventures').get_data(as_text=True)
+    nav = body.split('aria-label="Ventures for sale"', 1)[-1].split('</nav>', 1)[0]
+    check('list rows show the venture logo as a thumbnail, from the public logo route',
+          '<img class="vx-logo" src="/startup/aster/logo"' in nav and 'alt=""' in nav)
+    check('a venture without a logo shows its first letter instead (and a failed logo falls back to it)',
+          '<span class="vx-logo vx-logo-ph" aria-hidden="true">B</span>' in nav
+          and 'onerror="vxLogoFail(this)"' in nav and 'function vxLogoFail' in body.split('</head>', 1)[0])
+    ctx.v['Aster'].page.logo_path = None
     for n in locs:
         ctx.v[n].run.location = None
     ctx.v['Dune'].page.customer = None

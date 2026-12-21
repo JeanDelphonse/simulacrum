@@ -16,6 +16,14 @@
   <link rel="canonical" href="{{ canonical_origin }}{{ url_for('ventures.index') }}">
   <meta property="og:url" content="{{ canonical_origin }}{{ url_for('ventures.index') }}">
   <meta name="robots" content="{{ 'noindex, follow' if selected_param else 'index, follow' }}">
+  <script>
+function vxLogoFail(img) {
+  var s = document.createElement('span');
+  s.className = 'vx-logo vx-logo-ph'; s.setAttribute('aria-hidden', 'true');
+  s.textContent = img.getAttribute('data-initial') || '';
+  img.replaceWith(s);
+}
+  </script>
   <style>
     .vx { color: var(--ink); }
     .vx .wrap { max-width: 1120px; }
@@ -60,6 +68,14 @@
     .vx .vx-row:hover { background: #E8ECF2; }
     .vx .vx-row[aria-current="true"] { background: var(--ink); color: #fff; border-left-color: var(--gold); }
     .vx .vx-row:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
+    .vx .vx-row { display: flex; gap: .75rem; align-items: center; }
+    .vx-row-text { min-width: 0; flex: 1; }
+    .vx-logo { width: 40px; height: 40px; flex: none; border-radius: 10px; object-fit: contain; padding: 3px; box-sizing: border-box;
+               background: #fff; border: 1px solid var(--rule); }
+    .vx-logo-ph { display: grid; place-items: center; padding: 0; background: var(--ink); color: var(--gold-hi); border-color: var(--ink);
+                  font-weight: 800; font-size: 1.05rem; }
+    .vx .vx-row[aria-current="true"] .vx-logo { border-color: rgba(255,255,255,.35); }
+    .vx .vx-row[aria-current="true"] .vx-logo-ph { background: #fff; color: var(--ink); border-color: #fff; }
     .vx-row-name { display: block; font-size: 1.02rem; font-weight: 700; line-height: 1.3; }
     .vx-row-field { display: block; font-size: .88rem; line-height: 1.4; }
     .vx .vx-detail[id] { padding: clamp(1.5rem, 3.5vw, 2.75rem); display: flex; flex-direction: column; gap: 1.4rem; align-items: flex-start; min-width: 0;
@@ -129,7 +145,7 @@
 {% block content %}
 {% import 'partials/_page_subnav.html' as subnav_ui %}
 {% macro row(v) -%}
-<a class="vx-row" href="{{ url_for('ventures.index', venture=v.slug, market=market or None, q=q or None) }}" data-slug="{{ v.slug }}"{% if v.position %} data-pos="{{ v.position }}"{% endif %}{% if d and v.slug == d.slug %} aria-current="true"{% endif %}><span class="vx-row-name">{{ v.name }}</span>{% if v.field %}<span class="vx-row-field">{{ v.field }}</span>{% endif %}</a>
+<a class="vx-row" href="{{ url_for('ventures.index', venture=v.slug, market=market or None, q=q or None) }}" data-slug="{{ v.slug }}"{% if v.position %} data-pos="{{ v.position }}"{% endif %}{% if d and v.slug == d.slug %} aria-current="true"{% endif %}>{% if v.logo %}<img class="vx-logo" src="{{ url_for('startup.page_logo', slug=v.slug) }}" alt="" width="40" height="40" loading="lazy" decoding="async" data-initial="{{ v.initial }}" onerror="vxLogoFail(this)">{% else %}<span class="vx-logo vx-logo-ph" aria-hidden="true">{{ v.initial }}</span>{% endif %}<span class="vx-row-text"><span class="vx-row-name">{{ v.name }}</span>{% if v.field %}<span class="vx-row-field">{{ v.field }}</span>{% endif %}</span></a>
 {%- endmacro %}
 <div class="vx ss-has-subnav">
 {% set vx_links = [('ventures', 'Ventures'), ('included', 'What you get'), ('steps', 'How it works'), ('questions', 'Questions')] %}

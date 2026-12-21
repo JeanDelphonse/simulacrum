@@ -77,6 +77,7 @@ def page_data(selected_slug: str = None, market: str = None, q: str = None) -> d
         mlabel = ss.market_label(location) if location else ''
         items.append({
             'slug': page.slug, 'name': page.name or venture.name, 'venture_id': venture.id,
+            'logo': bool(page.logo_path), 'initial': ((page.name or venture.name or '?').strip()[:1] or '?').upper(),
             'field': _short(area or page.one_liner, 90),
             'description': _short(page.one_liner or page.problem or '', 400),
             'stage': pgs.STAGE_LABELS.get(stage, '') or 'Idea',
