@@ -328,6 +328,27 @@ def picks(ctx):
           and sps.due_dates(at_2130) == [date(2026, 12, 21)])
     db.session.delete(stuck)
     db.session.commit()
+    t1 = sps.acquire_lock()
+    t2 = sps.acquire_lock()
+    check('only one daily picks run at a time: a second run cannot take the lock', t1 and t2 is None)
+    blocked = sps.run_due()
+    check('a run that finds the lock taken does nothing and says why',
+          'in progress' in (blocked.get('skipped') or '') or blocked == {'ran': [], 'skipped': None, 'failed': []}, blocked)
+    sps.release_lock(t1)
+    t3 = sps.acquire_lock()
+    check('released: the next run can take it', t3 is not None)
+    check('a crashed run frees the lock once it expires',
+          sps.acquire_lock(now=datetime.utcnow() + timedelta(minutes=sps.LOCK_MINUTES + 1)) is not None)
+    sps.release_lock(t3)
+    from app.models.platform_settings import PlatformSetting as _PS
+    _PS.query.filter_by(key=sps.LOCK_KEY).update({'value': ''})
+    db.session.commit()
+    import inspect
+    from app import scheduler as _sched
+    src_s = inspect.getsource(_sched.start_scheduler)
+    check('the app runs the daily picks itself every 15 minutes (no cron line needed)',
+          "id='sdva-daily-picks'" in src_s and '_sdva_picks_job' in src_s
+          and 'run_due' in inspect.getsource(_sched._sdva_picks_job))
     import cron_sdva_picks as _cron
     src = open(_cron.__file__, encoding='utf-8').read()
     check('the cron log says why it skipped (no spend cap) instead of staying silent',

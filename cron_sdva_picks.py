@@ -9,8 +9,13 @@ sourced market fact for each within the spend cap. If today has no picks yet
 (a missed night or the first deploy) it makes today's too. With no "Maximum AI
 spend per daily run" set it does nothing at all.
 
+The app runs the same job itself every 15 minutes (app/scheduler.py,
+sdva-daily-picks), so this cron line is optional: it keeps the picks coming
+when the site has had no visitors and its workers are asleep. Both share one
+database lock (sdva_picks_service.acquire_lock), so they never run at once.
+
 Idempotent: a finished day is left alone and an interrupted one resumes with
-the same picks. A lock file stops two runs from overlapping.
+the same picks. A lock file stops two cron runs from overlapping.
 
 cPanel cron command (same interpreter as cron_sdva.py), every 15 minutes:
   */15 * * * * /home/dburriyy6pdz/virtualenv/simisi/3.9/bin/python \

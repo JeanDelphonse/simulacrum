@@ -199,20 +199,81 @@ def ensure_picks(pick_date: date, rng=None) -> list:
     return picks_for(pick_date)
 
 
+# One run at a time across every app worker process, the app's own scheduler
+# and the cPanel cron job: a lease row in platform_settings. Its value is
+# "<expiry, ISO>|<token>", so "value < now" (string order) means free or expired.
+LOCK_KEY = 'sdva_picks_lock'
+LOCK_MINUTES = 45                 # longer than a full day's research; a crashed run frees it after this
+
+
+def _stamp(t: datetime) -> str:
+    return t.strftime('%Y-%m-%dT%H:%M:%S')
+
+
+def acquire_lock(now: datetime = None):
+    """The lease token, or None while another run holds it."""
+    import secrets
+    from sqlalchemy import update
+    from sqlalchemy.exc import IntegrityError
+    from app.models.platform_settings import PlatformSetting
+    db = _db()
+    now = now or _utcnow()
+    if PlatformSetting.query.filter_by(key=LOCK_KEY).first() is None:
+        try:
+            db.session.add(PlatformSetting(key=LOCK_KEY, value=''))
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+    token = secrets.token_hex(8)
+    res = db.session.execute(
+        update(PlatformSetting)
+        .where(PlatformSetting.key == LOCK_KEY, PlatformSetting.value < _stamp(now))
+        .values(value='%s|%s' % (_stamp(now + timedelta(minutes=LOCK_MINUTES)), token))
+        .execution_options(synchronize_session=False))
+    db.session.commit()
+    return token if res.rowcount == 1 else None
+
+
+def release_lock(token: str) -> None:
+    from sqlalchemy import update
+    from app.models.platform_settings import PlatformSetting
+    db = _db()
+    try:
+        db.session.execute(update(PlatformSetting)
+                           .where(PlatformSetting.key == LOCK_KEY, PlatformSetting.value.like('%|' + token))
+                           .values(value='').execution_options(synchronize_session=False))
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        logger.warning('sdva picks lock not released (it expires on its own): %s', exc)
+
+
 def run_due(now: datetime = None) -> dict:
-    """The cron entry point. Never raises."""
+    """The entry point for the app's scheduler, the cron job and Admin -> Run
+    what is due now. Never raises. Only one run at a time (acquire_lock)."""
     out = {'ran': [], 'skipped': None, 'failed': []}
+    token = None
     try:
         if budget_usd() is None:
             out['skipped'] = 'No maximum AI spend is set, so the daily picks job is off.'
             return out
-        for d in due_dates(now):
+        dates = due_dates(now)
+        if not dates:
+            return out
+        token = acquire_lock()
+        if token is None:
+            out['skipped'] = 'Another daily picks run is in progress.'
+            return out
+        for d in due_dates(now):              # again: the run that held the lock may have finished them
             r = run_for(d)
             (out['failed'] if r.get('status') == 'failed' else out['ran']).append(d.isoformat())
     except Exception as exc:
         _db().session.rollback()
         logger.error('sdva daily picks failed: %s', exc)
         out['failed'].append(str(exc)[:200])
+    finally:
+        if token:
+            release_lock(token)
     return out
 
 

@@ -96,6 +96,18 @@ def _outreach_drip_job(app):
     _run_with_retry(app, 'outreach drip/broadcast job', _run)
 
 
+def _sdva_picks_job(app):
+    """/ventures daily picks: the same work as cron_sdva_picks.py, so the picks
+    don't depend on a cPanel cron line. One run at a time across workers and the
+    cron job (sdva_picks_service.acquire_lock). Off while no AI spend cap is set."""
+    def _run():
+        from app.services import sdva_picks_service as sps
+        out = sps.run_due()
+        if out.get('ran') or out.get('failed'):
+            logger.info('APScheduler: daily picks ran %s, failed %s', out.get('ran'), out.get('failed'))
+    _run_with_retry(app, 'sdva daily picks job', _run)
+
+
 def _sme_rec_expiry_job(app):
     """SIM-PRD-SME-002 §4 — auto-expire untouched recommendations past their window."""
     def _run():
@@ -265,6 +277,16 @@ def start_scheduler(app):
         seconds=1800,
         args=[app],
         id='outreach-drip-check',
+        replace_existing=True,
+    )
+
+    # /ventures daily picks (also run by cron_sdva_picks.py if that cron line exists).
+    _scheduler.add_job(
+        _sdva_picks_job,
+        'interval',
+        seconds=900,
+        args=[app],
+        id='sdva-daily-picks',
         replace_existing=True,
     )
 
