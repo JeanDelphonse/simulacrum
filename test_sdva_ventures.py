@@ -735,6 +735,7 @@ def site(ctx):
     check('sitemap lists /ventures', '/ventures</loc>' in sm)
     st = client.get('/startups').get_data(as_text=True)
     check('/startups no longer lists SDVA ventures SimiSI owns', 'Aster' not in st and 'Dune' not in st)
+    check('/startups links to /ventures ("Own a venture")', 'href="/ventures">Own a venture</a>' in st.split('</header>', 1)[0])
     def product_col(html):
         m = re.search(r'<h4>Product</h4>(.*?)</ul>', html, re.S)
         return m.group(1) if m else ''
