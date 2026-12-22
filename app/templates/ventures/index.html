@@ -38,6 +38,8 @@ function vxLogoFail(img) {
     .vx-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 3rem; align-items: center; }
     .vx-ctas { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; margin: 1.4rem 0 .6rem; }
     .vx .vx-small { font-size: .92rem; }
+    .vx .vx-alt { margin-top: .35rem; }
+    .vx .vx-alt a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
     .vx-art { width: 100%; max-width: 540px; height: auto; aspect-ratio: 16 / 9; object-fit: cover; display: block; margin: 0 auto; border-radius: 16px;
               box-shadow: 0 24px 60px rgba(13,27,62,.12), 0 2px 6px rgba(13,27,62,.06); }
 
@@ -186,6 +188,7 @@ function vxLogoFail(img) {
           {% if not current_user.is_authenticated %}<a class="btn" href="{{ url_for('pages.register_page') }}">Create a free account</a>{% endif %}
         </div>
         <p class="vx-small">{{ t.price }} each. No Founder Track fee. You own {{ t.buyer_stake }}.</p>
+        <p class="vx-small vx-alt">Looking for founder-led startups? <a href="{{ url_for('startup.directory') }}">Browse all startups</a></p>
       </div>
       <picture>
         <source type="image/webp" srcset="{{ url_for('static', filename='img/ventures-shop-720.webp') }} 720w, {{ url_for('static', filename='img/ventures-shop-1280.webp') }} 1280w" sizes="(max-width: 960px) 92vw, 540px">

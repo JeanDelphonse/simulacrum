@@ -736,6 +736,8 @@ def site(ctx):
     st = client.get('/startups').get_data(as_text=True)
     check('/startups no longer lists SDVA ventures SimiSI owns', 'Aster' not in st and 'Dune' not in st)
     check('/startups links to /ventures ("Own a venture")', 'href="/ventures">Own a venture</a>' in st.split('</header>', 1)[0])
+    vb = client.get('/ventures').get_data(as_text=True)
+    check('/ventures links to /startups ("Browse all startups")', 'href="/startups">Browse all startups</a>' in vb)
     def product_col(html):
         m = re.search(r'<h4>Product</h4>(.*?)</ul>', html, re.S)
         return m.group(1) if m else ''
