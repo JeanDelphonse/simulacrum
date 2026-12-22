@@ -5,6 +5,12 @@
 .user-status-badge { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding:.15rem .5rem; border-radius:20px; }
 .user-status-badge.active { background:rgba(22,163,74,.1); color:#16a34a; }
 .user-status-badge.deactivated { background:rgba(220,38,38,.1); color:#dc2626; }
+.stage-pill { display:inline-block; font-size:.74rem; font-weight:600; padding:.12rem .5rem; border-radius:20px; white-space:nowrap; }
+.stage-pill.stage-unverified { background:#fee2e2; color:#991b1b; }
+.stage-pill.stage-wizard { background:#fef3c7; color:#92400e; }
+.stage-pill.stage-draft_bio { background:#e0f2fe; color:#075985; }
+.stage-pill.stage-published { background:#dcfce7; color:#166534; }
+.stage-pill.stage-staff, .stage-pill.stage-none { background:#f3f4f6; color:#4b5563; }
 </style>
 {% endblock %}
 {% block content %}
@@ -290,7 +296,7 @@
     {% endif %}
     {# data-filter="on": always filterable, even on a small user base. #}
     <table class="admin-table" id="usersTable" data-filter="on">
-      <thead><tr><th>Name</th><th>Email</th><th>Simulations</th><th>Spend</th><th>Joined</th><th>Public Profile</th><th>Status</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Name</th><th>Email</th><th>Simulations</th><th>Spend</th><th>Joined</th><th>Public Profile</th><th>Stage</th><th>Status</th><th>Actions</th></tr></thead>
       <tbody>
         {% for u in users %}
         {% set profile = profiles.get(u.id) %}
@@ -309,6 +315,8 @@
             <span style="font-size:.78rem;color:var(--mute)">—</span>
             {% endif %}
           </td>
+          {% set st = stages.get(u.id) if stages else None %}
+          <td><span class="stage-pill stage-{{ st.key if st else 'none' }}">{{ st.label if st else '—' }}</span></td>
           <td>
             {% if u.deleted_at %}
             <span class="user-status-badge deactivated" data-uid="{{ u.id }}">Deactivated</span>

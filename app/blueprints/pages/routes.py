@@ -1138,6 +1138,12 @@ def admin_view():
     users = User.query.order_by(User.created_at.desc()).limit(render_limit).all()
     user_ids = [u.id for u in users]
     profiles = {p.user_id: p for p in UserProfile.query.filter(UserProfile.user_id.in_(user_ids)).all()}
+    try:
+        from app.services.onboarding_nudge_service import stages_for
+        stages = stages_for(users, profiles)
+    except Exception as exc:
+        current_app.logger.warning('admin users: onboarding stages unavailable: %s', exc)
+        stages = {}
 
     total_completed = Simulation.query.filter_by(status=Simulation.STATUS_COMPLETE).count()
     total_refunded = Simulation.query.filter_by(status=Simulation.STATUS_REFUNDED).count()
@@ -1166,7 +1172,7 @@ def admin_view():
     except Exception:
         signup_declines = []
     return render_template('admin/index.html', settings=settings, users=users,
-                           profiles=profiles, revenue_stats=revenue_stats,
+                           profiles=profiles, stages=stages, revenue_stats=revenue_stats,
                            users_total=users_total, signup_declines=signup_declines)
 
 

@@ -90,6 +90,9 @@ def _outreach_drip_job(app):
         )
         process_drip_queue()
         process_scheduled_broadcasts()
+        # "Finish setting up" reminders (off until enabled in Admin -> Outreach).
+        from app.services.onboarding_nudge_service import send_due
+        send_due()
     _run_with_retry(app, 'outreach drip/broadcast job', _run)
 
 

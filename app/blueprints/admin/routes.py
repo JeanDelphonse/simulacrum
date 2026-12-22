@@ -1377,8 +1377,10 @@ def outreach_list_templates():
         })
     # Named (non-drip) broadcast templates. The contact invite has its own editor.
     from app.services.contact_invite_service import TEMPLATE_KEY as _INVITE_KEY
+    from app.services.onboarding_nudge_service import TEMPLATE_KEYS as _NUDGE_KEYS
     for t in OutreachTemplate.query.filter(OutreachTemplate.is_drip == False,  # noqa: E712
-                                           OutreachTemplate.template_key != _INVITE_KEY).all():
+                                           OutreachTemplate.template_key != _INVITE_KEY,
+                                           ~OutreachTemplate.template_key.in_(_NUDGE_KEYS)).all():
         out.append(t.to_dict())
     return jsonify({
         'templates': out,
@@ -1424,6 +1426,96 @@ def outreach_update_template(template_key):
                  metadata={'template_key': template_key})
     db.session.commit()
     return jsonify(row.to_dict()), 200
+
+
+# ── Setup reminders (onboarding_nudge_service) ─────────────────────────────
+
+@admin_bp.route('/outreach/nudges', methods=['GET'])
+@login_required
+@admin_required
+def outreach_nudges():
+    """Settings, members per onboarding stage, who is due a reminder now, the copy."""
+    from app.services import onboarding_nudge_service as ons
+    p = ons.plan()
+    return jsonify({'config': p['config'], 'counts': p['counts'], 'due': p['due'],
+                    'stage_labels': ons.STAGE_LABELS,
+                    'templates': [ons.get_template(k) for k in ons.TEMPLATE_KEYS]}), 200
+
+
+@admin_bp.route('/outreach/nudges/config', methods=['PUT'])
+@login_required
+@admin_required
+def outreach_nudges_config():
+    from app.services import onboarding_nudge_service as ons
+    try:
+        updated = ons.save_config(request.get_json(silent=True) or {}, current_user.id)
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+    if not updated:
+        return jsonify({'error': 'Nothing to save'}), 400
+    AuditLog.log('onboarding_nudges_config', user_id=current_user.id, metadata=updated)
+    db.session.commit()
+    return jsonify({'config': ons.config(), 'updated': updated}), 200
+
+
+@admin_bp.route('/outreach/nudges/templates/<key>', methods=['PUT', 'DELETE'])
+@login_required
+@admin_required
+def outreach_nudge_template(key):
+    from app.services import onboarding_nudge_service as ons
+    if key not in ons.TEMPLATE_KEYS:
+        return jsonify({'error': 'Unknown reminder'}), 404
+    if request.method == 'DELETE':
+        tpl = ons.reset_template(key)
+        AuditLog.log('onboarding_nudge_template_reset', user_id=current_user.id, metadata={'template_key': key})
+        db.session.commit()
+        return jsonify(tpl), 200
+    d = request.get_json(silent=True) or {}
+    try:
+        tpl = ons.save_template(key, d.get('subject'), d.get('preview_text'), d.get('body'), current_user.id)
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+    AuditLog.log('onboarding_nudge_template_saved', user_id=current_user.id, metadata={'template_key': key})
+    db.session.commit()
+    return jsonify(tpl), 200
+
+
+@admin_bp.route('/outreach/nudges/templates/<key>/preview', methods=['POST'])
+@login_required
+@admin_required
+def outreach_nudge_preview(key):
+    from app.services import onboarding_nudge_service as ons
+    if key not in ons.TEMPLATE_KEYS:
+        return jsonify({'error': 'Unknown reminder'}), 404
+    d = request.get_json(silent=True) or {}
+    return jsonify(ons.preview(key, d.get('subject') or '', d.get('preview_text') or '', d.get('body') or '')), 200
+
+
+@admin_bp.route('/outreach/nudges/templates/<key>/test', methods=['POST'])
+@login_required
+@admin_required
+def outreach_nudge_test(key):
+    from app.services import onboarding_nudge_service as ons
+    if key not in ons.TEMPLATE_KEYS:
+        return jsonify({'error': 'Unknown reminder'}), 404
+    d = request.get_json(silent=True) or {}
+    if not (d.get('subject') or '').strip() or not (d.get('body') or '').strip():
+        return jsonify({'error': 'subject and body are required'}), 400
+    r = ons.send_test(key, current_user.email, d['subject'], d.get('preview_text') or '', d['body'])
+    return jsonify(r), (200 if r.get('status') == 'sent' else 500)
+
+
+@admin_bp.route('/outreach/nudges/run', methods=['POST'])
+@login_required
+@admin_required
+def outreach_nudges_run():
+    """Send every reminder due now (works even while the automatic schedule is off)."""
+    from app.services import onboarding_nudge_service as ons
+    if not (request.get_json(silent=True) or {}).get('confirm'):
+        return jsonify({'error': 'confirm is required'}), 400
+    AuditLog.log('onboarding_nudges_run', user_id=current_user.id, metadata={})
+    db.session.commit()
+    return jsonify(ons.send_due(force=True)), 200
 
 
 @admin_bp.route('/outreach/invite-template', methods=['GET'])
