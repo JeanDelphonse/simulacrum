@@ -1,0 +1,62 @@
+{# AI team tab of /admin/observability. Included once by admin/observability.html.
+   Read-only: the runs, status, cost and errors of the AI team (ai_team_runs),
+   loaded from /api/admin/observability/ai-team when the tab is opened. Runs are
+   started, stopped and reviewed at /admin/ai-team. #}
+<style>
+.ai-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.ai-scroll .ob-table { min-width:720px; }
+.ai-st { display:inline-block; padding:.05rem .45rem; border-radius:999px; font-size:.68rem; font-weight:700; background:#f3f4f6; color:#4b5563; white-space:nowrap; }
+.ai-st.running, .ai-st.queued { background:#ccfbf1; color:#115e59; }
+.ai-st.needs_review { background:#fef3c7; color:#92400e; }
+.ai-st.failed { background:#fee2e2; color:#991b1b; }
+.ai-st.done { background:#dcfce7; color:#166534; }
+.ai-err { color:#991b1b; font-size:.76rem; overflow-wrap:anywhere; max-width:28rem; }
+</style>
+
+<div class="ob-panel" id="panel-aiteam" aria-labelledby="obAiTeamTab">
+  <div class="ob-card">
+    <h2>AI team runs</h2>
+    <p class="hint">The newest 100 runs of the AI employees, read-only. <span id="aiMonth"></span>
+      Start, stop and approve their work in <a href="{{ url_for('ai_team.home') }}">AI team</a>.</p>
+    <div id="aiRunsWrap" class="ai-scroll"><div class="empty">Loading…</div></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var tab = document.getElementById('obAiTeamTab');
+  var wrap = document.getElementById('aiRunsWrap');
+  var URL = {{ url_for('observability.ai_team_runs') | tojson }};
+  var LABEL = {queued: 'Waiting', running: 'Running', needs_review: 'Needs review',
+               done: 'Done', failed: 'Failed', stopped: 'Stopped'};
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+    });
+  }
+  function when(iso) { return iso ? iso.replace('T', ' ').slice(0, 16) + ' UTC' : ''; }
+  function load() {
+    wrap.innerHTML = '<div class="empty">Loading…</div>';
+    fetch(URL, {credentials: 'same-origin'}).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function (d) {
+      document.getElementById('aiMonth').textContent = 'Spent this month: $' + d.month_cost + '.';
+      if (!d.runs.length) { wrap.innerHTML = '<div class="empty">No AI team runs yet.</div>'; return; }
+      wrap.innerHTML = '<table class="ob-table"><thead><tr><th>Started</th><th>Employee</th><th>Task</th>' +
+        '<th>Status</th><th>Cost</th><th>Tokens in / out</th><th>Searches</th><th>By</th><th>Error</th></tr></thead><tbody>' +
+        d.runs.map(function (r) {
+          return '<tr><td>' + esc(when(r.created_at)) + '</td><td>' + esc(r.employee) + '</td>' +
+            '<td><a href="' + esc(r.url) + '">' + esc(r.task) + '</a></td>' +
+            '<td><span class="ai-st ' + esc(r.status) + '">' + esc(LABEL[r.status] || r.status) + '</span></td>' +
+            '<td>$' + esc(r.cost_usd) + '</td><td>' + esc(r.tokens_in) + ' / ' + esc(r.tokens_out) + '</td>' +
+            '<td>' + esc(r.searches) + '</td><td>' + esc(r.requested_by) + '</td>' +
+            '<td class="ai-err">' + esc(r.error || '') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+    }).catch(function () {
+      wrap.innerHTML = '<div class="empty">Could not load the AI team runs.</div>';
+    });
+  }
+  tab.addEventListener('click', load);
+})();
+</script>

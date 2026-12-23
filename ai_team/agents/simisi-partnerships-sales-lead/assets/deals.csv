@@ -1,0 +1,5 @@
+account,segment,stage,seats,rate,rate_source,probability,inquiry_date,quote_sent,last_contact,next_step,next_date,owner
+Example Logistics,employer,proposal,40,100,"JD 2026-01-06",0.5,2026-01-06,2026-01-07,2026-01-12,Review call,2026-01-20,Sales
+Example College,education,qualified,25,,,,2026-01-13,,2026-01-13,Send quote,2026-01-14,Sales
+Example Bank,employer,lead,,,,,,,2025-12-15,,,
+Example Labs,employer,won,10,100,"JD 2026-01-02",1,2026-01-02,2026-01-05,2026-01-09,Hand to Onboarding,2026-01-12,Sales

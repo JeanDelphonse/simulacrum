@@ -1,0 +1,6 @@
+user_id,cohort,signup,resume,zones,bio,simulation,workshop_invited,workshop_completed,nps
+U001,A,2026-01-02,2026-01-02,2026-01-03,2026-01-03,2026-01-04,yes,yes,10
+U002,A,2026-01-02,2026-01-05,2026-01-05,,,yes,no,
+U003,A,2026-01-03,,,,,yes,no,
+U004,B,2026-01-05,2026-01-05,2026-01-06,2026-01-08,2026-01-11,yes,yes,8
+U005,B,2026-01-18,2026-01-19,,,,no,,

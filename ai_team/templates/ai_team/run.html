@@ -1,0 +1,17 @@
+{% extends "ai_team/_layout.html" %}{% import "ai_team/_layout.html" as l with context %}
+{% block main %}
+<h1>{{ name[1] }}</h1><p class="mut">{{ name[0] }} · <span id="st">{{ l.state(run.status) }}</span> · $<span id="cost">{{ '%.2f'|format(run.cost_usd) }}</span></p>
+{% if run.brief %}<p><strong>Brief:</strong> {{ run.brief }}</p>{% endif %}
+{% if live %}<p class="mut small">You can close this page. The job keeps running. A waiting job starts within a few minutes.</p>
+<form method="post" action="{{ url_for('ai_team.stop', run_id=run.id) }}">{{ l.csrf() }}<button class="alt">Stop</button></form>{% endif %}
+{% if run.error %}<p class="msg">{{ run.error }}</p>{% endif %}
+{% if run.summary %}<h2>Report</h2><div class="card"><pre>{{ run.summary }}</pre></div>{% endif %}
+{% if drafts %}<h2>Work saved</h2><div class="scroll"><table><tr><th>Title</th><th>Type</th><th>Check</th><th>Status</th></tr>{% for d in drafts %}<tr><td><a href="{{ url_for('ai_team.draft', draft_id=d.id) }}">{{ d.title }}</a></td><td>{{ d.kind|capitalize }}</td><td>{{ 'Not needed' if d.status=='filed' else 'Has failures' if d.check_failed else 'Passed' }}</td><td>{{ l.state(d.status) }}</td></tr>{% endfor %}</table></div>{% endif %}
+<h2>Activity</h2><div class="log" id="log" aria-live="polite"></div>
+<script>
+(function(){var after=0,log=document.getElementById('log'),live={{ live|tojson }},url={{ url_for('ai_team.events', run_id=run.id)|tojson }};
+function tick(){fetch(url+'?after='+after,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
+d.events.forEach(function(e){var x=document.createElement('div'),p=document.createElement('pre');x.className=e.kind;p.textContent=e.text;x.appendChild(p);log.appendChild(x);after=e.seq});
+if(d.events.length)log.scrollTop=log.scrollHeight;document.getElementById('cost').textContent=d.cost;
+if(d.events.length===200)return tick();if(live){if(d.status!=='running'&&d.status!=='queued')return location.reload();setTimeout(tick,2500)}}).catch(function(){if(live)setTimeout(tick,8000)})}tick()})();
+</script>{% endblock %}

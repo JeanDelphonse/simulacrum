@@ -1,0 +1,7 @@
+{% extends "ai_team/_layout.html" %}{% import "ai_team/_layout.html" as l with context %}
+{% block main %}<h1>Registers</h1><p class="mut">Records you keep by hand. The employees read them and can't change them.</p>
+<div class="row" style="margin-bottom:16px">{% for k, v in registers.items() %}<a href="{{ url_for('ai_team.register', kind=k) }}"{% if k==kind %} aria-current="page" style="font-weight:700;color:var(--navy)"{% endif %}>{{ v[0] }}</a>{% endfor %}</div>
+{% if rows %}<div class="scroll"><table><tr>{% for c in cols %}<th>{{ c.replace('_',' ') }}</th>{% endfor %}<th></th></tr>{% for r in rows %}<tr>{% for c in cols %}<td>{{ r.data.get(c,'') }}</td>{% endfor %}<td><form method="post" action="{{ url_for('ai_team.register', kind=kind) }}" onsubmit="return confirm('Delete this row?')">{{ l.csrf() }}<button class="alt" name="delete" value="{{ r.rkey }}">Delete</button></form></td></tr>{% endfor %}</table></div>{% else %}<p>No rows in {{ label|lower }} yet.</p>{% endif %}
+<h2>Add or update rows</h2><form method="post" action="{{ url_for('ai_team.register', kind=kind) }}">{{ l.csrf() }}<label for="rows">Paste CSV, with the column names on the first line. A row with an existing {{ key }} replaces that row. Write dates as YYYY-MM-DD.</label>
+<textarea id="rows" name="rows" rows="7" spellcheck="false">
+{{ text or cols|join(',') }}</textarea><div style="margin-top:12px"><button>Save rows</button></div></form>{% endblock %}

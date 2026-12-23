@@ -52,7 +52,13 @@ GLOBAL = {'admin_stage_rules', 'calibration_audit', 'calibration_configs', 'disc
           # SDVA (SIM-PRD-SDVA-001): SimiSI's own agent runs, ledger and listings, not a member's
           # data; a buyer deleting their account does not delete SimiSI's record of the run.
           'sdva_run', 'sdva_step_log', 'sdva_assumption', 'sdva_kill_rule', 'sdva_evidence',
-          'sdva_approval', 'sdva_listing', 'sdva_test_event'}
+          'sdva_approval', 'sdva_listing', 'sdva_test_event',
+          'sdva_pick_run', 'sdva_daily_pick',   # /ventures daily five: SimiSI's picks, not a member's
+          # AI team (ai_team/, /admin/ai-team): SimiSI's own admin work. The tables hold no
+          # member ids; run_id points at ai_team_runs, not agent_runs. A draft may name a
+          # recipient address in its text; admins delete such drafts' content by hand.
+          'ai_team_runs', 'ai_team_events', 'ai_team_drafts', 'ai_team_records',
+          'ai_team_settings', 'ai_team_schedules'}
 
 # Columns that hold THE user's id: rows matching are the user's data -> delete.
 USER_COLS = {'user_id', 'owner_user_id', 'author_user_id', 'profile_user_id', 'client_user_id',
@@ -139,6 +145,7 @@ SKIP_COLS = {
     ('simulations', 'resume_id'), ('resumes', 'consent_id'),
     ('contact_activities', 'created_by'),   # 'agent' | 'user', not a user id
     ('coaching_notes', 'session_id'),       # a coaching session, not a bio-chat session
+    ('ai_team_drafts', 'decided_by'), ('ai_team_records', 'updated_by'),   # admin names, not user ids
     ('coaching_sessions', 'coach_id'), ('transition_seats', 'coach_id'),
     # SME Console guide tables: session_id is a guide session, not a bio-chat one
     ('sme_turns', 'session_id'), ('sme_briefings', 'session_id'), ('skill_suggestions', 'session_id'),

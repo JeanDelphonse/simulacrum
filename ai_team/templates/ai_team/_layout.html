@@ -1,0 +1,25 @@
+{% extends base %}
+{% macro csrf() %}{% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}{% endmacro %}
+{% macro state(s) %}<span class="st st-{{ s }}">{{ {'needs_review':'Needs review','queued':'Waiting','action_failed':'Action failed','pending':'Needs approval','filed':'Filed'}.get(s, s|capitalize) }}</span>{% endmacro %}
+{% block ai_team_content %}
+<style>
+.ait{--navy:#1A3557;--gold:#C9952A;--teal:#2E7D8C;--line:#dce1e7;--mut:#566273;max-width:1120px;margin:0 auto;padding:24px 16px 56px;color:#1d2733;font-size:15px;line-height:1.5}
+.ait *{box-sizing:border-box}.ait h1{font-size:25px;line-height:1.2;color:var(--navy);margin:0 0 4px}.ait h2{font-size:18px;color:var(--navy);margin:30px 0 10px}
+.ait p{margin:0 0 10px}.ait a{color:#1f6573}.ait .mut{color:var(--mut)}.ait .small{font-size:13px}
+.ait nav{display:flex;flex-wrap:wrap;gap:4px 20px;border-bottom:1px solid var(--line);margin:0 0 22px}.ait nav a{padding:8px 0;text-decoration:none;color:var(--navy);font-weight:600}.ait nav a[aria-current]{box-shadow:inset 0 -3px var(--gold)}
+.ait .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px}.ait .card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column}
+.ait .card h3{margin:0;font-size:16px;color:var(--navy)}.ait label{display:block;font-weight:600;font-size:13px;margin:10px 0 4px}
+.ait input:not([type=checkbox]):not([type=hidden]),.ait select,.ait textarea{width:100%;padding:8px;border:1px solid #aab4c0;border-radius:6px;font:inherit;background:#fff;color:inherit}.ait textarea{resize:vertical}
+.ait button{font:inherit;font-weight:600;padding:8px 16px;border-radius:6px;border:1px solid var(--navy);background:var(--navy);color:#fff;cursor:pointer}.ait button.alt{background:#fff;color:var(--navy)}
+.ait :focus-visible{outline:3px solid var(--gold);outline-offset:1px}.ait .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ait .scroll{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:8px}.ait table{border-collapse:collapse;width:100%}.ait th,.ait td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}.ait th{font-size:13px;color:var(--mut)}.ait tr:last-child td{border-bottom:0}
+.ait .msg{background:#fff7e5;border:1px solid #e6c987;border-radius:6px;padding:10px 14px;margin:0 0 14px}.ait .st{font-size:13px;font-weight:600;white-space:nowrap;color:var(--mut)}
+.ait .st-running,.ait .st-queued,.ait .st-working{color:#1f6573}.ait .st-needs_review,.ait .st-pending{color:#8a5d00}.ait .st-failed,.ait .st-action_failed,.ait .st-rejected{color:#a32020}.ait .st-done,.ait .st-approved{color:#246b38}
+.ait pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:0}.ait .log{background:#fff;border:1px solid var(--line);border-radius:8px;max-height:460px;overflow:auto}.ait .log div{padding:9px 14px;border-bottom:1px solid var(--line)}.ait .log .tool,.ait .log .result{color:var(--mut);font-size:13px}.ait .log .error{color:#a32020}
+.ait .log pre{max-height:130px;overflow:auto}.ait .days label{display:inline-block;margin:0 8px 0 0;font-weight:400}
+</style>
+<div class="ait">
+<nav aria-label="AI team">{% for e, t in [('home','Employees'),('drafts','Approvals'),('registers','Registers'),('settings','Settings')] %}<a href="{{ url_for('ai_team.'+e) }}"{% if request.endpoint == 'ai_team.'+e or (e=='registers' and request.endpoint=='ai_team.register') %} aria-current="page"{% endif %}>{{ t }}{% if e=='drafts' and waiting %} ({{ waiting }}){% endif %}</a>{% endfor %}</nav>
+{% for x in get_flashed_messages() %}<p class="msg" role="status">{{ x }}</p>{% endfor %}
+{% block main %}{% endblock %}
+</div>{% endblock %}

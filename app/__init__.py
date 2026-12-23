@@ -246,6 +246,10 @@ def create_app(config_name=None):
     from app.blueprints.pages import pages_bp
     app.logger.info('startup: pages_bp imported')
     app.register_blueprint(pages_bp)
+    # AI team (ai_team/): six AI employees at /admin/ai-team. Adds its own blueprint,
+    # ai_team_* tables (sql/094_ai_team.sql) and the work loop cron_ai_team.py runs.
+    from app.services import ai_team_adapters as _ai_team
+    _ai_team.register(app)
     app.logger.info('startup: all blueprints registered')
 
     # Start in-process scheduler (replaces Celery Beat on shared hosting)

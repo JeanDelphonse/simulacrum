@@ -1,0 +1,12 @@
+{# Admin frame for the AI team pages (ai_team/templates/ai_team/_layout.html extends
+   this via the AI_TEAM_BASE setting). The module fills ai_team_content. #}
+{% extends 'base.html' %}
+{% block title %}AI team — Admin{% endblock %}
+{% block head %}<style>.ait-frame { max-width:1120px; margin:0 auto; padding:1.25rem 16px 0; }</style>{% endblock %}
+{% block content %}
+<div class="ait-frame">
+  {% from 'partials/_admin_subnav.html' import admin_subnav %}
+  {{ admin_subnav('ai_team') }}
+</div>
+{% block ai_team_content %}{% endblock %}
+{% endblock %}

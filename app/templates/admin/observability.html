@@ -212,6 +212,8 @@
     <button class="ob-tab" data-panel="settings">Settings</button>
     {# Founder Track (WP7): hidden unless the founder_track switch is on; see _obs_founder.html #}
     <button class="ob-tab" data-panel="founder" id="obFounderTab" hidden>Founder Track</button>
+    {# AI team (ai_team/): read-only runs, status, cost and errors; see _obs_ai_team.html #}
+    <button class="ob-tab" data-panel="aiteam" id="obAiTeamTab">AI team</button>
   </div>
 
   {# ── Layer overview ──────────────────────────────────────────────────── #}
@@ -310,6 +312,7 @@
     </div>
   </div>
 {% include 'admin/_obs_founder.html' %}
+{% include 'admin/_obs_ai_team.html' %}
 </div>
 
 {# ── Guardrail drawer ──────────────────────────────────────────────────── #}

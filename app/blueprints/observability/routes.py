@@ -753,3 +753,36 @@ def purge_now():
     AuditLog.log('observability_purge', user_id=current_user.id, metadata=removed)
     db.session.commit()
     return jsonify({'removed': removed}), 200
+
+
+# ── AI team (ai_team/, /admin/ai-team): read-only list for the console ─────
+# The AI team keeps its own runs in ai_team_runs; nothing here changes them.
+
+@observability_bp.route('/api/admin/observability/ai-team', methods=['GET'])
+@login_required
+@admin_required
+def ai_team_runs():
+    from flask import current_app, url_for
+    team = current_app.extensions.get('ai_team')
+    if team is None:
+        return jsonify({'runs': [], 'month_cost': '0.00'}), 200
+    from ai_team.catalog import AGENTS
+    R = team.m.Run
+    rows = R.query.order_by(R.created_at.desc()).limit(100).all()
+
+    def label(run):
+        a = AGENTS.get(run.agent, {'title': run.agent, 'tasks': {}})
+        return a['title'], a['tasks'].get(run.task, {'label': run.task})['label']
+
+    out = []
+    for r in rows:
+        employee, task = label(r)
+        out.append({
+            'id': r.id, 'employee': employee, 'task': task, 'status': r.status,
+            'cost_usd': '%.4f' % (r.cost_usd or 0), 'tokens_in': r.tokens_in, 'tokens_out': r.tokens_out,
+            'searches': r.searches, 'error': r.error, 'requested_by': r.requested_by,
+            'created_at': r.created_at.isoformat() if r.created_at else None,
+            'finished_at': r.finished_at.isoformat() if r.finished_at else None,
+            'url': url_for('ai_team.run', run_id=r.id),
+        })
+    return jsonify({'runs': out, 'month_cost': '%.2f' % team.month_cost()}), 200

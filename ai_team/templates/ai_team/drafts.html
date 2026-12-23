@@ -1,0 +1,3 @@
+{% extends "ai_team/_layout.html" %}{% import "ai_team/_layout.html" as l with context %}
+{% block main %}<h1>Approvals</h1><p class="mut">Drafts that wait for your decision, oldest first.</p>
+{% if rows %}<div class="scroll"><table><tr><th>Title</th><th>Type</th><th>To</th><th>From</th><th>Check</th></tr>{% for d, r in rows %}<tr><td><a href="{{ url_for('ai_team.draft', draft_id=d.id) }}">{{ d.title }}</a></td><td>{{ d.kind|capitalize }}</td><td>{{ d.recipient or '' }}</td><td>{{ names(r)[0] }}</td><td>{{ 'Has failures' if d.check_failed else 'Passed' }}</td></tr>{% endfor %}</table></div>{% else %}<p>Nothing is waiting.</p>{% endif %}{% endblock %}

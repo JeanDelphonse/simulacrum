@@ -1,0 +1,5 @@
+id,date,ambassador,client,contact,product,part_played,disclosed,status,close_date,payment_cleared,refund_end,net_revenue
+I001,2026-01-05,Example Ambassador A,Example Logistics,HR Director,transition-package,Introduced and joined demo,yes,won,2026-01-20,2026-01-25,2026-02-01,4000
+I002,2026-01-07,Example Ambassador A,Example Startup,Founder,founder-track,Introduced by email,yes,won,2026-01-28,2026-01-29,2026-03-01,150
+I003,2026-01-09,Example Ambassador B,Example Logistics,CFO,transition-package,Introduced by phone,yes,introduced,,,,
+I004,2026-01-12,Example Ambassador B,Example Library,Program Manager,workshop,Introduced in person,no,demo,,,,

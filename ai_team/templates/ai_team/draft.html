@@ -1,0 +1,12 @@
+{% extends "ai_team/_layout.html" %}{% import "ai_team/_layout.html" as l with context %}
+{% block main %}
+<h1>{{ d.title }}</h1><p class="mut">{{ d.kind|capitalize }} from the {{ name[0] }} · {{ l.state(d.status) }} · <a href="{{ url_for('ai_team.run', run_id=run.id) }}">See the run</a></p>
+{% if d.status == 'pending' %}<form method="post">{{ l.csrf() }}<input type="hidden" name="version" value="{{ d.version }}">
+<label for="title">{{ 'Subject' if d.kind in ('email','ambassador') else 'Title' }}</label><input id="title" name="title" value="{{ d.title }}" maxlength="255">
+{% if d.kind in ('email','ambassador') %}<label for="to">To</label><input id="to" name="recipient" type="email" value="{{ d.recipient or '' }}">{% endif %}
+<label for="content">Text</label><textarea id="content" name="content" rows="20">
+{{ d.content }}</textarea>
+<h2>Publishing check</h2><div class="card"><pre>{{ d.check_text }}</pre></div><p class="mut small">The check finds common slips. It can't tell whether a claim is true, so open the sources.</p>
+{% if d.check_failed %}<label for="ov">Reason to approve despite the failures</label><input id="ov" name="override" maxlength="500">{% endif %}
+<div class="row" style="margin-top:16px"><button name="action" value="approve">{{ 'Approve and send' if d.kind in ('email','ambassador') and d.recipient else 'Approve and publish' if d.kind=='article' else 'Approve' }}</button><button class="alt" name="action" value="save">Save changes</button><button class="alt" name="action" value="reject">Reject</button></div></form>
+{% else %}{% if d.decided_by %}<p>Decided by {{ d.decided_by }}. {{ d.decision_note or '' }}</p>{% endif %}<div class="card"><pre>{{ d.content }}</pre></div>{% endif %}{% endblock %}
