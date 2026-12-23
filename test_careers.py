@@ -28,6 +28,13 @@ def check(label, condition, detail=''):
     print(line.encode(enc, 'replace').decode(enc))
 
 
+def visible_text(html):
+    """Page text a visitor reads: no style, script or tags."""
+    import re
+    html = re.sub(r'(?is)<(style|script)\b.*?</\1>', ' ', html)
+    return re.sub(r'<[^>]+>', ' ', html)
+
+
 def make_pdf_bytes(text):
     import fitz
     doc = fitz.open()
@@ -81,7 +88,7 @@ def main():
             db.session.commit()
 
             jobs = careers_service.list_jobs()
-            check('all four roles load from config/jobs.json', len(jobs) == 4,
+            check('all six roles load from config/jobs.json', len(jobs) == 6,
                   '{} roles'.format(len(jobs)))
             check('every role has the fields the page renders',
                   all(all(j.get(k) for k in ('slug', 'title', 'track', 'tagline', 'owns',
@@ -290,6 +297,120 @@ def main():
             check('admin can delete an application', res.status_code == 200)
             check('deleted row is gone', db.session.get(JobApplication, app2.id) is None)
             check('deleted resume file is gone from disk', not os.path.exists(path2))
+
+            # ── Ambassador + Event Organizer (added after the original four) ─
+            check('six roles, the two new ones last and in order',
+                  [j['slug'] for j in jobs][4:] == ['ambassador', 'event-organizer'], len(jobs))
+            idx = client.get('/careers').get_data(as_text=True)
+            check('/careers says 6 open roles', '6 open roles' in idx)
+            check('/careers hero sentence names the new roles',
+                  'acquire, scale, activate, convert — plus an event organizer and '
+                  'commission-only ambassadors.' in idx)
+            check('nav: Refer and Connect after Convert, before How we work',
+                  '>Convert</a><a href="#role-ambassador">Refer</a>'
+                  '<a href="#role-event-organizer">Connect</a><a href="#team">How we work</a>' in idx)
+            check('ambassador card footer is its own',
+                  'Remote, flexible hours &nbsp;·&nbsp; Independent contractor, commission only' in idx)
+            check('empty team goal line is hidden on /careers', 'Shared team goal' not in idx)
+
+            amb = client.get('/careers/ambassador')
+            amb_html = amb.get_data(as_text=True)
+            check('/careers/ambassador renders', amb.status_code == 200, amb.status_code)
+            head, _, rest = amb_html.partition('class="cd-grid"')
+            check('ambassador facts: contractor, commission only, remote',
+                  all('<span class="cd-fact">%s</span>' % f in head for f in
+                      ('Independent contractor', 'Commission only', 'Remote, flexible hours')))
+            check('ambassador page has no Team of 4 / Reports to / Full-time / team text',
+                  not any(s in amb_html for s in ('Team of 4', 'Reports to the Founder',
+                                                  'Full-time or contract-to-hire',
+                                                  'How this team works', 'Every teammate is fully')))
+            check('ambassador page has "How this role works" with no rate',
+                  'How this role works' in amb_html and 'commission only' in amb_html.lower()
+                  and '%' not in visible_text(amb_html))
+            check('ambassador meta title and description',
+                  '<title>Ambassador — Careers at SimiSI</title>' in amb_html
+                  and '<meta name="description" content="Introduce SimiSI to employers' in amb_html)
+            check('ambassador "What you own" is a list',
+                  '<li>Follow-through until the client decides</li>' in amb_html)
+            check('no ambassador agreement link on the page',
+                  'agreement' not in ' '.join(
+                      a for a in __import__('re').findall(r'href="([^"]*)"', amb_html)).lower())
+
+            eo = client.get('/careers/event-organizer')
+            eo_html = eo.get_data(as_text=True)
+            head, _, _ = eo_html.partition('class="cd-grid"')
+            check('/careers/event-organizer renders', eo.status_code == 200, eo.status_code)
+            check('event organizer facts: reports to Founder, Bay Area, full-time; no Team of 4',
+                  all('<span class="cd-fact">%s</span>' % f in head for f in
+                      ('Reports to the Founder', 'Bay Area preferred, hybrid',
+                       'Full-time or contract-to-hire')) and 'Team of 4' not in head)
+            check('event organizer keeps the shared team text',
+                  'How this team works' in eo_html and 'Every teammate is fully' in eo_html)
+            check('event organizer meta title',
+                  '<title>Event Organizer — Careers at SimiSI</title>' in eo_html)
+
+            old = client.get('/careers/' + slug).get_data(as_text=True)
+            check('existing roles keep their facts and site title',
+                  '<span class="cd-fact">Team of 4</span>' in old
+                  and 'Careers — AI Career Wealth Platform</title>' in old
+                  and 'name="description"' not in old)
+            check('existing roles list the new ones under Other open roles',
+                  '/careers/ambassador' in old and '/careers/event-organizer' in old)
+            check('empty team goal line is hidden on role pages', 'Shared team goal' not in old)
+
+            from app.services import email_service
+            sent = []
+            orig = (email_service.send_job_application_received_email,
+                    email_service.send_admin_new_job_application_email)
+            email_service.send_job_application_received_email = lambda *a: sent.append(('me', a[2]))
+            email_service.send_admin_new_job_application_email = lambda *a: sent.append(('admin', a[4]))
+            from app.models.platform_settings import PlatformSetting
+            PlatformSetting.set('admin_email', 'admin@t.local')
+            db.session.commit()
+            # Fresh throttle bucket: by now this test client has spent most of its
+            # 20-per-hour allowance on the checks above.
+            from app.blueprints.careers import routes as careers_routes
+            careers_routes._recent_submits.clear()
+            try:
+                for new_slug, title, who in (('ambassador', 'Ambassador', 'amb'),
+                                             ('event-organizer', 'Event Organizer', 'eo')):
+                    sent.clear()
+                    res = client.post('/api/careers/apply', data={
+                        'job_slug': new_slug, 'full_name': 'Pat Candidate',
+                        'email': '%s@example.com' % who, 'phone': '555-222-3333',
+                        'resume': (io.BytesIO(pdf), 'pat.pdf'),
+                    }, content_type='multipart/form-data')
+                    check('%s application accepted' % new_slug, res.status_code == 201, res.status_code)
+                    row = JobApplication.query.filter_by(email='%s@example.com' % who).first()
+                    check('%s application labelled "%s"' % (new_slug, title),
+                          row and row.job_slug == new_slug and row.job_title == title)
+                    check('%s emails carry the role title' % new_slug,
+                          sent == [('me', title), ('admin', title)], sent)
+
+                    def bad(**over):
+                        data = {'job_slug': new_slug, 'full_name': 'Lee Other',
+                                'email': 'lee.%s@example.com' % who, 'phone': '5551234567',
+                                'resume': (io.BytesIO(pdf), 'ok.pdf')}
+                        data.update(over)
+                        data = {k: v for k, v in data.items() if v is not None}
+                        return client.post('/api/careers/apply', data=data,
+                                           content_type='multipart/form-data').status_code
+                    check('%s: missing name/email/phone rejected' % new_slug,
+                          bad(full_name='') == 400 and bad(email='') == 400 and bad(phone='') == 400)
+                    check('%s: missing resume rejected' % new_slug, bad(resume=None) == 400)
+                    check('%s: wrong file type rejected' % new_slug,
+                          bad(resume=(io.BytesIO(b'hello'), 'cv.txt')) == 400)
+                    check('%s: file over 5 MB rejected' % new_slug,
+                          bad(resume=(io.BytesIO(b'0' * (5 * 1024 * 1024 + 1)), 'big.pdf')) == 413)
+
+                res = admin_client.get('/api/admin/careers/applications?job=ambassador')
+                got = res.get_json()
+                check('admin can filter by the new role and sees its title',
+                      [a['job_title'] for a in got['applications']] == ['Ambassador']
+                      and {'slug': 'event-organizer', 'title': 'Event Organizer'} in got['jobs'])
+            finally:
+                (email_service.send_job_application_received_email,
+                 email_service.send_admin_new_job_application_email) = orig
     finally:
         shutil.rmtree(upload_dir, ignore_errors=True)
 

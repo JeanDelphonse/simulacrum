@@ -109,6 +109,85 @@
         "Empathy for career-changers paired with drive for a conversion target."
       ],
       "nice_to_have": "Familiarity with freelancing / consulting economics and CRM tools."
+    },
+    {
+      "slug": "ambassador",
+      "track": "Refer · Your network",
+      "title": "Ambassador",
+      "tagline": "Introduce SimiSI to the employers, founders and organizations you already know, and earn commission on the sales you help close.",
+      "owns": "Introductions from your own network · first conversations and demos · a written record of every introduction · follow-through until the client decides.",
+      "owns_list": [
+        "Introductions from your own network",
+        "First conversations and product demos",
+        "A written record of every introduction",
+        "Follow-through until the client decides"
+      ],
+      "facts": ["Independent contractor", "Commission only", "Remote, flexible hours"],
+      "card_meta": ["Remote, flexible hours", "Independent contractor, commission only"],
+      "responsibilities": [
+        "Introduce employers and HR leaders to the Transition Package for departing employees.",
+        "Introduce startup founders to the Founder Track, and prospective operators to SimiSI ventures.",
+        "Connect SimiSI with organizations that want to host or sponsor a workshop.",
+        "Record each introduction with the client, contact, date and your part in the opportunity.",
+        "Use approved materials, and tell people that you earn commission when you recommend SimiSI.",
+        "Bring pricing, discount and contract questions to SimiSI, which approves all terms."
+      ],
+      "north_star": "Sales closed from your introductions.",
+      "supporting_metrics": "Qualified introductions recorded, demos held, introduction-to-sale rate.",
+      "looking_for": [
+        "An active professional network in HR, startups, workforce development, education or professional communities.",
+        "Comfort starting conversations and explaining a product clearly.",
+        "Honest communication: no promises about income, jobs, investment or results.",
+        "Reliable follow-up and record keeping.",
+        "Nice to have: experience in sales, partnerships, recruiting, outplacement or community building."
+      ],
+      "how_it_works": {
+        "heading": "How this role works",
+        "paragraphs": [
+          "This is an independent contractor role paid by commission only. There is no salary, hourly pay, benefits or equity.",
+          "Commission is a percentage of the net revenue SimiSI receives from eligible sales you originate and help close. It is earned after the client's payment clears and the refund period ends.",
+          "You choose your own hours and may work with other companies.",
+          "Rates, eligible products and the attribution period are set out in a written ambassador agreement, which you review and sign before you start.",
+          "Coaches and advisors who want to refer individual clients for Simulations should see the Partner Program instead."
+        ]
+      },
+      "meta_title": "Ambassador — Careers at SimiSI",
+      "meta_description": "Introduce SimiSI to employers, founders and organizations in your network. Independent contractor role, commission only, remote and flexible."
+    },
+    {
+      "slug": "event-organizer",
+      "track": "Connect · Community",
+      "title": "Event Organizer",
+      "tagline": "Make sure every new member, founder, partner and transition program contact gets a personal conversation, and publish a well-researched article every day.",
+      "owns": "The one-to-one meeting calendar · welcome meetings for members, founders, partners and transition program contacts · follow-ups · the daily article in The Journal.",
+      "owns_list": [
+        "The one-to-one meeting calendar",
+        "Welcome meetings for new members, startup founders, partners and transition program contacts",
+        "Meeting notes, next steps and follow-ups",
+        "The daily article in The Journal"
+      ],
+      "facts": ["Reports to the Founder", "Bay Area preferred, hybrid", "Full-time or contract-to-hire"],
+      "card_meta": ["Bay Area preferred, hybrid", "Full-time or contract-to-hire"],
+      "responsibilities": [
+        "Organize and schedule one-to-one meetings with new members, new startup founders, partners and transition program contacts.",
+        "Match each person with the right teammate, and send the invitation, agenda and reminders.",
+        "Record the outcome of each meeting, and pass next steps to the teammate who owns them.",
+        "Publish one article a day in The Journal, on a chapter topic picked at random from The Wealth Simulation Playbook.",
+        "Research each article using published publications and other credible sources. Check every fact, and name and link the source.",
+        "Write in your own words. Keep money topics educational, with no financial, legal or tax advice and no income promises."
+      ],
+      "north_star": "One-to-one meetings held with new members, founders, partners and transition program contacts.",
+      "supporting_metrics": "Time from signup to first meeting, no-show rate, follow-ups completed, articles published on schedule with every fact sourced.",
+      "looking_for": [
+        "2+ years in event coordination, community management, program coordination or a similar role.",
+        "Strong organization across many calendars and time zones.",
+        "Clear, accurate writing for a professional audience, with published samples.",
+        "Sound research habits: finding original sources, checking facts and citing them.",
+        "A warm, professional manner with members, founders, partners and HR contacts.",
+        "Nice to have: experience with career, HR or startup communities, and with a publishing system or CRM."
+      ],
+      "meta_title": "Event Organizer — Careers at SimiSI",
+      "meta_description": "Schedule one-to-one meetings with SimiSI members, founders, partners and transition program contacts, and publish a researched article every day."
     }
   ]
 }

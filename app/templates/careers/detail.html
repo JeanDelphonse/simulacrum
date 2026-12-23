@@ -1,6 +1,10 @@
 {% extends 'base.html' %}
 {% block title %}{{ job.title }} — Careers{% endblock %}
+{# meta_title / meta_description are optional per role in config/jobs.json; roles without
+   them keep the site-wide title and no description, as before. #}
+{% block full_title %}{% if job.meta_title %}{{ job.meta_title }}{% else %}{{ super() }}{% endif %}{% endblock %}
 {% block head %}
+{% if job.meta_description %}<meta name="description" content="{{ job.meta_description }}">{% endif %}
 <style>
 /* Careers — role detail + application form. */
 .cd-page { max-width: 1080px; margin: 0 auto; padding: 2rem 1rem 4rem; }
@@ -24,6 +28,9 @@
 .cd-metric-value { font-size: .9rem; color: var(--dark); line-height: 1.65; }
 .cd-nice { font-size: .86rem; color: var(--muted); line-height: 1.7; margin-top: .7rem; }
 .cd-nice strong { color: var(--navy); }
+.cd-owns ul { margin: 0; padding-left: 1.1rem; }
+.cd-owns li { font-size: .88rem; margin-bottom: .3rem; }
+.cd-owns li:last-child { margin-bottom: 0; }
 .cd-shared { background: rgba(15,123,114,.05); border: 1px solid rgba(15,123,114,.18); border-radius: 10px; padding: .9rem 1.1rem; font-size: .86rem; color: var(--dark); line-height: 1.7; }
 
 /* ── Apply card ─────────────────────────────────────────────── */
@@ -74,10 +81,15 @@
     <h1>{{ job.title }}</h1>
     <p class="cd-tagline">{{ job.tagline }}</p>
     <div class="cd-facts">
+      {% if job.facts %}
+      {% for fact in job.facts %}<span class="cd-fact">{{ fact }}</span>
+      {% endfor %}
+      {% else %}
       <span class="cd-fact">{{ meta.team_size }}</span>
       <span class="cd-fact">Reports to {{ meta.reports_to }}</span>
       <span class="cd-fact">{{ meta.location }}</span>
       <span class="cd-fact">{{ meta.employment }}</span>
+      {% endif %}
     </div>
   </div>
 
@@ -90,7 +102,13 @@
 
       <section>
         <h2>What you own</h2>
+        {% if job.owns_list %}
+        <div class="cd-owns"><ul>
+          {% for item in job.owns_list %}<li>{{ item }}</li>{% endfor %}
+        </ul></div>
+        {% else %}
         <div class="cd-owns">{{ job.owns }}</div>
+        {% endif %}
       </section>
 
       <section>
@@ -117,16 +135,25 @@
         <ul>
           {% for item in job.looking_for %}<li>{{ item }}</li>{% endfor %}
         </ul>
-        <p class="cd-nice"><strong>Nice to have.</strong> {{ job.nice_to_have }}</p>
+        {% if job.nice_to_have %}<p class="cd-nice"><strong>Nice to have.</strong> {{ job.nice_to_have }}</p>{% endif %}
       </section>
 
+      {% if job.how_it_works %}
+      <section>
+        <h2>{{ job.how_it_works.heading }}</h2>
+        <div class="cd-shared">
+          {% for para in job.how_it_works.paragraphs %}{% if not loop.first %}<br><br>{% endif %}{{ para }}{% endfor %}
+        </div>
+      </section>
+      {% else %}
       <section>
         <h2>How this team works</h2>
         <div class="cd-shared">
-          {{ meta.shared_note }}<br><br>
-          Shared team goal: <strong>{{ meta.team_goal }}</strong>
+          {{ meta.shared_note }}{% if meta.team_goal %}<br><br>
+          Shared team goal: <strong>{{ meta.team_goal }}</strong>{% endif %}
         </div>
       </section>
+      {% endif %}
     </div>
 
     <div>

@@ -47,7 +47,7 @@
     <div class="cr-eyebrow">Careers at SimiSI</div>
     <h1>Build the team that gets 1,000 professionals to a running wealth engine</h1>
     <p>{{ meta.about }}</p>
-    <p>We are hiring four leads — one for each stage of the journey: acquire, scale, activate, convert.</p>
+    <p>We are hiring four leads — one for each stage of the journey: acquire, scale, activate, convert — plus an event organizer and commission-only ambassadors.</p>
     <div class="cr-facts">
       <span class="cr-fact">{{ meta.team_size }}</span>
       <span class="cr-fact">Reports to {{ meta.reports_to }}</span>
@@ -66,7 +66,8 @@
       <p class="cr-tagline">{{ job.tagline }}</p>
       <p class="cr-owns"><strong>What you own.</strong> {{ job.owns }}</p>
       <div class="cr-card-foot">
-        <span class="cr-meta">{{ meta.location }} &nbsp;·&nbsp; {{ meta.employment }}</span>
+        {# card_meta: per-role footer facts (new roles); else the shared location and employment. #}
+        <span class="cr-meta">{% if job.card_meta %}{% for m in job.card_meta %}{% if not loop.first %} &nbsp;·&nbsp; {% endif %}{{ m }}{% endfor %}{% else %}{{ meta.location }} &nbsp;·&nbsp; {{ meta.employment }}{% endif %}</span>
         <span class="cr-apply-link">View role &amp; apply →</span>
       </div>
     </a>
@@ -76,7 +77,8 @@
   <div class="cr-note" id="team">
     <h3>How this team works</h3>
     <p>{{ meta.shared_note }}</p>
-    <p>Shared team goal: <strong>{{ meta.team_goal }}</strong></p>
+    {# team_goal is config/jobs.json meta; the line is hidden while it is empty. #}
+    {% if meta.team_goal %}<p>Shared team goal: <strong>{{ meta.team_goal }}</strong></p>{% endif %}
   </div>
 </div>
 </div>

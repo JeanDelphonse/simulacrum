@@ -39,7 +39,7 @@ _PHONE_RE = re.compile(r'^[\d\s()+.\-]{7,25}$')
 
 # Soft per-IP throttle. This is an unauthenticated upload endpoint, so cap how
 # many attempts one address can make in an hour. The cap is well above what a real
-# applicant needs (there are four roles) — it exists to stop a bot writing files.
+# applicant needs (one per role in config/jobs.json) — it exists to stop a bot writing files.
 # In-process only, which is enough for a single Passenger worker and fails open on
 # restart.
 _RATE_WINDOW_SEC = 3600
