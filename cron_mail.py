@@ -9,11 +9,11 @@ feature off stops syncing within a minute. A lock file stops two runs from
 overlapping.
 
 cPanel cron command (same interpreter as cron_generate.py):
-  * * * * * /home/dburriyy6pdz/virtualenv/simisi/3.9/bin/python \
-    /home/dburriyy6pdz/simisi/cron_mail.py >> \
-    /home/dburriyy6pdz/simisi/cron.log 2>&1
+  * * * * * /home/dburriyy6pdz/virtualenv/public_html/simisi/3.9/bin/python \
+    /home/dburriyy6pdz/public_html/simisi/cron_mail.py >> \
+    /home/dburriyy6pdz/public_html/simisi/cron.log 2>&1
 
-Like cron_generate.py, it reads ~/simisi/.env (cron gets no cPanel app env).
+Like cron_generate.py, it reads the app folder's .env (public_html/simisi/.env) (cron gets no cPanel app env).
 """
 import os
 import sys

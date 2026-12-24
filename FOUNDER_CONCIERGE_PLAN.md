@@ -297,10 +297,10 @@ QUALITY CHECKS. Changes beyond the plan, made while building steps 7–11:
 
 Deploy:
 1. Run `sql/079_founder_concierge.sql` (no other migration; steps 7–12 use its columns).
-2. Set `ENCRYPTION_KEY` in the cPanel environment **and** in `~/simisi/.env` (cron reads the .env).
+2. Set `ENCRYPTION_KEY` in the cPanel environment **and** in `public_html/simisi/.env` (cron reads the .env).
    Without it concierge uploads and reads are refused.
 3. Add the daily cron line (same interpreter as `cron_mail.py`):
-   `30 5 * * * /home/dburriyy6pdz/virtualenv/simisi/3.9/bin/python /home/dburriyy6pdz/simisi/cron_concierge.py >> /home/dburriyy6pdz/simisi/cron.log 2>&1`
+   `30 5 * * * /home/dburriyy6pdz/virtualenv/public_html/simisi/3.9/bin/python /home/dburriyy6pdz/public_html/simisi/cron_concierge.py >> /home/dburriyy6pdz/public_html/simisi/cron.log 2>&1`
    (`python cron_concierge.py` daily; the in-process APScheduler job `concierge-daily` runs the same
    idempotent function at 05:20 UTC.)
 4. Grant the concierge permission: Admin → Founder Track → Overview → `founder_concierge`, allowlist the

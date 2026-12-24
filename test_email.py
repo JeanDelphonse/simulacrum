@@ -1,8 +1,8 @@
 """
 Email smoke test — run on the production server:
 
-  /home/dburriyy6pdz/virtualenv/public_html/simulacrum/3.11/bin/python \
-    /home/dburriyy6pdz/public_html/simulacrum/test_email.py you@example.com
+  /home/dburriyy6pdz/virtualenv/public_html/simisi/3.9/bin/python \
+    /home/dburriyy6pdz/public_html/simisi/test_email.py you@example.com
 
 Prints the provider, attempts a send, and reports pass/fail + full traceback.
 """

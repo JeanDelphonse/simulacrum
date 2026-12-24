@@ -11,11 +11,11 @@ Passenger can stop an idle process (and APScheduler with it). A lock file
 stops two runs from overlapping.
 
 cPanel cron command (same interpreter as cron_mail.py), daily at 05:30:
-  30 5 * * * /home/dburriyy6pdz/virtualenv/simisi/3.9/bin/python \
-    /home/dburriyy6pdz/simisi/cron_concierge.py >> \
-    /home/dburriyy6pdz/simisi/cron.log 2>&1
+  30 5 * * * /home/dburriyy6pdz/virtualenv/public_html/simisi/3.9/bin/python \
+    /home/dburriyy6pdz/public_html/simisi/cron_concierge.py >> \
+    /home/dburriyy6pdz/public_html/simisi/cron.log 2>&1
 
-Like cron_mail.py, it reads ~/simisi/.env (cron gets no cPanel app env).
+Like cron_mail.py, it reads the app folder's .env (public_html/simisi/.env) (cron gets no cPanel app env).
 """
 import os
 import sys

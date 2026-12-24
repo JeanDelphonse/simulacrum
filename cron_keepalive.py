@@ -9,7 +9,7 @@ process killed for inactivity takes any agent run with it (the UI later marks
 it failed). A Cold Email run with research takes several minutes.
 
 cPanel cron command (run every 5 minutes) — layout since the SimiSI cutover
-(app root ~/simisi, served at simisi.io):
+(app root ~/public_html/simisi, served at simisi.io):
   */5 * * * * curl -s --max-time 10 https://simisi.io/ping > /dev/null 2>&1
 
 Pre-cutover entries pointing at public_html/simulacrum or /simulacrum/ping no

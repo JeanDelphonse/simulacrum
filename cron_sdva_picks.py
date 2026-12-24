@@ -18,11 +18,11 @@ Idempotent: a finished day is left alone and an interrupted one resumes with
 the same picks. A lock file stops two cron runs from overlapping.
 
 cPanel cron command (same interpreter as cron_sdva.py), every 15 minutes:
-  */15 * * * * /home/dburriyy6pdz/virtualenv/simisi/3.9/bin/python \
-    /home/dburriyy6pdz/simisi/cron_sdva_picks.py >> \
-    /home/dburriyy6pdz/simisi/cron.log 2>&1
+  */15 * * * * /home/dburriyy6pdz/virtualenv/public_html/simisi/3.9/bin/python \
+    /home/dburriyy6pdz/public_html/simisi/cron_sdva_picks.py >> \
+    /home/dburriyy6pdz/public_html/simisi/cron.log 2>&1
 
-Like cron_mail.py, it reads ~/simisi/.env (cron gets no cPanel app env).
+Like cron_mail.py, it reads the app folder's .env (public_html/simisi/.env) (cron gets no cPanel app env).
 """
 import os
 import sys

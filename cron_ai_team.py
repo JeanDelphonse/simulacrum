@@ -15,11 +15,11 @@ the monthly budget stays exact. A long job simply holds the lock; later calls
 skip until it finishes.
 
 cPanel cron command (same interpreter as cron_sdva.py), every 2 minutes:
-  */2 * * * * /home/dburriyy6pdz/virtualenv/simisi/3.9/bin/python \
-    /home/dburriyy6pdz/simisi/cron_ai_team.py >> \
-    /home/dburriyy6pdz/simisi/cron.log 2>&1
+  */2 * * * * /home/dburriyy6pdz/virtualenv/public_html/simisi/3.9/bin/python \
+    /home/dburriyy6pdz/public_html/simisi/cron_ai_team.py >> \
+    /home/dburriyy6pdz/public_html/simisi/cron.log 2>&1
 
-Like cron_mail.py, it reads ~/simisi/.env (cron gets no cPanel app env), so
+Like cron_mail.py, it reads .env in the app root (public_html/simisi/.env) (cron gets no cPanel app env), so
 ANTHROPIC_API_KEY must be in that file.
 """
 import os
