@@ -5,7 +5,8 @@ cron_ai_team.py — the AI team's work loop (/admin/ai-team), run by cron every
 Each call does what `flask ai-team-work` does (AITeam.work): it closes a run
 whose worker died, queues any schedules that are due, then runs at most one
 waiting job to the end. Nothing runs while AI team -> Settings is incomplete or
-switched off, so the line is safe to install before the team is configured.
+switched off, so the line is safe to install before the team is configured;
+while runs are waiting, cron.log says why (or that a job is still running).
 A run keeps going after the admin closes the browser: it lives in this process,
 not in the web request.
 
@@ -63,6 +64,14 @@ def main():
             return 1
         if n:
             log.info('%s job(s) run', n)
+        else:
+            # Say why queued runs are not starting, so "Waiting" is explainable from cron.log.
+            waiting = team.m.Run.query.filter_by(status='queued').count()
+            problem = team.not_ready()
+            if waiting and problem:
+                log.warning('%s run(s) waiting, not started: %s', waiting, problem)
+            elif waiting and team.m.Run.query.filter_by(status='running').first():
+                log.info('%s run(s) waiting behind a running job', waiting)
     return 0
 
 
