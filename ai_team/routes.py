@@ -65,7 +65,19 @@ def blueprint(team, admin_required):
         if not q:
             m.Run.query.filter_by(id=r.id, status="running").update({"stop_requested": True})
         db.session.commit()
+        if request.form.get("next") == "home":
+            flash("Stopped." if q else "Stop requested. The job ends after its current step.")
+            return redirect(url_for("ai_team.home"))
         return redirect(url_for("ai_team.run", run_id=r.id))
+
+    @route("/stop-waiting", methods=["POST"], endpoint="stop_waiting")
+    def stop_waiting():
+        # Only jobs that have not started; a running job is stopped from its own row.
+        n = m.Run.query.filter_by(status="queued").update(
+            {"status": "stopped", "stop_requested": True, "error": "Stopped before it started"})
+        db.session.commit()
+        flash(f"Stopped {n} waiting run{'' if n == 1 else 's'}.")
+        return redirect(url_for("ai_team.home"))
 
     @route("/drafts", endpoint="drafts")
     def drafts():

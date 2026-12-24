@@ -266,7 +266,7 @@ def main():
         urls = ['/admin/ai-team/', '/admin/ai-team/drafts', '/admin/ai-team/registers', '/admin/ai-team/registers/deals',
                 '/admin/ai-team/settings', '/admin/ai-team/run/%s' % rid, '/admin/ai-team/run/%s/events' % rid]
         posts = ['/admin/ai-team/run', '/admin/ai-team/settings', '/admin/ai-team/schedule',
-                 '/admin/ai-team/run/%s/stop' % rid, '/admin/ai-team/registers/deals']
+                 '/admin/ai-team/run/%s/stop' % rid, '/admin/ai-team/registers/deals', '/admin/ai-team/stop-waiting']
         check('signed out: every page redirects to login',
               all(anon.get(u).status_code == 302 and '/login' in anon.get(u).headers.get('Location', '') for u in urls))
         check('signed out: every POST is refused', all(anon.post(u, data={}).status_code in (302, 401) for u in posts))
@@ -427,6 +427,33 @@ def main():
         except ata.AlreadyDone:
             again = 'refused'
         check('a repeated call with the same draft ID is refused', again == 'refused' and BlogPost.query.count() == before + 1)
+
+        # ── Stop from the list ──────────────────────────────────────────────
+        print('\nStop from the list')
+        m.Run.query.filter(m.Run.status.in_(('queued', 'running'))).update({'status': 'done'}, synchronize_session=False)
+        q1, q2, q3 = (m.Run(agent='growth', task='weekly-report', brief='', requested_by='schedule') for _ in range(3))
+        busy = m.Run(agent='growth', task='weekly-report', brief='', requested_by='x', status='running')
+        db.session.add_all([q1, q2, q3, busy])
+        db.session.commit()
+        home = admin.get('/admin/ai-team/').get_data(as_text=True)
+        check('each waiting/running row has a Stop button', home.count('name="next" value="home"') == 4, home.count('name="next" value="home"'))
+        check('Stop all waiting is offered', 'Stop all waiting' in home)
+        r = admin.post('/admin/ai-team/run/%s/stop' % q1.id, data={'next': 'home'})
+        db.session.refresh(q1)
+        check('row Stop returns to the list', r.status_code == 302 and r.headers['Location'].rstrip('/').endswith('/admin/ai-team'), r.headers.get('Location'))
+        check('a waiting run is stopped at once', q1.status == 'stopped' and q1.error == 'Stopped before it started')
+        admin.post('/admin/ai-team/run/%s/stop' % busy.id, data={'next': 'home'})
+        db.session.refresh(busy)
+        check('a running run is asked to stop, not cut off', busy.status == 'running' and busy.stop_requested)
+        home = admin.get('/admin/ai-team/').get_data(as_text=True)
+        check('the running row then shows Stopping', 'Stopping' in home)
+        r = admin.post('/admin/ai-team/stop-waiting')
+        db.session.refresh(q2); db.session.refresh(q3); db.session.refresh(busy)
+        check('Stop all waiting stops every waiting run', q2.status == q3.status == 'stopped')
+        check('Stop all waiting leaves the running job alone', busy.status == 'running')
+        check('it says how many', 'Stopped 2 waiting runs.' in admin.get('/admin/ai-team/').get_data(as_text=True))
+        check('stop without next still opens the run page',
+              admin.post('/admin/ai-team/run/%s/stop' % q2.id).headers['Location'].endswith('/run/%s' % q2.id))
 
     print('\n{} passed, {} failed'.format(len(PASS), len(FAIL)))
     if FAIL:
