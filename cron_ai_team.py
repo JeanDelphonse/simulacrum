@@ -68,7 +68,10 @@ def _last_log_line():
         with open(path, 'rb') as f:
             f.seek(0, 2)
             f.seek(max(0, f.tell() - 2_000_000))
-            lines = [ln for ln in f.read().decode('utf-8', 'replace').splitlines() if ' cron_ai_team ' in ln]
+            # Only the worker's own messages, not the app start-up lines every call writes under the same name.
+            own = ('job(s) run', 'waiting', 'previous run still going', 'work loop failed')
+            lines = [ln for ln in f.read().decode('utf-8', 'replace').splitlines()
+                     if ' cron_ai_team ' in ln and any(k in ln for k in own)]
         return lines[-1] if lines else None
     except OSError:
         return None
