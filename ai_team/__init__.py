@@ -18,6 +18,21 @@ from .models import build, now
 from .tools import check
 
 
+def api_error_text(e):
+    """The Claude API's own error message, safe to show admins (no keys or prompts), or None for other errors."""
+    try:
+        import anthropic
+    except ImportError:
+        return None
+    if not isinstance(e, anthropic.APIError):
+        return None
+    body = getattr(e, "body", None)
+    msg = (body.get("error") or {}).get("message") if isinstance(body, dict) else None
+    msg = (msg or getattr(e, "message", "") or str(e)).strip()
+    code = getattr(e, "status_code", None)
+    return f"Claude API error{f' {code}' if code else ''} ({type(e).__name__}): {msg[:300]}"
+
+
 class AITeam:
     def __init__(self, app, db, generate_pk, admin_required, admin_name, adapters=None, client_factory=None):
         self.app, self.db, self.adapters = app, db, adapters or Adapters()
@@ -140,7 +155,7 @@ class AITeam:
             self.db.session.rollback()
             self.app.logger.exception("AI team run %s failed", run_id)
             run = self.db.session.get(self.m.Run, run_id)
-            run.status, run.error = "failed", f"{type(e).__name__}. See the server log for details"
+            run.status, run.error = "failed", api_error_text(e) or f"{type(e).__name__}. See the server log for details"
         run.finished_at = now()
         self.db.session.commit()
         if engine:

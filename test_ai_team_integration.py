@@ -327,6 +327,23 @@ def main():
         check('observability lists the run with status and cost',
               row and row[0]['status'] == 'done' and row[0]['employee'] == 'Growth & Marketing Lead'
               and row[0]['cost_usd'] == '%.4f' % run.cost_usd, row)
+        # A Claude API refusal shows the API's own message on the run page.
+        import anthropic, httpx
+        class Refusing:
+            class messages:
+                @staticmethod
+                def create(**kw):
+                    body = {'type': 'error', 'error': {'type': 'not_found_error', 'message': 'model: claude-sonnet-5.5'}}
+                    raise anthropic.NotFoundError('nf', response=httpx.Response(
+                        404, request=httpx.Request('POST', 'https://api.anthropic.com/v1/messages'), json=body), body=body)
+        team.client_factory = lambda: Refusing()
+        bad = team.enqueue('growth', 'weekly-report', '', 'Ada')
+        team.work()
+        db.session.refresh(bad)
+        check('a refused API call fails the run with the API message',
+              bad.status == 'failed' and bad.error == 'Claude API error 404 (NotFoundError): model: claude-sonnet-5.5', bad.error)
+        check('the run page shows it', 'model: claude-sonnet-5.5' in admin.get('/admin/ai-team/run/%s' % bad.id).get_data(as_text=True))
+        team.client_factory = lambda: fake
         page = admin.get('/admin/observability').get_data(as_text=True)
         check('observability page has the AI team tab', 'id="obAiTeamTab"' in page and 'id="panel-aiteam"' in page)
         check('Admin menu links AI team (Platform group)', 'href="/admin/ai-team/"' in page)
