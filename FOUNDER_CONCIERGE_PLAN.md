@@ -297,7 +297,7 @@ QUALITY CHECKS. Changes beyond the plan, made while building steps 7–11:
 
 Deploy:
 1. Run `sql/079_founder_concierge.sql` (no other migration; steps 7–12 use its columns).
-2. Set `ENCRYPTION_KEY` in the cPanel environment **and** in `public_html/simisi/.env` (cron reads the .env).
+2. Set `ENCRYPTION_KEY` in the cPanel app environment (cron gets it too, through the virtualenv python). No `.env`.
    Without it concierge uploads and reads are refused.
 3. Add the daily cron line (same interpreter as `cron_mail.py`):
    `30 5 * * * /home/dburriyy6pdz/virtualenv/public_html/simisi/3.9/bin/python /home/dburriyy6pdz/public_html/simisi/cron_concierge.py >> /home/dburriyy6pdz/public_html/simisi/cron.log 2>&1`
@@ -319,7 +319,7 @@ Admin → Founder Track → Concierge → "Run evaluations with" is "Cron worker
 the default). cPanel/Passenger can stop the website's background threads mid-run; cron is not stopped.
 - Cron line, every minute (use the app folder the site runs from):
   `* * * * * /home/dburriyy6pdz/virtualenv/public_html/simisi/3.9/bin/python /home/dburriyy6pdz/public_html/simisi/cron_evaluations.py >> /home/dburriyy6pdz/public_html/simisi/cron.log 2>&1`
-- The worker reads the app folder's `.env`: `ENCRYPTION_KEY` and the Claude API key must be there.
+- The worker gets `ENCRYPTION_KEY` and the Claude API key from the cPanel app environment (no `.env`).
 - One worker at a time (lock file); an idle minute costs one query. A run still queued after
   `fnd_eval_queue_warn_minutes` (default 3) shows "Run here instead" on the concierge case page.
 - Until the cron line exists, set "Run evaluations with" to "Website background thread".

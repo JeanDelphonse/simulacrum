@@ -18,7 +18,9 @@ cPanel cron command (same interpreter as cron_mail.py), every 10 minutes:
     /home/dburriyy6pdz/public_html/simisi/cron_sdva.py >> \
     /home/dburriyy6pdz/public_html/simisi/cron.log 2>&1
 
-Like cron_mail.py, it reads the app folder's .env (public_html/simisi/.env) (cron gets no cPanel app env).
+Environment: the app's virtualenv python (bin/python) loads the cPanel app's
+environment variables before running this script (the set_env_vars.py line in
+cron.log), so keys stay in cPanel only. Do not create a .env.
 """
 import os
 import sys

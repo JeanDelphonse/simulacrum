@@ -15,8 +15,9 @@ cPanel cron command (same interpreter and folder as cron_evaluations.py):
     /home/dburriyy6pdz/public_html/simisi/cron_customer_email.py >> \
     /home/dburriyy6pdz/public_html/simisi/cron.log 2>&1
 
-It reads the app folder's .env (config.py), so SENDGRID_API_KEY must be there:
-cron does not get the cPanel app environment.
+Environment: the app's virtualenv python (bin/python) loads the cPanel app's
+environment variables before running this script (the set_env_vars.py line in
+cron.log), so keys stay in cPanel only. Do not create a .env.
 """
 from __future__ import annotations
 

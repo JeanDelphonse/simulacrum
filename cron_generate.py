@@ -14,10 +14,11 @@ Python 3.9 virtualenv, as shown on cPanel's
 The pre-cutover command pointed at virtualenv/public_html/simulacrum/3.11,
 which no longer exists ("No such file or directory" in cron.log).
 
-Cron jobs do NOT receive the cPanel app's environment variables. config.py
-loads the app folder's .env (public_html/simisi/.env), so that file must hold the same DATABASE_URL, API keys,
-etc.; without it create_app('production') falls back to a local SQLite file
-and this job silently processes nothing.
+Environment: the app's virtualenv python (bin/python) loads the cPanel app's
+environment variables before running this script (the set_env_vars.py line in
+cron.log), so keys stay in cPanel only. Do not create a .env.
+If DATABASE_URL were missing, create_app('production') would fall back to a
+local SQLite file and this job would silently process nothing.
 """
 import sys
 import os
