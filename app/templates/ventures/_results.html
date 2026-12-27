@@ -35,9 +35,12 @@
         <div>
           {% for v in items %}
           <article class="vx-detail" id="vd-{{ v.slug }}" data-slug="{{ v.slug }}" data-name="{{ v.name }}"{% if v.slug != d.slug %} hidden{% endif %}>
-            <div>
-              <h3>{{ v.name }}</h3>
-              {% if v.description %}<p class="vx-desc">{{ v.description }}</p>{% endif %}
+            <div class="vx-d-head">
+              {% if v.logo %}<img class="vx-logo vx-logo-lg" src="{{ url_for('startup.page_logo', slug=v.slug) }}" alt="" width="72" height="72" loading="lazy" decoding="async" data-initial="{{ v.initial }}" onerror="vxLogoFail(this)">{% else %}<span class="vx-logo vx-logo-ph vx-logo-lg" aria-hidden="true">{{ v.initial }}</span>{% endif %}
+              <div class="vx-d-id">
+                <h3>{{ v.name }}</h3>
+                {% if v.description %}<p class="vx-desc">{{ v.description }}</p>{% endif %}
+              </div>
             </div>
             <dl class="vx-terms">
               <div><dt>Price</dt><dd>{{ t.price }}</dd></div>
