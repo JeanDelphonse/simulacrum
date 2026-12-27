@@ -1,0 +1,81 @@
+{# /ventures results: count, notice, today's picks, list and details. Returned on
+   its own (?fragment=results) when the search or market changes, so the page
+   script swaps it in without a reload. #}
+{% macro row(v) -%}
+<a class="vx-row" href="{{ url_for('ventures.index', venture=v.slug, market=market or None, q=q or None) }}" data-slug="{{ v.slug }}"{% if v.position %} data-pos="{{ v.position }}"{% endif %}{% if d and v.slug == d.slug %} aria-current="true"{% endif %}>{% if v.logo %}<img class="vx-logo" src="{{ url_for('startup.page_logo', slug=v.slug) }}" alt="" width="40" height="40" loading="lazy" decoding="async" data-initial="{{ v.initial }}" onerror="vxLogoFail(this)">{% else %}<span class="vx-logo vx-logo-ph" aria-hidden="true">{{ v.initial }}</span>{% endif %}<span class="vx-row-text"><span class="vx-row-name">{{ v.name }}</span>{% if v.field %}<span class="vx-row-field">{{ v.field }}</span>{% endif %}</span></a>
+{%- endmacro %}
+{% macro pick(v) -%}
+<a class="vx-pick" href="{{ url_for('ventures.index', venture=v.slug, market=market or None, q=q or None) }}" data-slug="{{ v.slug }}" data-pos="{{ v.position }}"{% if d and v.slug == d.slug %} aria-current="true"{% endif %}><span class="vx-pick-n" aria-hidden="true">{{ v.position }}</span>{% if v.logo %}<img class="vx-logo" src="{{ url_for('startup.page_logo', slug=v.slug) }}" alt="" width="48" height="48" decoding="async" data-initial="{{ v.initial }}" onerror="vxLogoFail(this)">{% else %}<span class="vx-logo vx-logo-ph" aria-hidden="true">{{ v.initial }}</span>{% endif %}<span class="vx-row-text"><span class="vx-row-name">{{ v.name }}</span>{% if v.field %}<span class="vx-row-field">{{ v.field }}</span>{% endif %}</span></a>
+{%- endmacro %}
+{% set filtering = (q or market) and true %}
+{% set n_hits = items|length %}
+{% if n_hits == 1 %}{% set announce = '1 venture matches' %}{% else %}{% set announce = n_hits ~ ' ventures match' %}{% endif %}
+<div id="vxResults" data-announce="{{ announce if filtering else '' }}" data-q="{{ q or '' }}" data-market="{{ market or '' }}">
+{% if total and (market or q) %}
+<p class="vx-count">Showing {{ items|length }} of {{ total }} venture{{ '' if total == 1 else 's' }}{% if q %} matching <b>“{{ q }}”</b>{% endif %}{% if market %} in <b>{{ market_label }}</b>{% endif %}. <a href="{{ url_for('ventures.index') }}#ventures" data-clear>Clear</a></p>
+{% endif %}
+      {% if notice %}<p class="vx-notice" role="status">{{ notice }}</p>{% endif %}
+      {% if d %}
+      <div id="vxPicker">
+      {% if today %}
+      <nav class="vx-today" aria-labelledby="vx-h-today">
+        <h3 id="vx-h-today">Today's {{ today_word }}, {{ pick_date.strftime('%B') }} {{ pick_date.day }}</h3>
+        <ol class="vx-picks">{% for v in today %}<li>{{ pick(v) }}</li>{% endfor %}</ol>
+      </nav>
+      {% endif %}
+      <div class="vx-browse{{ '' if (more or filtering) else ' solo' }}" id="vxBrowse">
+        {% if more or filtering %}
+        {% set nr = more|length %}
+        <nav class="vx-list" aria-label="{{ 'More ventures for sale' if today else 'Ventures for sale' }}" tabindex="0">
+          {# Same headings as /explore: a count while filtering. #}
+          <h3 class="vx-group" id="vxListH">{% if not filtering %}{{ 'More ventures' if today else 'All ventures' }}{% elif not nr %}No other matches{% elif today %}{{ nr }} more match{{ '' if nr == 1 else 'es' }}{% else %}{{ nr }} match{{ '' if nr == 1 else 'es' }}{% endif %}</h3>
+          {% for v in more %}{{ row(v) }}{% endfor %}
+        </nav>
+        {% endif %}
+        <div>
+          {% for v in items %}
+          <article class="vx-detail" id="vd-{{ v.slug }}" data-slug="{{ v.slug }}" data-name="{{ v.name }}"{% if v.slug != d.slug %} hidden{% endif %}>
+            <div>
+              <h3>{{ v.name }}</h3>
+              {% if v.description %}<p class="vx-desc">{{ v.description }}</p>{% endif %}
+            </div>
+            <dl class="vx-terms">
+              <div><dt>Price</dt><dd>{{ t.price }}</dd></div>
+              <div><dt>You own</dt><dd>{{ t.buyer_stake }}</dd></div>
+              <div><dt>Stage</dt><dd>{{ v.stage }}</dd></div>
+              {% if v.market %}<div><dt>Market</dt><dd>{{ v.market }}</dd></div>{% endif %}
+            </dl>
+            {% if v.best_run_by %}<p class="vx-who"><b>Best run by</b> {{ v.best_run_by }}</p>{% endif %}
+            {% if v.show_market_fact %}{% set f = v.fact %}
+            <div class="vx-fact">
+              <div>
+                <p class="vx-stat">{{ f.stat }}</p>
+                <p class="pt">{{ f.why }}</p>
+                <p class="vx-src">Source: <a href="{{ f.source_url }}" rel="nofollow noopener" target="_blank">{{ f.source_name or 'source' }}</a>, {{ f.source_date.strftime('%B %Y') }}</p>
+              </div>
+              {% if f.hard_part %}
+              <div class="vx-hard">
+                <p><b>The hard part</b></p>
+                <p>{{ f.hard_part }}</p>
+              </div>
+              {% endif %}
+            </div>
+            {% else %}
+            <p class="vx-nodata">No current market data to show yet. Ventures are researched when they are drawn for the daily five.</p>
+            {% endif %}
+            <a class="btn primary" href="{{ v.url }}" data-buy="{{ v.slug }}">View {{ v.name }}, {{ t.price }}</a>
+          </article>
+          {% endfor %}
+        </div>
+      </div>
+      </div>
+      {% elif total %}
+      <div class="vx-empty">
+        <h3>No ventures match</h3>
+        <p>Try another word, or look in all markets.</p>
+        <a class="btn btn-outline" href="{{ url_for('ventures.index') }}#ventures" data-clear>Clear search</a>
+      </div>
+      {% else %}
+      <div class="vx-empty" role="status"><p>All sold for now. New ventures are added as SimiSI's venture agent finds them.</p></div>
+      {% endif %}
+</div>

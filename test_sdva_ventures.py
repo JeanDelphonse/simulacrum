@@ -590,7 +590,24 @@ def filters(ctx):
     check('every word must match, any case', slugs(b) == ['fable-works'])
     b = client.get('/ventures?q=fable+dental').get_data(as_text=True)
     check('no match: a clear message and a way back, not "All sold"',
-          not slugs(b) and 'No ventures match' in b and 'See all ventures' in b and 'All sold for now' not in b)
+          not slugs(b) and 'No ventures match' in b and 'Clear search' in b and 'All sold for now' not in b)
+    check('no match: the same hint as /explore', 'Try another word, or look in all markets.' in b)
+    # Live search (aligned with /explore): the results part on its own, and the list headings.
+    r = client.get('/ventures?q=dental&fragment=results')
+    fr = r.get_data(as_text=True)
+    check('fragment: results root, no page chrome', '<div id="vxResults"' in fr and '<html' not in fr.lower() and 'id="vxFilters"' not in fr)
+    check('fragment: not cached or indexed', r.headers.get('Cache-Control') == 'no-store' and r.headers.get('X-Robots-Tag') == 'noindex')
+    check('fragment: announces the count', 'data-announce="1 venture matches"' in fr)
+    check('fragment: carries q for back/forward', 'data-q="dental"' in fr)
+    check('fragment: same ventures as the page', slugs(fr) == ['dune'])
+    def list_heading(url):
+        m = re.search(r'id="vxListH">([^<]*)<', client.get(url).get_data(as_text=True))
+        return m.group(1) if m else None
+    h0 = list_heading('/ventures')
+    check('unfiltered: no count heading (old heading or no list, as before)', h0 in (None, 'More ventures', 'All ventures'), repr(h0))
+    h1 = list_heading('/ventures?market=United+States+%3E+Texas')
+    check('filtered list heading is a count, as on /explore', h1 is not None and re.fullmatch(r'\d+ (more )?match(es)?|No other matches', h1), h1)
+    check('unfiltered page announces nothing', 'data-announce=""' in client.get('/ventures').get_data(as_text=True))
     b = client.get('/ventures?q=small+teams&market=Canada').get_data(as_text=True)
     check('search and market combine', slugs(b) == ['cobalt'])
     b = client.get('/ventures?q=%3Cscript%3Ealert(1)%3C/script%3E').get_data(as_text=True)

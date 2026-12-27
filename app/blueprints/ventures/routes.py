@@ -38,6 +38,16 @@ def index():
     data = vs.page_data(slug, market=market, q=q)
     if raw and not slug and data['d'] is not None:
         data['notice'] = 'That venture is not for sale any more, so here is the first one on the list.'
+    n = len(data['today'])
+    if request.args.get('fragment') == 'results':
+        # The page script asks for just the results while the visitor types or
+        # changes the market. Not a page view, so nothing is tracked.
+        from flask import make_response
+        resp = make_response(render_template('ventures/_results.html', t=vs.terms(),
+                                             today_word=_WORDS[n] if n < len(_WORDS) else str(n), **data))
+        resp.headers['Cache-Control'] = 'no-store'
+        resp.headers['X-Robots-Tag'] = 'noindex'
+        return resp
     if not _is_bot():
         d = data['d']
         vs.track('ventures_view', {'pick_date': data['pick_date'].isoformat() if data['pick_date'] else None,
@@ -45,7 +55,6 @@ def index():
                                    'position': d['position'] if d else None,
                                    'ventures': len(data['items']), 'market': data['market'],
                                    'q': data['q'][:60] or None}, current_user)
-    n = len(data['today'])
     return render_template('ventures/index.html', t=vs.terms(),
                            selected_param=bool(raw or data['market'] or data['q']),
                            today_word=_WORDS[n] if n < len(_WORDS) else str(n),
