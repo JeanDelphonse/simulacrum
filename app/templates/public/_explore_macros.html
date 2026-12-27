@@ -1,0 +1,8 @@
+{# /explore Directory helpers. Every link keeps the current search and category. #}
+{% macro member_url(slug, q, category) -%}
+{{ url_for('public.explore', view='directory', category=(category if category != 'all' else None), q=(q or None), member=slug) }}
+{%- endmacro %}
+
+{% macro avatar(c, cls, size, alt='', lazy=True) -%}
+{% if c.avatar_path %}<img class="ex-av {{ cls }}" src="{{ url_for('public.serve_avatar', filename=c.avatar_path) }}" alt="{{ alt }}" width="{{ size }}" height="{{ size }}"{% if lazy %} loading="lazy"{% endif %} decoding="async">{% else %}<span class="ex-av ex-av-ph {{ cls }}" aria-hidden="true">{{ c.initial }}</span>{% endif %}
+{%- endmacro %}

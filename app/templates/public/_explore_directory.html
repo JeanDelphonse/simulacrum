@@ -1,0 +1,21 @@
+{# /explore Directory view: search row, then the results (featured, list, panel).
+   Works without JavaScript: the form is a GET and every member is a link. #}
+<div class="explore-section ex-dir">
+  <form class="ex-filters" id="exFilters" method="get" action="{{ url_for('public.explore') }}" role="search" aria-label="Find a member">
+    <input type="hidden" name="view" value="directory">
+    <div class="ex-f grow" id="categories">
+      <label for="exQ">Search members</label>
+      <input id="exQ" type="search" name="q" value="{{ q }}" maxlength="100" placeholder="A name, a skill or a headline" autocomplete="off">
+    </div>
+    <div class="ex-f">
+      <label for="exCat">Category</label>
+      <select id="exCat" name="category">
+        <option value="all"{{ ' selected' if category == 'all' }}>All categories ({{ all_count }})</option>
+        {% for cat in categories %}<option value="{{ cat.lower() }}"{{ ' selected' if category == cat.lower() }}>{{ cat }} ({{ counts.get(cat, 0) }})</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-outline" type="submit">Search</button>
+  </form>
+  <p class="ex-sr" id="exLive" role="status" aria-live="polite"></p>
+  {% include 'public/_explore_results.html' %}
+</div>

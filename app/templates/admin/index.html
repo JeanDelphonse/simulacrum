@@ -63,6 +63,22 @@
           <span id="execSendProviderMsg" style="font-size:0.8rem;color:var(--success);display:none;">Saved!</span>
         </div>
       </div>
+      {# services/explore_service.py: the view /explore opens in when the link names none. #}
+      <div class="setting-card">
+        <div class="setting-info">
+          <h3>Default view for /explore</h3>
+          <p>The view /explore opens in when a link doesn't choose one. Cards is the photo grid; Directory is the searchable list with a details panel. Links that name a member always open Directory.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <select id="exploreDefaultView" aria-label="Default view for /explore"
+            onchange="updateSetting('explore_default_view', this.value).then(() => { const m = document.getElementById('exploreDefaultViewMsg'); m.style.display = 'inline'; setTimeout(() => { m.style.display = 'none'; }, 2500); })"
+            style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);">
+            <option value="cards" {% if settings.get('explore_default_view', 'cards') != 'directory' %}selected{% endif %}>Cards</option>
+            <option value="directory" {% if settings.get('explore_default_view') == 'directory' %}selected{% endif %}>Directory</option>
+          </select>
+          <span id="exploreDefaultViewMsg" style="font-size:0.8rem;color:var(--success);display:none;">Saved!</span>
+        </div>
+      </div>
       {# services/signup_guard.py: declines scripted sign-ups (timestamp addresses, repeated names / address templates). #}
       <div class="setting-card" id="signupGuardCard" style="flex-wrap:wrap;">
         <div class="setting-info">

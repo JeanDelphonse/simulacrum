@@ -1948,6 +1948,10 @@ document.querySelectorAll('.section-toggle').forEach(function (el) {
 
   if (closeBtn) { closeBtn.addEventListener('click', function () { panel.classList.remove('open'); }); }
 
+  // "Ask Simi about <name>" on /explore links here with ?chat=1: open the chat
+  // once on arrival. Without that parameter nothing changes.
+  try { if (new URLSearchParams(location.search).get('chat') === '1' && !panel.classList.contains('open')) btn.click(); } catch (e) {}
+
   // ── Gate ────────────────────────────────────────────────────────────────
   var sessionId = null;
   function _loadGate() { try { return JSON.parse(localStorage.getItem('bio_gate_' + SLUG)); } catch(e) { return null; } }

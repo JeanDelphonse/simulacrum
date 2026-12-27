@@ -1,0 +1,41 @@
+{# The selected member's details: only what /u/<slug> shows a stranger
+   (explore_service.detail). Missing values leave their row out entirely. #}
+{% import 'public/_explore_macros.html' as exm %}
+{% if sel %}
+<article class="ex-detail" id="exPanel" data-slug="{{ sel.slug }}" data-name="{{ sel.name }}" aria-labelledby="exName" tabindex="-1">
+  <header class="ex-d-head">
+    {{ exm.avatar(sel, 'ex-av-lg', 96, '', False) }}
+    <div class="ex-d-id">
+      <h2 id="exName">{{ sel.name }}</h2>
+      {% if sel.headline %}<p class="ex-d-headline">{{ sel.headline }}</p>{% endif %}
+    </div>
+  </header>
+  <div class="ex-d-actions">
+    <a class="btn btn-gold" href="{{ url_for('public.profile_page', username=sel.slug) }}">View full profile</a>
+    {% if sel.chat_enabled and sel.first_name %}<a class="btn btn-outline" href="{{ url_for('public.profile_page', username=sel.slug) }}?chat=1">Ask Simi about {{ sel.first_name }}</a>{% endif %}
+    {% if sel.booking_url %}<a class="btn btn-outline" href="{{ sel.booking_url|safe_href }}" target="_blank" rel="noopener">Book a call</a>{% endif %}
+  </div>
+  {% if sel.facts %}
+  <dl class="ex-facts">
+    {% for label, value in sel.facts %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+  </dl>
+  {% endif %}
+  {% if sel.about %}
+  <section class="ex-d-sec"><h3>About</h3><p>{{ sel.about }}</p></section>
+  {% endif %}
+  {% if sel.focus %}
+  <section class="ex-d-sec"><h3>Focus areas</h3><ul class="ex-tags">{% for z in sel.focus %}<li>{{ z }}</li>{% endfor %}</ul></section>
+  {% endif %}
+  {% if sel.career %}
+  <section class="ex-d-sec"><h3>Recent career</h3>
+    <ul class="ex-career">{% for e in sel.career %}<li>
+      {% if e.title %}<b>{{ e.title }}</b>{% endif %}{% if e.title and e.company %}<span class="ex-at"> at </span>{% endif %}{% if e.company %}<span>{{ e.company }}</span>{% endif %}
+      {% if e.years %}<span class="ex-years">{{ e.years }}</span>{% endif %}
+    </li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+  {% if not sel.about and not sel.career %}
+  <p class="ex-d-more">See {{ sel.first_name or sel.name }}'s full profile for background and career history.</p>
+  {% endif %}
+</article>
+{% endif %}

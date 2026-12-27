@@ -1,9 +1,10 @@
 import hashlib
 import logging
 import os
+import re
 from datetime import datetime, timedelta
 
-from flask import abort, request, jsonify, render_template, current_app, send_from_directory, url_for
+from flask import abort, request, jsonify, make_response, render_template, current_app, send_from_directory, url_for
 from flask_login import current_user
 
 from app.blueprints.public import public_bp
@@ -433,108 +434,40 @@ def contact_form(username):
     })
 
 
-_EXPLORE_CATEGORIES = [
-    'Technology', 'Finance', 'Marketing', 'Design',
-    'Consulting', 'Healthcare', 'Legal', 'Education', 'Other',
-]
+from app.services.explore_service import CATEGORIES as _EXPLORE_CATEGORIES  # noqa: E402
 
 
 @public_bp.route('/explore')
 def explore():
-    """Public explore directory — all published bio pages opted in."""
-    from app.models.bio_page import BioPage, BioChatSession
-    from app.models.simulation import Simulation
-    from app.models.social import UserConnection
+    """Public explore directory: Cards (the grid) and Directory (list + details).
 
-    category = request.args.get('category', 'all').lower().strip()
+    Both views read explore_service.listing(), so they list the same members.
+    ``?fragment=results|panel`` returns that part of the Directory view, rendered
+    from the same templates, for the page script."""
+    from app.services import explore_service as ex
 
-    from app.services.bio_service import listed_bio_pages_query
-    rows = listed_bio_pages_query().filter(
-        BioPage.show_on_explore == True,  # noqa: E712
-    ).order_by(BioPage.view_count.desc()).all()
+    raw_member = (request.args.get('member') or '').strip().lower()
+    member = raw_member if re.fullmatch(r'[a-z0-9_.-]{1,30}', raw_member) else None
+    category = ex.clean_category(request.args.get('category'))
+    view = ex.clean_view(request.args.get('view'), member)
+    q = ex.clean_q(request.args.get('q')) if view == 'directory' else ''
 
-    # Pre-compute viewer's connection graph for degree badges (FR-SOC-05)
-    viewer_first = set()
-    viewer_second = set()
-    if current_user.is_authenticated:
-        viewer_first = set(UserConnection.first_degree_ids(current_user.id))
-        viewer_second = UserConnection.second_degree_ids(current_user.id)
-
-    cards = []
-    for bp, profile in rows:
-        sim = Simulation.query.filter_by(
-            user_id=bp.user_id, status='complete',
-        ).order_by(Simulation.created_at.desc()).first()
-        zone = (sim.expertise_zone or 'Other') if sim else 'Other'
-
-        if category != 'all':
-            if _zone_to_category(zone).lower() != category:
-                continue
-
-        chat_count = BioChatSession.query.filter(
-            BioChatSession.bio_page_id == bp.id,
-            BioChatSession.status != BioChatSession.STATUS_DELETED,
-        ).count()
-
-        like_count = getattr(bp, 'like_count', 0) or 0
-        lead_count = bp.contact_form_count or 0
-
-        try:
-            from app.models.simulation_video import SimulationVideo
-            has_video = SimulationVideo.query.filter_by(
-                user_id=bp.user_id, embedded_on_bio=True, status='complete',
-            ).first() is not None
-        except Exception:
-            has_video = False
-
-        # FR-VOICE-11 updated ranking: views×1 + likes×3 + chats×5 + leads×10 + has_video×8
-        engagement = (
-            (bp.view_count or 0) * 1
-            + like_count * 3
-            + chat_count * 5
-            + lead_count * 10
-            + (8 if has_video else 0)
-        )
-
-        degree = None
-        via_name = ''
-        if current_user.is_authenticated and bp.user_id != current_user.id:
-            if bp.user_id in viewer_first:
-                degree = 1
-            elif bp.user_id in viewer_second:
-                degree = 2
-                via_name = UserConnection.via_name(current_user.id, bp.user_id)
-
-        cards.append({
-            'slug': profile.username,
-            'display_name': profile.display_name or '',
-            'tagline': (profile.tagline or '')[:120],
-            'avatar_path': profile.avatar_path or '',
-            'zone': zone,
-            'category': _zone_to_category(zone),
-            'chat_count': chat_count,
-            'like_count': like_count,
-            'has_video': has_video,
-            'view_count': bp.view_count or 0,
-            'engagement': engagement,
-            'degree': degree,
-            'via_name': via_name,
-        })
-
-    # 1st-degree connections surface first within featured (FR-SOC-05)
-    cards.sort(key=lambda c: (c['degree'] == 1, c['engagement']), reverse=True)
-    featured = cards[:4]
-    rest = cards[4:] if len(cards) > 4 else []
-
-    return render_template(
-        'public/explore.html',
-        cards=rest,
-        featured=featured,
-        category=category,
-        categories=_EXPLORE_CATEGORIES,
-        total=len(cards),
+    data = ex.listing(current_user, category=category, q=q, member=member)
+    sel = ex.detail(data['selected']) if view == 'directory' else None
+    ctx = dict(
+        view=view, q=q, category=category, categories=_EXPLORE_CATEGORIES,
+        featured=data['featured'], cards=data['rest'], total=len(data['featured']) + len(data['rest']),
+        f_hits=data['f_hits'], r_hits=data['r_hits'], counts=data['counts'], all_count=data['all_count'],
+        selected=data['selected'], sel=sel, filtering=data['filtering'],
         viewer_authenticated=current_user.is_authenticated,
     )
+    frag = request.args.get('fragment')
+    if view == 'directory' and frag in ('results', 'panel'):
+        resp = make_response(render_template('public/_explore_%s.html' % frag, **ctx))
+        resp.headers['Cache-Control'] = 'no-store'
+        resp.headers['X-Robots-Tag'] = 'noindex'
+        return resp
+    return render_template('public/explore.html', **ctx)
 
 
 _CATEGORY_KEYWORDS = {

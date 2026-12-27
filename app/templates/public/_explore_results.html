@@ -1,0 +1,42 @@
+{# Directory results: featured row, member list and details panel. Returned on
+   its own (?fragment=results) when the search or category changes. #}
+{% import 'public/_explore_macros.html' as exm %}
+{% set n_hits = f_hits|length + r_hits|length %}
+{% if n_hits == 1 %}{% set announce = '1 member matches' %}{% else %}{% set announce = n_hits ~ ' members match' %}{% endif %}
+<div class="ex-results" id="exResults" data-announce="{{ announce if filtering else '' }}">
+{% if not n_hits %}
+  {% if filtering %}
+  <div class="ex-empty" id="all-professionals">
+    <h2>No members match</h2>
+    <p>Try another word, or look in all categories.</p>
+    <a class="btn btn-outline" href="{{ url_for('public.explore', view='directory') }}" data-clear>Clear search</a>
+  </div>
+  {% else %}
+  <div class="ex-empty" id="all-professionals">
+    <p>No bio pages found yet.</p>
+    <a class="btn btn-gold" href="/register">Be the first: create yours free</a>
+  </div>
+  {% endif %}
+{% else %}
+  {% if f_hits %}
+  <section class="ex-featured" id="featured" aria-labelledby="exFeatH">
+    <h2 class="ex-label" id="exFeatH">Featured professionals</h2>
+    <ul class="ex-picks">
+      {% for c in f_hits %}<li><a class="ex-pick" href="{{ exm.member_url(c.slug, q, category) }}" data-slug="{{ c.slug }}"{% if selected and c.slug == selected.slug %} aria-current="true"{% endif %}>
+        {{ exm.avatar(c, 'ex-av-md', 48) }}<span class="ex-txt"><span class="ex-name">{{ c.display_name }}</span><span class="ex-sub">{{ c.category }}</span></span></a></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  <div class="ex-browse{{ '' if (r_hits or filtering) else ' solo' }}" id="all-professionals">
+    {% if r_hits or filtering %}
+    <nav class="ex-list" aria-labelledby="exListH" tabindex="-1">
+      {% set nr = r_hits|length %}
+      <h2 class="ex-label" id="exListH">{% if not filtering %}All professionals{% elif not nr %}No other matches{% elif f_hits %}{{ nr }} more match{{ '' if nr == 1 else 'es' }}{% else %}{{ nr }} match{{ '' if nr == 1 else 'es' }}{% endif %}</h2>
+      {% for c in r_hits %}<a class="ex-row" href="{{ exm.member_url(c.slug, q, category) }}" data-slug="{{ c.slug }}"{% if selected and c.slug == selected.slug %} aria-current="true"{% endif %}>
+        {{ exm.avatar(c, 'ex-av-sm', 40) }}<span class="ex-txt"><span class="ex-name">{{ c.display_name }}</span><span class="ex-sub">{{ c.tagline or c.category }}</span></span></a>{% endfor %}
+    </nav>
+    {% endif %}
+    <div class="ex-panel-wrap" id="exPanelWrap">{% include 'public/_explore_panel.html' %}</div>
+  </div>
+{% endif %}
+</div>
