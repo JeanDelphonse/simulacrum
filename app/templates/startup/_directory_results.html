@@ -1,0 +1,39 @@
+{# /startups Directory results: featured row, startup list by stage and the
+   details panel. Returned on its own (?fragment=results) when the search or a
+   filter changes. #}
+{% import 'startup/_directory_macros.html' as sdm %}
+{% if d.n_hits == 1 %}{% set announce = '1 startup matches' %}{% else %}{% set announce = d.n_hits ~ ' startups match' %}{% endif %}
+<div class="ex-results" id="sdResults" data-announce="{{ announce if (d.filtering or market or origin) else '' }}">
+{% if market %}<p class="sd-dir-note">Showing ventures designed for <b>{{ market_label }}</b>. Only SDVA ventures record a market, so founders' ventures are not shown.</p>{% endif %}
+{% if not d.n_hits %}
+  <div class="ex-empty">
+    <h2>No startups match</h2>
+    <p>Try another word, or look at all stages.</p>
+    <a class="btn btn-outline" href="{{ url_for('startup.directory', view='directory', origin=origin, market=market) }}" data-clear>Clear search</a>
+  </div>
+{% else %}
+  {% if d.featured %}
+  <section class="ex-featured" aria-labelledby="sdFeatH">
+    <h2 class="ex-label" id="sdFeatH">Featured startups</h2>
+    <ul class="ex-picks">
+      {% for c in d.featured %}<li><a class="ex-pick" href="{{ sdm.startup_url(c.slug, q, stage, origin, market) }}" data-slug="{{ c.slug }}"{% if d.selected and c.slug == d.selected.slug %} aria-current="true"{% endif %}>
+        {{ sdm.logo(c, 'sd-dl-md', 48) }}<span class="ex-txt"><span class="ex-name">{{ c.name }}</span><span class="ex-sub">{% if c.stage_label %}{{ c.stage_label }} · {% endif %}{{ sdm.rung_text(c.rung, '') }}</span></span></a></li>{% endfor %}
+    </ul>
+    <p class="sd-feat-note">Featured startups are chosen by SimiSI. Being featured is not an endorsement or a recommendation to invest.</p>
+  </section>
+  {% endif %}
+  <div class="ex-browse">
+    <nav class="ex-list" aria-label="Startups" tabindex="-1">
+      {% for g in d.groups %}
+      <h2 class="ex-label" id="sd-h-{{ g.key }}">{{ g.label }} <span class="sd-n">{{ g.cards|length }}</span></h2>
+      {% for c in g.cards %}<a class="ex-row" href="{{ sdm.startup_url(c.slug, q, stage, origin, market) }}" data-slug="{{ c.slug }}"{% if d.selected and c.slug == d.selected.slug %} aria-current="true"{% endif %}>
+        {{ sdm.logo(c, 'sd-dl-sm', 40) }}<span class="ex-txt"><span class="ex-name">{{ c.name }}</span>{% if c.headline %}<span class="ex-sub">{{ c.headline }}</span>{% endif %}</span></a>{% endfor %}
+      {% else %}
+      <h2 class="ex-label">No other matches</h2>
+      {% endfor %}
+      <p class="sd-list-cta">Building a startup? <a href="{{ url_for('founder.intro') }}">List yours with the Founder Track</a></p>
+    </nav>
+    <div class="ex-panel-wrap" id="sdPanelWrap">{% include 'startup/_directory_panel.html' %}</div>
+  </div>
+{% endif %}
+</div>

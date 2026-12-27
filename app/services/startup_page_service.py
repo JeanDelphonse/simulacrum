@@ -1283,6 +1283,15 @@ def _market_options(locations: list) -> list:
     return out
 
 
+def _ventures_for(pages) -> dict:
+    """{venture_id: FounderVenture} for the pages, in one query."""
+    from app.models.founder import FounderVenture
+    ids = list({p.venture_id for p in pages if p.venture_id})
+    if not ids:
+        return {}
+    return {v.id: v for v in FounderVenture.query.filter(FounderVenture.id.in_(ids)).all()}
+
+
 def directory(stage_filter: str = None, origin_filter: str = None, market_filter: str = None) -> dict:
     """The directory grouped by stage, in ladder order (idea first). Cards carry
     public facts only: never the ask, never a founder's contact details.
@@ -1293,10 +1302,10 @@ def directory(stage_filter: str = None, origin_filter: str = None, market_filter
     origin_counts = {o: 0 for o in ORIGINS}
     locations = []
     ladder = {n: t for (n, t, *_r) in _ladder()}
-    for page in directory_pages():
-        if not is_public(page):
-            continue
-        venture = _venture(page)
+    pages = [p for p in directory_pages() if is_public(p)]
+    ventures = _ventures_for(pages)          # one query, not one per startup
+    for page in pages:
+        venture = ventures.get(page.venture_id)
         stage = page.stage or getattr(venture, 'stage', None)
         if stage_filter and stage != stage_filter:
             continue

@@ -10,13 +10,18 @@
   <meta property="og:type" content="website">
   <link rel="canonical" href="{{ canonical_origin }}{{ url_for('startup.directory') }}">
   <meta property="og:url" content="{{ canonical_origin }}{{ url_for('startup.directory') }}">
-  <meta name="robots" content="{{ 'noindex, follow' if stage else 'index, follow' }}">
+  <meta name="robots" content="{{ 'noindex, follow' if (stage or request.args.get('q') or request.args.get('startup') or request.args.get('view')) else 'index, follow' }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/directory.css') }}">
   <style>
     .sd a { text-decoration: none; }
-    .sd-header { text-align: center; padding: 4rem 1.5rem 2rem; max-width: 700px; margin: 0 auto; }
-    .sd-eyebrow { font-size: .78rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); margin: 0 0 .6rem; }
-    .sd-header h1 { font-size: clamp(30px, 3.6vw, 44px); font-weight: 750; color: var(--ink); margin: 0 0 .75rem; line-height: 1.2; }
-    .sd-header p { color: var(--ink-2); font-size: 1.05rem; margin: 0 0 1.25rem; line-height: 1.6; }
+    /* Header: compact and left-aligned; the view switch keeps one place in both views (as on /explore). */
+    .sd-header { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem 1.5rem; display: flex; flex-wrap: wrap;
+                 gap: 1rem 2rem; align-items: flex-end; justify-content: space-between; }
+    .sd-header .sd-htext { flex: 1 1 28rem; min-width: 0; max-width: 760px; }
+    .sd-eyebrow { font-size: .78rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #8A6514; margin: 0 0 .4rem; }
+    .sd-header h1 { font-size: clamp(28px, 3.2vw, 40px); font-weight: 750; color: var(--ink); margin: 0 0 .5rem; line-height: 1.15; }
+    .sd-header p { color: var(--ink-2); font-size: 1.02rem; margin: 0 0 .6rem; line-height: 1.55; }
+    .sd-header p:last-child { margin-bottom: 0; }
     .sd-founder-cta { font-size: .92rem; color: var(--ink-2); }
     .sd-founder-cta a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
@@ -80,43 +85,95 @@
     .sd-filter-note a { color: var(--ink); text-decoration: underline; }
     .sd-empty { text-align: center; padding: 3rem 1.5rem 4rem; color: var(--mute); max-width: 560px; margin: 0 auto; }
     .sd-empty p { margin: 0 0 1rem; }
+    /* ── Directory view (shared .ex-* styles in css/directory.css; startup-specific bits here) ── */
+    .sd-dir { padding-bottom: 2rem; }
+    .sd-dir .ex-filters { margin-bottom: 1.25rem; }
+    .sd-dl { flex: none; border-radius: 10px; object-fit: contain; background: #fff; border: 1px solid var(--rule); box-sizing: border-box; padding: 3px; }
+    .sd-dl-ph { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: var(--ink); color: var(--gold); font-weight: 800; }
+    .sd-dl-sm { width: 40px; height: 40px; font-size: 16px; }
+    .sd-dl-md { width: 48px; height: 48px; font-size: 18px; }
+    .sd-dl-lg { width: 88px; height: 88px; font-size: 32px; border-radius: 16px; }
+    .ex-row[aria-current="true"] .sd-dl, .ex-pick[aria-current="true"] .sd-dl { border-color: #fff; }
+    .sd-feat-note { font-size: .84rem; color: var(--ink-2); margin: .6rem 0 0; }
+    .sd-dir-note { font-size: .86rem; color: var(--ink-2); margin: 0 0 1rem; }
+    .ex-list .ex-label .sd-n { font-weight: 600; letter-spacing: 0; margin-left: .3rem; }
+    .sd-list-cta { margin: 0; padding: 1rem 1.1rem 1.25rem; font-size: .88rem; color: var(--ink-2); }
+    .sd-list-cta a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+    .sd-dchips { list-style: none; margin: .6rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+    .sd-dchips li { font-size: .78rem; font-weight: 700; padding: .2rem .6rem; border-radius: 999px; background: var(--alt); color: var(--ink-2); }
+    .sd-dchips li.sdva { background: #1d2a44; color: #e9c46a; }
+    .sd-detail .sd-tag { margin-left: .4rem; }
+    .sd-rungs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; max-width: 360px; margin: .2rem 0 .5rem; }
+    .sd-rungs span { height: 8px; border-radius: 4px; background: var(--rule); }
+    .sd-rungs span.on { background: var(--gold); }
+    .sd-small { font-size: .86rem; color: var(--ink-2); margin: 0; }
+    .sd-nums { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
+    .sd-nums li { border: 1px solid var(--rule); border-radius: 10px; padding: .65rem .75rem; display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+    .sd-nums .v { font-size: 1.15rem; font-weight: 750; color: var(--ink); overflow-wrap: anywhere; }
+    .sd-nums .l { font-size: .84rem; color: var(--ink-2); overflow-wrap: anywhere; }
+    .sd-nums .w { font-size: .78rem; color: var(--ink-2); }
+    .sd-nums .sd-tag { margin: .25rem 0 0; align-self: flex-start; white-space: normal; }
+    .sd-ps { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+    .sd-team { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
+    .sd-team li { display: flex; flex-direction: column; min-width: 0; }
+    .sd-team a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+    .sd-team span { font-size: .86rem; color: var(--ink-2); }
+    .sd-none h2 { font-size: 1.3rem; }
+    @media (max-width: 860px) {
+      .sd-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sd-ps { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 420px) {
+      .sd-dl-lg { width: 64px; height: 64px; font-size: 24px; }
+    }
   </style>
 {% endblock %}
 {% block content %}
 <div class="sd ss-has-subnav">
-{# On this page: Filters, then each stage group shown (same bar as home and /founder). #}
-{% if data.groups %}
+{# On this page: Filters, then each stage group shown (same bar as home and /founder). Cards view only. #}
+{% if view != 'directory' and data.groups %}
 {% import 'partials/_page_subnav.html' as subnav_ui %}
 {% set sd_links = [('filters', 'Filters')] %}
 {% for g in data.groups %}{% set _ = sd_links.append(('sd-h-' ~ g.key, g.label)) %}{% endfor %}
 {{ subnav_ui.subnav(sd_links, url_for('founder.intro'), 'List your startup') }}
 {% endif %}
   <header class="sd-header">
-    <p class="sd-eyebrow">For investors</p>
-    <h1>Explore founders on SimiSI</h1>
-    <p>Early-stage startups, by stage. Each one shows where it stands on the evidence ladder, from a founder's own
-       statement of the problem to a paying customer, and labels every claim it has not proven yet.</p>
-    <p class="sd-founder-cta">Building a startup? <a href="{{ url_for('founder.intro') }}">List yours with the Founder Track</a></p>
-    <p class="sd-founder-cta">Want to run one yourself? <a href="{{ url_for('ventures.index') }}">Own a venture</a></p>
+    <div class="sd-htext">
+      <p class="sd-eyebrow">For investors</p>
+      <h1>Explore founders on SimiSI</h1>
+      <p>Early-stage startups, by stage. Each one shows where it stands on the evidence ladder, from a founder's own
+         statement of the problem to a paying customer, and labels every claim it has not proven yet.</p>
+      {% if view != 'directory' %}<p class="sd-founder-cta">Building a startup? <a href="{{ url_for('founder.intro') }}">List yours with the Founder Track</a></p>{% endif %}
+      <p class="sd-founder-cta">Want to run one yourself? <a href="{{ url_for('ventures.index') }}">Own a venture</a></p>
+    </div>
+    {# Switching keeps the stage (and the origin and market filters); Cards drops the search and the selection. #}
+    <nav class="ex-switch" aria-label="View">
+      <a href="{{ url_for('startup.directory', view='cards', stage=stage, origin=origin, market=market) }}"{% if view != 'directory' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Cards</a>
+      <a href="{{ url_for('startup.directory', view='directory', stage=stage, origin=origin, market=market) }}"{% if view == 'directory' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1.5"/><path d="M14 6h7M14 12h7M14 18h5"/></svg>Directory</a>
+    </nav>
   </header>
 
+{% if view == 'directory' %}
+  {% include 'startup/_directory_view.html' %}
+{% else %}
   <nav class="sd-pills" id="filters" aria-label="Filter by stage">
-    <a class="sd-pill{{ ' active' if not stage }}" href="{{ url_for('startup.directory', origin=origin, market=market) }}"{% if not stage %} aria-current="page"{% endif %}>All stages <span class="n">{{ totals.values()|sum }}</span></a>
+    <a class="sd-pill{{ ' active' if not stage }}" href="{{ url_for('startup.directory', view='cards', origin=origin, market=market) }}"{% if not stage %} aria-current="page"{% endif %}>All stages <span class="n">{{ totals.values()|sum }}</span></a>
     {% for key, label in stages.items() %}
-    <a class="sd-pill{{ ' active' if stage == key }}" href="{{ url_for('startup.directory', stage=key, origin=origin, market=market) }}"{% if stage == key %} aria-current="page"{% endif %}>{{ label }} <span class="n">{{ totals.get(key, 0) }}</span></a>
+    <a class="sd-pill{{ ' active' if stage == key }}" href="{{ url_for('startup.directory', view='cards', stage=key, origin=origin, market=market) }}"{% if stage == key %} aria-current="page"{% endif %}>{{ label }} <span class="n">{{ totals.get(key, 0) }}</span></a>
     {% endfor %}
   </nav>
   {% if any_sdva or data.markets %}
   <div class="sd-filters">
     {% if any_sdva %}
     <nav class="sd-origin" aria-label="Filter by who started the venture">
-      <a class="{{ 'active' if not origin }}" href="{{ url_for('startup.directory', stage=stage, market=market) }}"{% if not origin %} aria-current="page"{% endif %}>All ventures<span class="n">{{ origin_counts.values()|sum }}</span></a>
-      <a class="{{ 'active' if origin == 'human' }}" href="{{ url_for('startup.directory', stage=stage, origin='human', market=market) }}"{% if origin == 'human' %} aria-current="page"{% endif %}>Founders' ventures<span class="n">{{ origin_counts.human }}</span></a>
-      <a class="sdva{{ ' active' if origin == 'sdva' }}" href="{{ url_for('startup.directory', stage=stage, origin='sdva', market=market) }}" title="Ventures originated by SimiSI's Self-Directed Venture Agent and offered for sale"{% if origin == 'sdva' %} aria-current="page"{% endif %}>SDVA ventures<span class="n">{{ origin_counts.sdva }}</span></a>
+      <a class="{{ 'active' if not origin }}" href="{{ url_for('startup.directory', view='cards', stage=stage, market=market) }}"{% if not origin %} aria-current="page"{% endif %}>All ventures<span class="n">{{ origin_counts.values()|sum }}</span></a>
+      <a class="{{ 'active' if origin == 'human' }}" href="{{ url_for('startup.directory', view='cards', stage=stage, origin='human', market=market) }}"{% if origin == 'human' %} aria-current="page"{% endif %}>Founders' ventures<span class="n">{{ origin_counts.human }}</span></a>
+      <a class="sdva{{ ' active' if origin == 'sdva' }}" href="{{ url_for('startup.directory', view='cards', stage=stage, origin='sdva', market=market) }}" title="Ventures originated by SimiSI's Self-Directed Venture Agent and offered for sale"{% if origin == 'sdva' %} aria-current="page"{% endif %}>SDVA ventures<span class="n">{{ origin_counts.sdva }}</span></a>
     </nav>
     {% endif %}
     {% if data.markets %}
     <form class="sd-market" method="get" action="{{ url_for('startup.directory') }}" id="sdMarketForm">
+      <input type="hidden" name="view" value="cards">
       {% if stage %}<input type="hidden" name="stage" value="{{ stage }}">{% endif %}
       {% if origin %}<input type="hidden" name="origin" value="{{ origin }}">{% endif %}
       <label for="sdMarket">Market</label>
@@ -129,7 +186,7 @@
     <script>document.getElementById('sdMarket').addEventListener('change', function () { document.getElementById('sdMarketForm').submit(); });</script>
     {% endif %}
   </div>
-  {% if market %}<p class="sd-filter-note" role="status">Showing ventures designed for <b>{{ market_label }}</b>. Only SDVA ventures record a market, so founders' ventures are not shown. <a href="{{ url_for('startup.directory', stage=stage, origin=origin) }}">Clear market</a></p>
+  {% if market %}<p class="sd-filter-note" role="status">Showing ventures designed for <b>{{ market_label }}</b>. Only SDVA ventures record a market, so founders' ventures are not shown. <a href="{{ url_for('startup.directory', view='cards', stage=stage, origin=origin) }}">Clear market</a></p>
   {% else %}<div style="height:1rem"></div>{% endif %}
   {% endif %}
 
@@ -182,10 +239,10 @@
   <div class="sd-empty">
     {% if market or origin %}
     <p>No {{ (stages[stage] ~ ' ') if stage }}{{ 'SDVA ' if origin == 'sdva' else ('founder-led ' if origin == 'human') }}ventures{{ (' for ' ~ market_label) if market }} are listed right now.</p>
-    <a class="sd-btn" href="{{ url_for('startup.directory') }}">See all ventures</a>
+    <a class="sd-btn" href="{{ url_for('startup.directory', view='cards') }}">See all ventures</a>
     {% elif stage %}
     <p>No {{ stages[stage] }} startups are listed yet.</p>
-    <a class="sd-btn" href="{{ url_for('startup.directory') }}">See all stages</a>
+    <a class="sd-btn" href="{{ url_for('startup.directory', view='cards') }}">See all stages</a>
     {% else %}
     <p>No startups are listed yet. Founders choose whether to appear here once their startup page is published.</p>
     <a class="sd-btn" href="{{ url_for('founder.intro') }}">Learn about the Founder Track</a>
@@ -193,13 +250,18 @@
   </div>
   {% endif %}
 
+{% endif %}
+
   <div class="sd-note" role="note">
     <p>Information on these pages is provided by the founders. Items marked founder-stated have not been checked against evidence. SimiSI does not verify, endorse or offer any investment.</p>
     {% if any_unlock %}
     <p><b>Full details</b> (the founders' ask, full proof and data-room requests) open per startup: free with a founder's private link, otherwise through investor access{% if price_cents %} (${{ '%.0f'|format(price_cents / 100) }} per startup){% endif %}. Some founders review each request before the ask is shown.</p>
-    <p>{{ legal('investor_access_terms', days=refund_days) }}</p>
+    {# A one-day refund period reads "1 day", not "1 days" (this page only; the shared legal text is unchanged). #}
+    {% set terms = legal('investor_access_terms', days=refund_days) %}
+    <p>{{ terms|replace('within 1 days', 'within 1 day') if (refund_days|string) == '1' else terms }}</p>
     {% endif %}
   </div>
 </div>
+{% if view == 'directory' %}<script src="{{ url_for('static', filename='js/startups_directory.js') }}" defer></script>{% endif %}
 {% endblock %}
 {% block footer %}{% include 'partials/_footer_public.html' %}{% endblock %}

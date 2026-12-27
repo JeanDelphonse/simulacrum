@@ -446,8 +446,10 @@ def _ventures() -> list:
             'amount': ('$%.0f' % (v.amount_cents / 100.0)) if v.amount_cents else '',
             'comped': v.paid_at is not None and v.payment_intent_id == 'comp',
             'track': v.track,
-            'page': ({'status': page.status, 'slug': page.slug, 'name_check': page.name_check,
-                      'listed': bool(getattr(page, 'show_in_directory', False))} if page else None),
+            'page': ({'id': page.id, 'status': page.status, 'slug': page.slug, 'name_check': page.name_check,
+                      'listed': bool(getattr(page, 'show_in_directory', False)),
+                      'featured': bool(getattr(page, 'directory_featured', False)),
+                      'feature_order': int(getattr(page, 'directory_feature_order', 0) or 0)} if page else None),
             'evaluation': ({'status': ev.status, 'at': ev.started_at.strftime('%Y-%m-%d') if ev.started_at else ''}
                            if ev else None),
             'support_until': until.strftime('%Y-%m-%d %H:%M') if until and until > now else '',
@@ -648,6 +650,37 @@ def api_admin_venture_comp(venture_id):
         return _err(str(exc))
     return jsonify({'id': v.id, 'paid': v.paid_at is not None, 'comped': fv.is_comped(v),
                     'paid_at': v.paid_at.strftime('%Y-%m-%d') if v.paid_at else ''})
+
+
+FEATURE_ORDER_MAX = 9999
+
+
+@founder_bp.route('/api/admin/founder/startup-feature/<page_id>', methods=['POST'])
+@admin_api
+def api_admin_startup_feature(page_id):
+    """Feature a startup at the top of /startups (Directory view), or stop.
+    Body {featured: bool, order: int}; lowest order first. Audited."""
+    from app.models.audit_log import AuditLog
+    from app.models.founder import StartupPage
+    b = request.get_json(silent=True) or {}
+    if not isinstance(b.get('featured'), bool):
+        return _err('Say whether the startup is featured.')
+    try:
+        order = int(b.get('order', 0) or 0)
+    except (TypeError, ValueError):
+        return _err('The sort order must be a whole number.')
+    if not 0 <= order <= FEATURE_ORDER_MAX:
+        return _err('The sort order must be between 0 and %d.' % FEATURE_ORDER_MAX)
+    p = StartupPage.query.get(page_id)
+    if p is None:
+        return _err('Not found.', 404)
+    before = {'featured': bool(p.directory_featured), 'order': int(p.directory_feature_order or 0)}
+    p.directory_featured = b['featured']
+    p.directory_feature_order = order
+    AuditLog.log('founder_startup_featured', user_id=current_user.id, resource_id=p.id,
+                 metadata={'from': before, 'to': {'featured': b['featured'], 'order': order}, 'name': p.name})
+    db.session.commit()
+    return jsonify({'id': p.id, 'featured': bool(p.directory_featured), 'order': p.directory_feature_order})
 
 
 @founder_bp.route('/api/admin/founder/name-checks/<page_id>', methods=['POST'])

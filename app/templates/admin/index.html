@@ -79,6 +79,22 @@
           <span id="exploreDefaultViewMsg" style="font-size:0.8rem;color:var(--success);display:none;">Saved!</span>
         </div>
       </div>
+      {# services/startups_directory_service.py: the view /startups opens in when the link names none. #}
+      <div class="setting-card">
+        <div class="setting-info">
+          <h3>Default view for /startups</h3>
+          <p>The view /startups opens in when a link doesn't choose one. Cards shows startups grouped by stage; Directory is the searchable list with a details panel. Links that name a startup always open Directory. Choose featured startups in Founder Track &gt; Ventures.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <select id="startupsDefaultView" aria-label="Default view for /startups"
+            onchange="updateSetting('startups_default_view', this.value).then(() => { const m = document.getElementById('startupsDefaultViewMsg'); m.style.display = 'inline'; setTimeout(() => { m.style.display = 'none'; }, 2500); })"
+            style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);">
+            <option value="cards" {% if settings.get('startups_default_view', 'cards') != 'directory' %}selected{% endif %}>Cards</option>
+            <option value="directory" {% if settings.get('startups_default_view') == 'directory' %}selected{% endif %}>Directory</option>
+          </select>
+          <span id="startupsDefaultViewMsg" style="font-size:0.8rem;color:var(--success);display:none;">Saved!</span>
+        </div>
+      </div>
       {# services/signup_guard.py: declines scripted sign-ups (timestamp addresses, repeated names / address templates). #}
       <div class="setting-card" id="signupGuardCard" style="flex-wrap:wrap;">
         <div class="setting-info">

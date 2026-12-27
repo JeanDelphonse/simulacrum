@@ -15,7 +15,8 @@ from __future__ import annotations
 import os
 import re
 
-from flask import abort, current_app, jsonify, redirect, render_template, request, send_from_directory, url_for
+from flask import (abort, current_app, jsonify, make_response, redirect, render_template, request,
+                   send_from_directory, url_for)
 from flask_login import current_user
 
 from app.blueprints.startup import startup_bp
@@ -71,17 +72,67 @@ def render_page(page, ctx, preview: bool = False, status: int = 200):
 @startup_bp.route('/startups')
 def directory():
     """Investor directory: published startup pages whose founders opted in,
-    grouped by stage. Cards show public facts only; the full investor view
-    (the ask, full proof, data room) goes through the per-venture investor
-    access rule (startup_access_service: invited links free, otherwise the paid
-    unlock, with founder approval under 506(b) or an undecided exemption)."""
+    grouped by stage. Two views (startups_directory_service): Cards, the grid
+    by stage, and Directory, a searchable list with the selected startup's
+    public details. Both show public facts only; the full investor view (the
+    ask, full proof, data room) goes through the per-venture investor access
+    rule (startup_access_service: invited links free, otherwise the paid
+    unlock, with founder approval under 506(b) or an undecided exemption).
+    ``?fragment=results|panel`` returns that part of the Directory view,
+    rendered from the same templates, for the page script."""
     _gate()
     from app.services import startup_page_service as sps
+    from app.services import startups_directory_service as sds
     stage = (request.args.get('stage') or '').strip().lower()
     stage = stage if stage in sps.STAGE_LABELS else None
     origin = (request.args.get('origin') or '').strip().lower()
     origin = origin if origin in sps.ORIGINS else None
     market = re.sub(r'\s+', ' ', (request.args.get('market') or '')).strip()[:250] or None
+    startup = sds.clean_slug(request.args.get('startup'))
+    view = sds.clean_view(request.args.get('view'), startup)
+    from app.services import bio_seo, founder_config
+    common = dict(stage=stage, stages=sps.STAGE_LABELS, origin=origin, view=view,
+                  refund_days=founder_config.get('fnd_refund_window_days'),
+                  canonical_origin=bio_seo.canonical_origin(request.url_root))
+    try:
+        from app.services import startup_access_service as sas
+        price = sas.price_cents()
+    except Exception:              # investor connection unavailable: public facts only
+        sas, price = None, None
+    whole = sps.directory()
+    any_sdva = bool(whole['origin_counts']['sdva']) or origin == 'sdva'
+    page_total = sum(whole['origin_counts'].values())
+
+    if view == 'directory':
+        q = sds.clean_q(request.args.get('q'))
+        data = sds.listing(stage, origin, market, q, startup)
+        if market and not any(m['value'].lower() == market.lower() for m in data['markets']):
+            market = None                   # unknown market: show everything rather than nothing
+            data = sds.listing(stage, origin, None, q, startup)
+        elif market:
+            market = next(m['value'] for m in data['markets'] if m['value'].lower() == market.lower())
+        sel = sds.detail(data['selected'])
+        any_unlock = False
+        if sas is not None and sas.gate_open():
+            from app.services import founder_feature
+            if founder_feature.mode(founder_feature.INVESTOR) == 'allowlist':   # per page, as in Cards
+                any_unlock = any(sas.gate_open(c['page']) for c in sds.all_cards(data))
+            else:
+                any_unlock = True
+        market_label = next((m['full'] for m in data['markets'] if m['value'] == market), '')
+        ctx = dict(common, d=data, sel=sel, q=q, market=market, market_label=market_label,
+                   price_cents=price, any_unlock=any_unlock, any_sdva=any_sdva, page_total=page_total,
+                   origin_counts=data['origin_counts'], totals=data['counts'])
+        frag = request.args.get('fragment')
+        if frag in ('results', 'panel'):
+            resp = make_response(render_template('startup/_directory_%s.html' % frag, **ctx))
+            resp.headers['Cache-Control'] = 'no-store'
+            resp.headers['X-Robots-Tag'] = 'noindex'
+            return resp
+        resp = make_response(render_template('startup/directory.html', **ctx))
+        resp.headers['Cache-Control'] = 'private, no-store'   # the panel's buttons follow this browser's access
+        return resp
+
     data = sps.directory(stage, origin, market)
     if market and not any(m['value'].lower() == market.lower() for m in data['markets']):
         market = None                       # unknown market: show everything rather than nothing
@@ -91,8 +142,8 @@ def directory():
     unfiltered = sps.directory(None, origin, market) if stage else data
     totals = unfiltered['counts']
     try:
-        from app.services import startup_access_service as sas
-        price = sas.price_cents()
+        if sas is None:
+            raise RuntimeError('investor connection unavailable')
         emails = sas.session_emails()
         for g in data['groups']:
             for c in g['cards']:
@@ -106,15 +157,10 @@ def directory():
             for c in g['cards']:
                 c['unlock_open'] = c['has_access'] = False
     any_unlock = any(c['unlock_open'] for g in data['groups'] for c in g['cards'])
-    from app.services import bio_seo, founder_config
-    any_sdva = bool(sps.directory()['origin_counts']['sdva']) or origin == 'sdva'
     market_label = next((m['full'] for m in data['markets'] if m['value'] == market), '')
-    return render_template('startup/directory.html', data=data, stage=stage, stages=sps.STAGE_LABELS,
-                           totals=totals, price_cents=price, any_unlock=any_unlock, origin=origin,
-                           any_sdva=any_sdva, market=market, market_label=market_label,
-                           origin_counts=data['origin_counts'],
-                           refund_days=founder_config.get('fnd_refund_window_days'),
-                           canonical_origin=bio_seo.canonical_origin(request.url_root))
+    return render_template('startup/directory.html', data=data, totals=totals, price_cents=price,
+                           any_unlock=any_unlock, any_sdva=any_sdva, market=market, market_label=market_label,
+                           origin_counts=data['origin_counts'], q='', page_total=page_total, **common)
 
 
 @startup_bp.route('/startup/<slug>')

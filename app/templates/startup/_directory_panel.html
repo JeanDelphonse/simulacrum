@@ -1,0 +1,74 @@
+{# The selected startup's details: only what /startup/<slug> shows an anonymous
+   visitor (startups_directory_service.detail). Every number and claim keeps the
+   label it has on that page. Missing values leave their section out. #}
+{% import 'startup/_directory_macros.html' as sdm %}
+{% if sel %}
+<article class="ex-detail sd-detail" id="sdPanel" data-slug="{{ sel.slug }}" aria-labelledby="sdName" tabindex="-1">
+  <header class="ex-d-head">
+    {{ sdm.logo(sel, 'sd-dl-lg', 88, False) }}
+    <div class="ex-d-id">
+      <h2 id="sdName">{{ sel.name }}</h2>
+      {% if sel.headline %}<p class="ex-d-headline">{{ sel.headline }}{% if sel.headline_stated %}<span class="sd-tag">founder-stated</span>{% endif %}</p>{% endif %}
+      {% if sel.stage_label or sel.sectors or sel.sdva %}
+      <ul class="sd-dchips" aria-label="Stage and sectors">
+        {% if sel.stage_label %}<li>{{ sel.stage_label }}</li>{% endif %}
+        {% for s in sel.sectors %}<li>{{ s }}</li>{% endfor %}
+        {% if sel.sdva %}
+        {% if sel.sdva.badge %}<li class="sdva">SDVA venture</li>{% endif %}
+        <li>Evidence: {{ sel.sdva.tier_label }}</li>
+        {% if sel.sdva.market %}<li>{{ sel.sdva.market }}</li>{% endif %}
+        {% if sel.sdva.sold %}<li>Sold</li>{% endif %}
+        {% endif %}
+      </ul>
+      {% if sel.sdva %}<p class="sd-sdva-by">{% if sel.sdva.sold %}Originated by SDVA{% else %}Founder: SimiSI{% endif %}</p>{% endif %}
+      {% endif %}
+    </div>
+  </header>
+
+  <div class="ex-d-actions">
+    {% if sel.has_access %}
+    <a class="btn btn-gold" href="{{ url_for('startup.investor_view', slug=sel.slug) }}">Open full details</a>
+    {% elif sel.unlock_open %}
+    <a class="btn btn-gold" href="{{ url_for('startup.investor_unlock', slug=sel.slug) }}">Unlock full details{% if price_cents %}, ${{ '%.0f'|format(price_cents / 100) }}{% endif %}</a>
+    {% endif %}
+    <a class="btn btn-outline" href="{{ url_for('startup.public_page', slug=sel.slug) }}">View startup page</a>
+    <a class="btn btn-outline" href="{{ url_for('startup.public_page', slug=sel.slug) }}#contact">Request an introduction</a>
+  </div>
+
+  <section class="ex-d-sec" aria-labelledby="sdEvH">
+    <h3 id="sdEvH">Evidence: {{ sdm.rung_text(sel.rung, sel.rung_label) }}</h3>
+    <div class="sd-rungs" aria-hidden="true">{% for r in sel.rungs %}<span class="{{ 'on' if r.reached }}"></span>{% endfor %}</div>
+    <p class="sd-small">The rungs are claimed pain, confirmed pain, agreed proof of concept, shown benefit and paid.</p>
+  </section>
+
+  {% if sel.numbers %}
+  <section class="ex-d-sec" aria-labelledby="sdNumH">
+    <h3 id="sdNumH">Key numbers</h3>
+    <ul class="sd-nums">
+      {% for n in sel.numbers %}<li>
+        <span class="v">{{ n.value }}</span>
+        {% if n.label %}<span class="l">{{ n.label }}</span>{% endif %}
+        {% if n.when %}<span class="w">{{ n.when }}</span>{% endif %}
+        <span class="sd-tag">{{ n.source }}</span>
+      </li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if sel.problem or sel.solution %}
+  <div class="sd-ps">
+    {% if sel.problem %}<section class="ex-d-sec"><h3>Problem{% if sel.problem.stated %}<span class="sd-tag">founder-stated</span>{% endif %}</h3><p>{{ sel.problem.text }}</p></section>{% endif %}
+    {% if sel.solution %}<section class="ex-d-sec"><h3>Solution{% if sel.solution.stated %}<span class="sd-tag">founder-stated</span>{% endif %}</h3><p>{{ sel.solution.text }}</p></section>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if sel.team %}
+  <section class="ex-d-sec" aria-labelledby="sdTeamH">
+    <h3 id="sdTeamH">Team</h3>
+    <ul class="sd-team">
+      {% for t in sel.team %}<li>{% if t.url %}<a href="{{ t.url }}"><b>{{ t.name }}</b></a>{% else %}<b>{{ t.name }}</b>{% endif %}{% if t.title %}<span>{{ t.title }}</span>{% endif %}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</article>
+{% endif %}

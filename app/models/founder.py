@@ -505,6 +505,9 @@ class StartupPage(db.Model):
     why_now = db.Column(db.Text, nullable=True)
     story_suggestions = db.Column(db.JSON, nullable=True)   # {field: {text, agent_key, output_id, at}}
     origin = db.Column(db.String(8), nullable=False, default='human')   # human | sdva (sql/091)
+    # /startups Directory view (sql/095): featured by SimiSI, lowest order first.
+    directory_featured = db.Column(db.Boolean, nullable=False, default=False)
+    directory_feature_order = db.Column(db.Integer, nullable=False, default=0)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 

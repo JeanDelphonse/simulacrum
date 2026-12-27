@@ -1,0 +1,48 @@
+{# /startups Directory view: search row, then the results (featured row, list, panel).
+   Works without JavaScript: the form is a GET and every startup is a link. #}
+<div class="sd-section sd-dir ex-dir">
+{% if not page_total %}
+  <div class="ex-empty sd-none">
+    <h2>No startups are listed yet.</h2>
+    <p>Founders choose whether to appear here once their startup page is published.</p>
+    <a class="btn btn-outline" href="{{ url_for('founder.intro') }}">List yours with the Founder Track</a>
+  </div>
+{% else %}
+  <form class="ex-filters" id="sdFilters" method="get" action="{{ url_for('startup.directory') }}" role="search" aria-label="Find a startup">
+    <input type="hidden" name="view" value="directory">
+    <div class="ex-f grow" id="filters">
+      <label for="sdQ">Search startups</label>
+      <input id="sdQ" type="search" name="q" value="{{ q }}" maxlength="100" placeholder="A name, a sector or a problem" autocomplete="off">
+    </div>
+    <div class="ex-f">
+      <label for="sdStage">Stage</label>
+      <select id="sdStage" name="stage">
+        <option value=""{{ ' selected' if not stage }}>All stages ({{ totals.values()|sum }})</option>
+        {% for key, label in stages.items() %}<option value="{{ key }}"{{ ' selected' if stage == key }}>{{ label }} ({{ totals.get(key, 0) }})</option>{% endfor %}
+      </select>
+    </div>
+    {% if any_sdva %}
+    <div class="ex-f">
+      <label for="sdOrigin">Started by</label>
+      <select id="sdOrigin" name="origin">
+        <option value=""{{ ' selected' if not origin }}>All ventures ({{ origin_counts.values()|sum }})</option>
+        <option value="human"{{ ' selected' if origin == 'human' }}>Founders' ventures ({{ origin_counts.human }})</option>
+        <option value="sdva"{{ ' selected' if origin == 'sdva' }}>SDVA ventures ({{ origin_counts.sdva }})</option>
+      </select>
+    </div>
+    {% endif %}
+    {% if d.markets %}
+    <div class="ex-f">
+      <label for="sdMarket">Market</label>
+      <select id="sdMarket" name="market">
+        <option value="">All markets</option>
+        {% for m in d.markets %}<option value="{{ m.value }}"{{ ' selected' if m.value == market }}>{{ ('&nbsp;&nbsp;&nbsp;' * m.depth)|safe }}{{ m.label }} ({{ m.n }})</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <button class="btn btn-outline" type="submit">Search</button>
+  </form>
+  <p class="ex-sr" id="sdLive" role="status" aria-live="polite"></p>
+  {% include 'startup/_directory_results.html' %}
+{% endif %}
+</div>

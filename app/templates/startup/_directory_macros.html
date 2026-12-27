@@ -1,0 +1,12 @@
+{# /startups Directory helpers. Every startup link keeps the current search and filters. #}
+{% macro startup_url(slug, q, stage, origin, market) -%}
+{{ url_for('startup.directory', view='directory', stage=stage, origin=origin, market=market, q=(q or None), startup=slug) }}
+{%- endmacro %}
+
+{% macro logo(c, cls, size, lazy=True) -%}
+{% if c.logo %}<img class="sd-dl {{ cls }}" src="{{ url_for('startup.page_logo', slug=c.slug) }}" alt="" width="{{ size }}" height="{{ size }}"{% if lazy %} loading="lazy"{% endif %} decoding="async">{% else %}<span class="sd-dl sd-dl-ph {{ cls }}" aria-hidden="true">{{ c.initial }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro rung_text(n, label) -%}
+rung {{ n }} of 5{% if label %}, {{ label|lower }}{% endif %}
+{%- endmacro %}
