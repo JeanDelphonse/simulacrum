@@ -17,6 +17,7 @@ member here never changes their view, chat or like counts.
 from __future__ import annotations
 
 import re
+from datetime import datetime
 
 CATEGORIES = ['Technology', 'Finance', 'Marketing', 'Design',
               'Consulting', 'Healthcare', 'Legal', 'Education', 'Other']
@@ -223,6 +224,8 @@ def members(viewer=None) -> list:
             'chat_count': chat_count, 'like_count': like_count, 'has_video': has_video,
             'view_count': bp.view_count or 0, 'engagement': engagement,
             'degree': degree, 'via_name': via_name, '_search': search,
+            # Pages published before published_at was recorded fall back to when the page was made.
+            'published': bp.published_at or bp.created_at,
         })
     return out
 
@@ -238,6 +241,8 @@ def listing(viewer=None, category='all', q='', member=None) -> dict:
     # Featuring is today's rule: within the category, 1st-degree connections first, then engagement.
     in_cat.sort(key=lambda c: (c['degree'] == 1, c['engagement']), reverse=True)
     featured, rest = in_cat[:FEATURED_N], in_cat[FEATURED_N:]
+    # Everyone after the featured row: newest published first.
+    rest.sort(key=lambda c: c['published'] or datetime.min, reverse=True)
 
     words = [w for w in q.lower().split() if w][:12] if q else []
     f_hits = [c for c in featured if matches(c, words)]

@@ -211,6 +211,25 @@ def main():
         after = (bp2.view_count, bp2.like_count, BioChatSession.query.filter_by(bio_page_id=ada_bp.id).count())
         check('viewing a member does not change views, likes or chats', before == after, (before, after))
 
+        print('\nOrder')
+        from datetime import datetime as _dt
+        bps = {b.slug: b for b in BioPage.query.all()}
+        bps['eve'].published_at = _dt(2026, 1, 5)
+        bps['min'].published_at = _dt(2026, 6, 1)
+        db.session.commit()
+        html = page('/explore?view=directory')[1]
+        rows = re.findall(r'class="ex-row" href="[^"]*" data-slug="([^"]+)"', html)
+        check('Directory list: newest published first', rows == ['min', 'eve'], rows)
+        grid = page('/explore')[1]
+        order = re.findall(r'class="bio-card" href="/u/([^"]+)"', grid)
+        check('Cards grid: newest published first', order == ['min', 'eve'], order)
+        feat = re.findall(r'class="featured-card" href="/u/([^"]+)"', grid)
+        check('featured row keeps its engagement order', feat == ['ada', 'ben', 'cara', 'dan'], feat)
+        bps['eve'].published_at = _dt(2026, 9, 1)
+        db.session.commit()
+        rows = re.findall(r'class="ex-row" href="[^"]*" data-slug="([^"]+)"', page('/explore?view=directory')[1])
+        check('a newer publish date moves a member up', rows == ['eve', 'min'], rows)
+
         print('\nFragments')
         r = c.get('/explore?view=directory&q=brand&fragment=results')
         fr = r.get_data(as_text=True)
