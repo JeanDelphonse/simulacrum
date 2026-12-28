@@ -131,6 +131,10 @@
           host.innerHTML = '<div class="rsb-quiet">' + esc(d.message) + '</div>';
         } else if (d.state === 'settling') {
           host.innerHTML = '<div class="rsb-quiet">The replay for this cycle appears once its agents finish.</div>';
+        } else if (d.state === 'before_launch') {
+          host.innerHTML = '<div class="rsb-quiet">Cycle replays start with cycles that finish after replays were turned on. Your next cycle will have one.</div>';
+        } else if (d.state === 'unavailable') {
+          host.innerHTML = '<div class="rsb-quiet">A replay could not be made for this cycle.</div>';
         } else if (d.scenes && d.scenes.length) {
           host.classList.add('rsb');
           new Player(host, d);
