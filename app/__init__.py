@@ -241,6 +241,9 @@ def create_app(config_name=None):
     app.register_blueprint(sdva_bp)
     from app.blueprints.ventures import ventures_bp
     app.register_blueprint(ventures_bp)
+    # Run Videos (SIM-PRD-RUNVIDEO-001): cycle storyboards, admin settings (sql/096).
+    from app.blueprints.run_videos import run_videos_bp
+    app.register_blueprint(run_videos_bp)
 
     # Register page routes
     from app.blueprints.pages import pages_bp

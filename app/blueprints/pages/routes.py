@@ -1652,6 +1652,16 @@ def _world_view_context():
         return {'world_enabled': False, 'world_default_view': 'list'}
 
 
+def _run_videos_on() -> bool:
+    """Run Videos storyboard on the owner's cycle cards (sql/096). Advisors never get it."""
+    try:
+        from app.services import run_video_config
+        return bool(run_video_config.get('rv_enabled'))
+    except Exception:
+        logger.warning('run videos flag unavailable', exc_info=True)
+        return False
+
+
 @pages_bp.route('/partners/clients/<client_uid>/simulations/<sim_id>/gcc')
 @login_required
 def advisor_gcc_view(client_uid, sim_id):
@@ -2024,6 +2034,7 @@ def gcc_view(sim_id):
         sim_videos=sim_videos,
         sme_expert=sme_expert,
         sme_pending=sme_pending,
+        run_videos_on=_run_videos_on(),
         **_world_view_context(),
     )
 

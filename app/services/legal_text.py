@@ -278,6 +278,46 @@ DEFAULTS = {
         'SDVA: refund policy (refund window)',
         'You may ask for a full refund within {refund_days} days of the transfer; the venture then returns to '
         'SimiSI.'),
+    # Run Videos (SIM-PRD-RUNVIDEO-001), DRAFT: COUNSEL_REVIEW_RUN_VIDEOS.md
+    'rv_private_label': ('Run videos: private label (E1)', 'Private to you.'),
+    'rv_disclaimer': (
+        'Run videos: main disclaimer, every video (E2)',
+        "Voices are AI-generated. Figures come from this cycle's records; estimates, not promises."),
+    'rv_member_voice_note': ('Run videos: member-voice note (E3)', 'Narrated with your AI voice model.'),
+    'rv_footer': ('Run videos: footer during the video (E4)', "Every scene comes from this cycle's records."),
+    'rv_not_advice': (
+        'Run videos: not advice, every video (E5)',
+        'SimiSI agents draft and send only on the channels you allow. Not financial, legal or tax advice.'),
+    'rv_gate_all': ('Run videos: every send approved (G1)', 'You approved {approved} drafts before anything went out.'),
+    'rv_gate_mixed': (
+        'Run videos: some channels pre-approved (G2)',
+        'You approved {approved} drafts. Other messages went out on the channels you allowed.'),
+    'rv_gate_channels': (
+        'Run videos: sends on pre-approved channels only (G4)',
+        'Messages went out on the channels you allowed.'),
+    'rv_gate_none': ('Run videos: nothing sent (G3)', 'Nothing went out this cycle without your approval.'),
+    'rv_l5_note': (
+        'Run videos: Layer 5 scene note (L1)',
+        'Education and planning only. Agents never move money; you and your advisers decide.'),
+    'rv_voice_optin_label': (
+        'Run videos: member voice opt-in label (V1)',
+        'Use my voice in cycle videos. My AI voice reads short lines about my own cycle, written from my '
+        'records. It never says anything else, and I can turn this off at any time.'),
+    'rv_voice_review': (
+        'Run videos: review before a member-voiced render (V2)',
+        'Read the lines your voice will say, then click Generate. Nothing is recorded in your voice until you do.'),
+    'rv_voice_deleted': (
+        'Run videos: after voice deletion (V3)',
+        'Your AI voice is deleted. New cycle videos use standard voices. You can re-make older videos in '
+        'standard voices or delete them.'),
+    'rv_quiet_cycle': (
+        'Run videos: quiet cycle card (Q1)',
+        'Quiet cycle: no agents were dispatched, so there is no video this time.'),
+    'rv_ready_notice': (
+        'Run videos: video ready notification (Q2)',
+        "Your cycle {n} video is ready. It's private to you, and the link expires in {link_minutes} minutes."),
+    'rv_member_intro': ('Run videos: member line, intro (M1)', "Here's what my agents did in cycle {n}."),
+    'rv_member_back': ('Run videos: member line, what came back (M3)', '{replies} replies came back{booking_clause}.'),
 }
 
 

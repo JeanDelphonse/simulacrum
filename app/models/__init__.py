@@ -107,6 +107,7 @@ from app.models.sdva import (
     SdvaRun, SdvaStepLog, SdvaAssumption, SdvaKillRule, SdvaEvidence, SdvaApproval, SdvaListing,
     SdvaTransfer, SdvaTestEvent, SdvaPickRun, SdvaDailyPick,
 )
+from app.models.run_video import RunVideo, RunVideoEvent, RunVideoClip
 
 __all__ = [
     'User', 'Resume', 'Simulation', 'SimulationLayer', 'IncomeStream',
@@ -157,4 +158,5 @@ __all__ = [
     'StartupPage', 'StartupSlugHistory', 'StartupPageVisit',
     'ComplianceProfile', 'InvestorLink', 'InvestorAccess', 'InvestorUpdate', 'InvestorProfile',
     'InvestorTarget', 'IntroPath', 'VentureOutreachAction', 'FounderAlertRule',
+    'RunVideo', 'RunVideoEvent', 'RunVideoClip',
 ]

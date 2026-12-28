@@ -3691,7 +3691,11 @@ function _renderCycleDetail(cycleId, data) {
   var bookings = data.bookings || [];
   if (bookings.length) html += _cycSection(cycleId, 'bk', '□', 'Calls Booked', bookings.length, 'gold', false, _cycBookings(bookings));
   if (!html) html = '<div style="padding:.4rem 0;color:var(--gcc-muted);font-size:.82rem">No activity recorded for this cycle.</div>';
-  el.innerHTML = html;
+  el.innerHTML = html;  // Run Videos storyboard (owner only; the flag is off for advisors)
+  if (window.RunStoryboard) {
+    el.insertAdjacentHTML('afterbegin', '<div id="rsb-' + cycleId + '"></div>');
+    RunStoryboard.mount(cycleId, document.getElementById('rsb-' + cycleId), ROOT + '/api/simulations/' + SIM_ID);
+  }
 }
 
 function _cycSection(cid, key, icon, title, count, color, expanded, body) {
@@ -3860,6 +3864,7 @@ function _cycBookings(bookings) {
 <script src="{{ url_for('static', filename='js/agent_network.js') }}"></script>
 <script src="{{ url_for('static', filename='js/swimlane.js') }}"></script>
 {% if world_enabled %}<script src="{{ url_for('static', filename='js/wealth_world.js') }}"></script>{% endif %}
+{% if run_videos_on %}<link rel="stylesheet" href="{{ url_for('static', filename='css/run_storyboard.css') }}"><script src="{{ url_for('static', filename='js/run_storyboard.js') }}"></script>{% endif %}
 <script>
 // Network tab: if the page loaded directly with ?tab=network, the initial
 // switchTab() ran before the patch AND before these scripts existed.

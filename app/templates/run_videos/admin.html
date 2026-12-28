@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% block title %}Run Videos — Admin{% endblock %}
+{% block head %}
+<meta name="robots" content="noindex">
+<style>
+/* Admin > Run Videos. Light admin palette, matched to admin/bio_review.html. */
+.rv-page { max-width: 1280px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.rv-title { font-size: 1.4rem; font-weight: 700; color: #0f172a; margin: 0 0 .35rem; }
+.rv-sub { font-size: .85rem; color: #6b7280; margin: 0 0 1.25rem; max-width: 85ch; line-height: 1.6; }
+.rv-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px,1fr)); gap: .75rem; margin-bottom: 1.5rem; }
+.rv-stat { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: .8rem 1rem; }
+.rv-stat .l { font-size: .66rem; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; margin-bottom: .3rem; }
+.rv-stat .n { font-size: 1.4rem; font-weight: 700; color: #0f172a; }
+.rv-h2 { font-size: 1rem; font-weight: 700; color: #0f172a; margin: 1.6rem 0 .6rem; }
+.rv-set { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: .9rem 1.1rem; margin-bottom: .6rem;
+  display: grid; grid-template-columns: 1fr 280px; gap: 1rem; align-items: start; }
+.rv-set.wide { grid-template-columns: 1fr; }
+.rv-set .k { font-size: .9rem; font-weight: 600; color: #0f172a; }
+.rv-set .k code { font-size: .7rem; color: #6b7280; background: #f3f4f6; border-radius: 3px; padding: .05em .35em; margin-left: .35rem; }
+.rv-set .h { font-size: .8rem; color: #6b7280; line-height: 1.55; margin-top: .2rem; }
+.rv-set input[type=number], .rv-set input[type=text], .rv-set select, .rv-set textarea {
+  width: 100%; box-sizing: border-box; border: 1px solid #d1d5db; border-radius: 7px; padding: .45rem .6rem; font-size: .88rem; font-family: inherit; }
+.rv-set textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; min-height: 16rem; }
+.rv-btn { font-size: .85rem; font-weight: 600; padding: .5rem 1rem; border-radius: 7px; border: 1px solid #6ee7b7;
+  background: #fff; color: #047857; cursor: pointer; font-family: inherit; }
+.rv-msg { font-size: .85rem; margin-left: .75rem; }
+.rv-msg.err { color: #b91c1c; }
+.rv-msg.ok { color: #047857; }
+.rv-table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; font-size: .82rem; }
+.rv-table th, .rv-table td { text-align: left; padding: .5rem .7rem; border-bottom: 1px solid #f1f5f9; }
+.rv-table th { font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; }
+.rv-none { color: #6b7280; font-size: .9rem; padding: 1rem 0; }
+@media (max-width: 760px) { .rv-set { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="rv-page">
+  {% from 'partials/_admin_subnav.html' import admin_subnav %}
+  {{ admin_subnav('run_videos') }}
+
+  <h1 class="rv-title">Run Videos</h1>
+  <p class="rv-sub">
+    A private replay of each orchestrator cycle, built only from that cycle's records. Phase 1 shows a silent
+    storyboard (stills and captions) on the member's own cycle card; no audio is recorded and nothing is
+    rendered or charged yet. Only the simulation's owner can see it. Wording that counsel must approve
+    (disclaimers, the approval line, member lines) is under Admin &gt; Legal Text, keys starting <code>rv_</code>.
+  </p>
+
+  <div class="rv-summary">
+    {% for st in ['scripted', 'quiet', 'failed', 'ready'] %}
+    <div class="rv-stat"><div class="l">{{ st }}</div><div class="n">{{ counts.get(st, 0) }}</div></div>
+    {% endfor %}
+  </div>
+
+  <h2 class="rv-h2">Settings</h2>
+  <form id="rvSettings">
+    {% for s in settings %}
+    <div class="rv-set{{ ' wide' if s.json and s.type == 'json_templates' }}">
+      <div>
+        <div class="k">{{ s.label }}<code>{{ s.key }}</code></div>
+        {% if s.help %}<div class="h">{{ s.help }}</div>{% endif %}
+      </div>
+      <div>
+        {% if s.type == 'bool' %}
+        <label style="font-size:.85rem"><input type="checkbox" name="{{ s.key }}" {{ 'checked' if s.value }}> On</label>
+        {% elif s.type == 'choice' %}
+        <select name="{{ s.key }}">{% for c in s.choices %}<option value="{{ c }}" {{ 'selected' if c == s.value }}>{{ c }}</option>{% endfor %}</select>
+        {% elif s.type in ('int', 'float') %}
+        <input type="number" name="{{ s.key }}" value="{{ s.value }}" min="{{ s.range[0] }}" max="{{ s.range[1] }}" step="{{ '1' if s.type == 'int' else 'any' }}">
+        {% elif s.json %}
+        <textarea name="{{ s.key }}" data-json="1" spellcheck="false">{{ s.json }}</textarea>
+        {% else %}
+        <input type="text" name="{{ s.key }}" value="{{ s.value }}">
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+    <button class="rv-btn" type="submit">Save settings</button>
+    <span class="rv-msg" id="rvMsg" role="status"></span>
+  </form>
+
+  <h2 class="rv-h2">Recent scripts</h2>
+  {% if recent %}
+  <table class="rv-table">
+    <thead><tr><th>Video</th><th>Simulation</th><th>Cycle</th><th>Status</th><th>Voice</th><th>Length</th><th>Error</th><th>Created (UTC)</th></tr></thead>
+    <tbody>
+    {% for v in recent %}
+      <tr><td>{{ v.id }}</td><td>{{ v.simulation_id }}</td><td>{{ v.cycle_id }}</td><td>{{ v.status }}</td>
+        <td>{{ v.voice_mode }}</td><td>{{ '%.0f s' % v.duration_s if v.duration_s is not none else '–' }}</td>
+        <td>{{ v.error or '' }}</td><td>{{ v.created_at.strftime('%Y-%m-%d %H:%M') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="rv-none">No scripts yet. They appear when a member opens a cycle that finished after Run Videos was turned on.</div>
+  {% endif %}
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var form = document.getElementById('rvSettings');
+  var msg = document.getElementById('rvMsg');
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var settings = {};
+    var bad = null;
+    form.querySelectorAll('[name]').forEach(function (f) {
+      if (f.type === 'checkbox') { settings[f.name] = f.checked; return; }
+      if (f.dataset.json) {
+        try { settings[f.name] = JSON.parse(f.value); } catch (err) { bad = f.name; }
+        return;
+      }
+      settings[f.name] = f.value;
+    });
+    if (bad) { msg.textContent = bad + ' is not valid JSON.'; msg.className = 'rv-msg err'; return; }
+    fetch('/api/admin/run-videos/settings', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ settings: settings })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) { throw new Error(d.error || 'Could not save.'); }
+        msg.textContent = 'Saved.'; msg.className = 'rv-msg ok';
+        setTimeout(function () { location.reload(); }, 600);
+      });
+    }).catch(function (err) { msg.textContent = err.message; msg.className = 'rv-msg err'; });
+  });
+})();
+</script>
+{% endblock %}
