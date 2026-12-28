@@ -1,4 +1,12 @@
-{# SIM-PRD-SDVA-001: what an SDVA venture page shows while SimiSI owns it. Needs p.sdva (not sold). #}
+{# SIM-PRD-SDVA-001: what an SDVA venture page shows while SimiSI owns it. Needs p.sdva (not sold).
+   Signed-out visitors get the forces, roles and documents as faded filler (sections_locked). #}
+{% macro sdva_gate(what) -%}
+<div class="sdva-gate compact">
+  <p><b>Sign up to SimiSI to read {{ what }}.</b> It is free to join.</p>
+  <p><a class="sdva-gate-btn" href="{{ url_for('pages.register_page') }}">Sign up free</a>
+     <a class="sdva-gate-link" href="{{ url_for('pages.login_page', next='/startup/' ~ p.slug) }}">Log in</a></p>
+</div>
+{%- endmacro %}
 <style>
   .sdva-sec { margin: 2rem 0; }
   .sdva-sec h2 { margin: 0 0 .6rem; }
@@ -44,6 +52,11 @@
   .sdva-gate-link { font-weight: 600; }
   .sdva-doc-body th, .sdva-doc-body td { border: 1px solid rgba(127,127,127,.35); padding: .3rem .5rem; text-align: left; vertical-align: top; }
   .sdva-doc-body blockquote { margin: .5rem 0; padding-left: .8rem; border-left: 3px solid rgba(127,127,127,.35); }
+  /* Signed-out visitors: the section's text is neutral filler, drawn faded and blurred (sdva_service._filler). */
+  .sdva-faded { position: relative; filter: blur(4px); opacity: .55; user-select: none; pointer-events: none;
+                -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 100%);
+                mask-image: linear-gradient(to bottom, #000 30%, transparent 100%); max-height: 16rem; overflow: hidden; }
+  .sdva-gate.compact { margin-top: .4rem; }
   .sdva-disclaimer { font-size: .85rem; opacity: .85; border-left: 3px solid #e9c46a; padding: .5rem .75rem; }
 </style>
 <section class="st-sec sdva-sec" id="sdva-evidence" aria-labelledby="h-sdva-evidence">
@@ -71,9 +84,16 @@
 {% if p.sdva.forces %}
 <section class="st-sec sdva-sec" id="sdva-forces" aria-labelledby="h-sdva-forces">
   <h2 id="h-sdva-forces">Five outside forces <small>(assessment, not evidence)</small></h2>
+  {% if p.sdva.sections_locked %}
+  <ul class="sdva-forces sdva-faded" aria-hidden="true">
+    {% for f in p.sdva.forces %}<li><b>{{ f.label }}</b><span class="sdva-risk">{{ f.risk }}</span><br>{{ f.assessment }}</li>{% endfor %}
+  </ul>
+  {{ sdva_gate('the five outside forces') }}
+  {% else %}
   <ul class="sdva-forces">
     {% for f in p.sdva.forces %}<li><b>{{ f.label }}</b><span class="sdva-risk">{{ f.risk }} risk</span><br>{{ f.assessment }}</li>{% endfor %}
   </ul>
+  {% endif %}
 </section>
 {% endif %}
 
@@ -81,6 +101,12 @@
 <section class="st-sec sdva-sec" id="sdva-roles" aria-labelledby="h-sdva-roles">
   <h2 id="h-sdva-roles">Recommended team roles</h2>
   <p>An agent team across the five Founder Track layers comes with the venture. These are the roles a buyer should fill with people.</p>
+  {% if p.sdva.sections_locked %}
+  <ul class="sdva-roles sdva-faded" aria-hidden="true">
+    {% for r in p.sdva.roles %}<li><b>{{ r.title }}</b><br>{{ r.why }}</li>{% endfor %}
+  </ul>
+  {{ sdva_gate('the recommended team roles') }}
+  {% else %}
   <ul class="sdva-roles">
     {% for r in p.sdva.roles %}<li><b>{{ r.title }}</b> <small>(layer {{ r.layer }})</small><br>{{ r.why }}
       {% if r.members %}
@@ -100,6 +126,7 @@
       {% endif %}</li>{% endfor %}
   </ul>
   {% if p.sdva.roles|selectattr('members')|list %}<p class="sdva-match-note">Members are matched on what their public SimiSI profiles say. <b>Fit</b> (1 to 5 dots) is mostly how much of the role's title their tagline, career titles, expertise area or bio covers, and partly how much of the role's description they echo. It is a text match, not an assessment of the person. A match is not an endorsement or an introduction, and they have not been contacted.</p>{% endif %}
+  {% endif %}
 </section>
 {% endif %}
 
@@ -107,8 +134,8 @@
 <section class="st-sec sdva-sec" id="sdva-docs" aria-labelledby="h-sdva-docs">
   <h2 id="h-sdva-docs">Venture documents <small>(hypotheses)</small></h2>
   {% if p.sdva.docs_locked %}
-  <ul class="sdva-locked">
-    {% for a in p.sdva.artifacts %}<li><span class="sdva-lock" aria-hidden="true">&#128274;</span> {{ a.label }} <small>({{ '{:,}'.format(a.words) }} words)</small></li>{% endfor %}
+  <ul class="sdva-locked sdva-faded" aria-hidden="true">
+    {% for a in p.sdva.artifacts %}<li><span class="sdva-lock">&#128274;</span> {{ a.label }}</li>{% endfor %}
   </ul>
   <div class="sdva-gate">
     <p><b>Sign up to SimiSI to read the full documents.</b> Members can open every document for this venture, including the financial model. It is free to join.</p>

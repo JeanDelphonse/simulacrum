@@ -591,15 +591,32 @@ def publish_and_labels(ctx):
     body = r.get_data(as_text=True)
     check('page: labels, ledger with source, forces, roles, documents and the no-warranty disclaimer',
           r.status_code == 200 and 'SDVA venture' in body and 'Evidence ledger' in body and 'Server log review' in body
-          and 'Five outside forces' in body and 'Founder-seller' in body and 'Venture documents' in body
+          and 'Five outside forces' in body and 'Recommended team roles' in body and 'Venture documents' in body
           and 'gives no warranty' in body, r.status_code)
-    check('signed out: document names and lengths only, no text, and a sign-up prompt',
-          'Team needs' not in body and 'Onboard Kit startup_plan' not in body and 'Sign up free' in body
-          and 'Startup plan' in body and 'Financial model' in body and ' words)' in body
+    forces_txt = [str(v.get('assessment') or '') for v in
+                  (SdvaRun.query.filter_by(venture_id=page.venture_id).first().forces or {}).values()]
+
+    def sec(html, sid):
+        m = re.search(r'<section[^>]*id="%s".*?</section>' % sid, html, re.S)
+        return m.group(0) if m else ''
+    locked = sec(body, 'sdva-forces') + sec(body, 'sdva-roles') + sec(body, 'sdva-docs')
+    check('signed out: forces, roles and documents are faded filler, never the real text',
+          'Founder-seller' not in body and not any(t and t in locked for t in forces_txt)
+          and 'Team needs' not in body and 'Onboard Kit startup_plan' not in body
+          and 'Startup plan' not in locked and 'Financial model' not in locked and ' words)' not in body
+          and 'class="sdva-forces sdva-faded" aria-hidden="true"' in locked
+          and 'class="sdva-roles sdva-faded" aria-hidden="true"' in locked
+          and 'class="sdva-locked sdva-faded" aria-hidden="true"' in locked
+          and 'members only sign up free' in locked and 'Sign up to SimiSI to read the five outside forces' in locked
+          and 'Sign up to SimiSI to read the recommended team roles' in locked
           and '/login?next=/startup/%s' % page.slug in body.replace('%2F', '/'))
     ctx.login(ctx.buyer.id)
     mbody = ctx.client.get('/startup/%s' % page.slug).get_data(as_text=True)
     ctx.login(None)
+    mlocked = sec(mbody, 'sdva-forces') + sec(mbody, 'sdva-roles') + sec(mbody, 'sdva-docs')
+    check('signed in: forces, roles and document names are readable, nothing faded',
+          'Founder-seller' in mlocked and 'sdva-faded' not in mlocked and 'Startup plan' in mlocked
+          and 'Financial model' in mlocked and all(t in mlocked for t in forces_txt if t))
     check('signed in: venture documents render in full as Markdown, with HTML escaped',
           '<h4>Team needs</h4>' in mbody and '<strong>Founder</strong>' in mbody and '### Team' not in mbody
           and '<script>x()' not in mbody and '&lt;script&gt;x()' in mbody and 'Sign up free' not in mbody)
@@ -639,7 +656,12 @@ def publish_and_labels(ctx):
     member('hiddenseller', 'Founder and enterprise seller closing first deals', explore=False)
     member('gardener', 'Landscape gardener and beekeeper')
     role_match._pool_cache['rows'] = None
+    anon = ctx.client.get('/startup/%s' % page.slug).get_data(as_text=True)
+    check('roles: signed-out visitors see no matched members', 'href="/u/seller' not in anon
+          and 'SimiSI members with related experience' not in anon)
+    ctx.login(ctx.buyer.id)
     body = ctx.client.get('/startup/%s' % page.slug).get_data(as_text=True)
+    ctx.login(None)
     shown = re.findall(r'href="/u/([a-z0-9]+)"', body)
     check('roles: up to 4 matching members per role, linked to their bio pages',
           len([h for h in shown if h.startswith('seller')]) == 4 and 'SimiSI members with related experience' in body

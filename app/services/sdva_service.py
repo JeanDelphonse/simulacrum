@@ -2320,8 +2320,23 @@ def page_labels(page):
                     # Signed-out visitors see what exists, not what it says.
                     artifacts.append({'label': labels[a.kind], 'text': text if full else '',
                                       'words': len(text.split())})
+        member = _viewer_is_member()
+        if sold:
+            roles = []
+        elif member:
+            roles = _roles_with_members(run.human_roles or [])
+        else:
+            roles = list(run.human_roles or [])      # replaced by filler below; no member matching
+        forces = [] if sold else [dict(v, key=k) for k, v in (run.forces or {}).items()]
+        if not member:
+            # Signed-out visitors see that these sections exist, not what they say:
+            # the real text never reaches the page, only neutral filler drawn faded.
+            forces = [_locked_force(f) for f in forces]
+            roles = [_locked_role(r) for r in roles]
+            artifacts = [dict(a, label=_filler(len(a['label'].split()))) for a in artifacts]
         return {
-            'docs_locked': not _viewer_is_member(),
+            'docs_locked': not member,
+            'sections_locked': not member,
             'sold': sold,
             'for_sale': listing is not None and listing.status == 'for_sale',
             'badge': not sold,
@@ -2331,15 +2346,36 @@ def page_labels(page):
             'price': money(sale_price_cents(listing)) if listing else '',
             'stake_pct': ('%g' % sale_stake_pct(listing)) if listing else '',
             'listing_id': listing.id if listing else None,
-            'roles': [] if sold else _roles_with_members(run.human_roles or []),
+            'roles': roles,
             'ledger': [] if sold else ledger_summary(run),
-            'forces': [] if sold else [dict(v, key=k) for k, v in (run.forces or {}).items()],
+            'forces': forces,
             'artifacts': artifacts,
             'disclaimer': legal_text.get('sdva_page_disclaimer_sold' if sold else 'sdva_page_disclaimer'),
         }
     except Exception as exc:
         logger.warning('sdva page labels failed for %s: %s', getattr(page, 'id', '?'), exc)
         return None
+
+
+# Filler for sections a signed-out visitor may not read. Says what it is if
+# anyone reads the source; never derived from the hidden text beyond its length.
+_FILLER = 'members only sign up free to read this section'.split()
+LOCKED_WORDS_MAX = 40
+
+
+def _filler(n_words: int) -> str:
+    n = max(1, min(int(n_words or 1), LOCKED_WORDS_MAX))
+    return ' '.join(_FILLER[i % len(_FILLER)] for i in range(n))
+
+
+def _locked_force(f: dict) -> dict:
+    return {'key': '', 'label': _filler(2), 'risk': _filler(1),
+            'assessment': _filler(len(str(f.get('assessment') or '').split()))}
+
+
+def _locked_role(r: dict) -> dict:
+    return {'title': _filler(len(str(r.get('title') or '').split()) or 2), 'layer': '',
+            'why': _filler(len(str(r.get('why') or '').split())), 'members': []}
 
 
 def _viewer_is_member() -> bool:
