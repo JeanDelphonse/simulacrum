@@ -88,7 +88,7 @@
     this.video();
   };
 
-  // ---- the video (Phase 2) ----------------------------------------------------
+  // ---- the video ----------------------------------------------------
   var MSG = {
     capped: 'The video limit is reached for now. Try again later.',
     failed: 'The last attempt to make this video failed.',
@@ -104,6 +104,7 @@
         (v.thumb_url ? ' poster="' + esc(v.thumb_url) + '"' : '') + ' src="' + esc(v.url) + '"></video>' +
         '<div class="rsb-vnote">Private to you. This link works for ' + esc(v.link_minutes) + ' minutes; reopen the cycle for a new one.' +
         (v.member_voice_note ? ' ' + esc(v.member_voice_note) : '') + '</div>';
+      if (v.can_member) h += '<button type="button" class="rsb-b" data-v="member">Remake in my voice</button>';
     } else if (v.status === 'awaiting_review' && v.review) {
       h += '<div class="rsb-review"><div class="rsb-vnote">' + esc(v.review.note) + '</div><ul>' +
         (v.review.lines || []).map(function (l) { return '<li>“' + esc(l) + '”</li>'; }).join('') + '</ul>' +
@@ -118,6 +119,7 @@
         (v.voice_mode === 'member' ? 'Make my video in my voice' : 'Make my video') + '</button> ';
       if (v.can_standard) h += '<button type="button" class="rsb-b" data-v="standard">' +
         (v.can_make ? 'Use standard voices instead' : 'Make it in standard voices') + '</button>';
+      if (v.can_member) h += '<button type="button" class="rsb-b" data-v="member">Make it in my voice</button>';
     }
     if (err) h += '<div class="rsb-verr">' + esc(err) + '</div>';
     el.innerHTML = h;

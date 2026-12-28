@@ -150,7 +150,21 @@ def _seconds(text: str, cfg: dict) -> float:
     return round(len(text) / float(cfg['rv_chars_per_second']) + float(cfg['rv_scene_pad_seconds']), 2)
 
 
+_SINGULAR = {'contacts': 'contact', 'replies': 'reply', 'emails': 'email', 'drafts': 'draft', 'calls': 'call',
+             'messages': 'message', 'agents': 'agent', 'prospects': 'prospect', 'meetings': 'meeting'}
+_ONE_RE = re.compile(r'\b(1|[Oo]ne)((?: new)?) (%s)\b' % '|'.join(_SINGULAR))
+
+
+def _singular(text):
+    """'1 new contacts' -> '1 new contact', 'One replies' -> 'One reply' (templates
+    are written in the plural; a count of one reads wrong in a voice line)."""
+    if not isinstance(text, str):
+        return text
+    return _ONE_RE.sub(lambda m: '%s%s %s' % (m.group(1), m.group(2), _SINGULAR[m.group(3)]), text)
+
+
 def _scene(sid, kind, cfg, text=None, speaker=None, caption=None, hud=None, refs=(), **extra):
+    text, caption, hud = _singular(text), _singular(caption), _singular(hud)
     dur = _seconds(text, cfg) if text else float(cfg['rv_silent_scene_seconds'])
     s = {'id': sid, 'kind': kind, 'speaker': speaker, 'text': text, 'caption': caption or text,
          'hud': hud, 'dur': dur, 'source_refs': list(refs)}

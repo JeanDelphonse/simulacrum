@@ -3864,7 +3864,23 @@ function _cycBookings(bookings) {
 <script src="{{ url_for('static', filename='js/agent_network.js') }}"></script>
 <script src="{{ url_for('static', filename='js/swimlane.js') }}"></script>
 {% if world_enabled %}<script src="{{ url_for('static', filename='js/wealth_world.js') }}"></script>{% endif %}
-{% if run_videos_on %}<link rel="stylesheet" href="{{ url_for('static', filename='css/run_storyboard.css') }}"><script src="{{ url_for('static', filename='js/run_storyboard.js') }}"></script>{% endif %}
+{% if run_videos_on %}<link rel="stylesheet" href="{{ url_for('static', filename='css/run_storyboard.css') }}"><script src="{{ url_for('static', filename='js/run_storyboard.js') }}"></script>
+<script>
+// Run Videos: ?tab=cycle&cycle=<id> (the "video ready" notice) opens that cycle's row.
+(function () {
+  var p = new URLSearchParams(window.location.search), c = p.get('cycle'), n = 0;
+  if (!c || p.get('tab') !== 'cycle') return;
+  (function look() {
+    var row = document.getElementById('cycRow-' + c);
+    if (row) {
+      if (!row.classList.contains('open') && typeof window.toggleCycleRow === 'function') window.toggleCycleRow(c);
+      row.scrollIntoView({ block: 'start' });
+      return;
+    }
+    if (++n < 40) setTimeout(look, 250);
+  })();
+})();
+</script>{% endif %}
 <script>
 // Network tab: if the page loaded directly with ?tab=network, the initial
 // switchTab() ran before the patch AND before these scripts existed.

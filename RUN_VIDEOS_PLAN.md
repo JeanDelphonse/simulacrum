@@ -1,6 +1,6 @@
 # Run Videos: Phase 1 inventory and plan (SIM-PRD-RUNVIDEO-001)
 
-Status: Phase 1 and Phase 2 built (see each phase below). Phase 3 needs approval. Branch `feat/run-videos`.
+Status: Phases 1-3 built (see each phase below). Phase 4 needs separate approval. Branch `feat/run-videos`.
 Inputs read: `docs/World/CLAUDE_CODE_PROMPT_Run_Videos.md`, `build_run.py`, `sample_cycle.json`,
 `sample_world.json`, `SimiSI_Run_Video_Sample_Cycle7.mp4` (74 s, 1280x720, 30 fps, about 3.9 MB).
 **Missing:** the PRD itself ("SIM-PRD-RUNVIDEO-001, the Claude doc") isn't in the repo or the zip. This plan
@@ -221,6 +221,20 @@ ready ── voice deleted / re-render ────────────▶ s
 **Phase 3: auto-render, notifications, quiet-cycle recaps, caps**
 
 *Risk: medium (spend at scale). Verify: caps stop rendering; quiet recap; notification type `run_video_ready` added to `NOTIFICATION_TYPES`.*
+
+> **Built (Dec 28, 2026)**, no migration. What shipped:
+> - `cron_run_videos.py` (cPanel, every 10 minutes): sweep, then automatic videos when "Make videos automatically"
+>   (`rv_auto_enabled`) is on. It scripts each cycle that finished after "Turned on at" and within
+>   `rv_auto_lookback_days`, at most `rv_auto_max_per_run` per run, and queues a **standard-voice** video when the
+>   activity score (the `rv_weight_*` settings) reaches `rv_activity_threshold`.
+> - Below the threshold the cycle becomes `quiet_recap`: storyboard kept, Q3 note, Make my video still offered.
+> - Automatic videos never use a member's own voice. Opted-in members get "Remake in my voice" (action `member`),
+>   which goes through review + Generate; the standard video is kept and the member version shows on the card.
+> - `run_video_ready` notification (in-app, email by the member's preferences, digest-eligible), linking to
+>   `/simulations/<sid>/gcc?tab=cycle&cycle=<cid>`, which opens that cycle's row. Off with `rv_notify_ready`.
+> - Caps: automatic renders count toward the member and platform caps; refusals are recorded (actor `auto`).
+> - Count words: "1 new contacts" / "One replies" now read in the singular in every scene.
+> - Tests: `test_run_videos_auto.py` (36 checks).
 
 **Phase 4 (separate approval):** redacted share cut, optional bio photo, languages, World replay mode.
 

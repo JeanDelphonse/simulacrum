@@ -66,7 +66,8 @@ editable in Admin → Legal text. Editing a string puts it back to draft until c
 
 ### Quiet cycle and notices
 - **Q1 Quiet cycle card:** [`rv_quiet_cycle`] "Quiet cycle: no agents were dispatched, so there is no video this time."
-- **Q2 Video ready notification:** [`rv_ready_notice`] "Your cycle {n} video is ready. It's private to you, and the link expires in {link_minutes} minutes."
+- **Q2 Video ready notification:** [`rv_ready_title`] "Your cycle {n} video is ready" / [`rv_ready_notice`] "Your cycle {n} video is ready to watch on the cycle card. It's private to you." (in-app, and by email when the member's notification preferences allow; the email links to the cycle, never to the video file)
+- **Q3 Quiet-cycle recap:** [`rv_quiet_recap`] "A quieter cycle, so no video was made automatically. The storyboard shows what happened, and you can still make a video."
 
 ### Fixed member lines (member voice only; filled from records)
 - **M1:** [`rv_member_intro`] "Here's what my agents did in cycle {n}."

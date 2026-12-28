@@ -315,7 +315,12 @@ DEFAULTS = {
         'Quiet cycle: no agents were dispatched, so there is no video this time.'),
     'rv_ready_notice': (
         'Run videos: video ready notification (Q2)',
-        "Your cycle {n} video is ready. It's private to you, and the link expires in {link_minutes} minutes."),
+        "Your cycle {n} video is ready to watch on the cycle card. It's private to you."),
+    'rv_ready_title': ('Run videos: video ready notification title (Q2)', 'Your cycle {n} video is ready'),
+    'rv_quiet_recap': (
+        'Run videos: quiet-cycle recap note (Q3)',
+        'A quieter cycle, so no video was made automatically. The storyboard shows what happened, and you can '
+        'still make a video.'),
     'rv_member_intro': ('Run videos: member line, intro (M1)', "Here's what my agents did in cycle {n}."),
     'rv_member_back': ('Run videos: member line, what came back (M3)', '{replies} replies came back{booking_clause}.'),
 }

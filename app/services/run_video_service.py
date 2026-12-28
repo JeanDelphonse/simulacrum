@@ -75,7 +75,10 @@ def ensure_script(sim, cycle, actor: str = ACTOR_SYSTEM):
         return None, reason
 
     record, forbidden = collect(sim, cycle)
-    voice_mode = RunVideo.VOICE_MEMBER if record['member']['voice_on'] else RunVideo.VOICE_STANDARD
+    # With automatic videos on, the first script is always standard-voice (it may
+    # render without a click); the member's own voice comes via Remake in my voice.
+    voice_mode = (RunVideo.VOICE_MEMBER if record['member']['voice_on'] and not auto_on()
+                  else RunVideo.VOICE_STANDARD)
     video = RunVideo(id=generate_pk(), simulation_id=sim.id, cycle_id=cycle.id, user_id=sim.user_id,
                      status=None, voice_mode=voice_mode, photo_used=bool(record['member']['photo']))
     script, failure = None, None
@@ -110,7 +113,7 @@ def video_status(video) -> dict:
     from app.models.run_video import RunVideo
     st = video.status
     out = {'status': st, 'voice_mode': video.voice_mode,
-           'can_make': st in ('scripted', 'capped', 'failed', 'expired') and rv_enabled(),
+           'can_make': st in ('scripted', 'capped', 'failed', 'expired', 'quiet_recap') and rv_enabled(),
            'can_standard': video.voice_mode == RunVideo.VOICE_MEMBER and st not in ('queued', 'rendering')
                            and rv_enabled()}
     if st == RunVideo.STATUS_READY and video.video_path:
@@ -126,6 +129,21 @@ def video_status(video) -> dict:
                          'lines': [s['text'] for s in script.get('scenes', []) if s.get('speaker') == 'member']}
     elif st == RunVideo.STATUS_SUPERSEDED and video.voice_mode == RunVideo.VOICE_MEMBER:
         out['message'] = _legal('rv_voice_deleted')
+    elif st == RunVideo.STATUS_QUIET_RECAP:
+        out['message'] = _legal('rv_quiet_recap')
+    # Remake in my voice: a standard-voice video (often an automatic one) for a
+    # member who opted in to their own voice. Only when no member version is live.
+    out['can_member'] = False
+    if (video.voice_mode == RunVideo.VOICE_STANDARD and rv_enabled()
+            and st not in ('queued', 'rendering', 'superseded')):
+        from app.extensions import db
+        from app.models.user import User
+        from app.services.run_video_voice import member_voice_ok
+        owner = db.session.get(User, video.user_id)
+        live = RunVideo.query.filter(RunVideo.cycle_id == video.cycle_id,
+                                     RunVideo.voice_mode == RunVideo.VOICE_MEMBER,
+                                     RunVideo.status != RunVideo.STATUS_SUPERSEDED).first()
+        out['can_member'] = bool(member_voice_ok(owner) and live is None)
     return out
 
 
@@ -184,6 +202,135 @@ class RenderError(RuntimeError):
         self.code = code
 
 
+def activity_score(record: dict, cfg: dict) -> float:
+    """How much happened in a cycle, from its records and the Admin weights."""
+    em = record.get('emails') or {}
+    return round(float(record.get('dispatched') or 0) * float(cfg['rv_weight_dispatch'])
+                 + float(em.get('sent') or 0) * float(cfg['rv_weight_email'])
+                 + float(em.get('replied') or 0) * float(cfg['rv_weight_reply'])
+                 + float(len(record.get('bookings') or [])) * float(cfg['rv_weight_booking'])
+                 + float((record.get('approvals') or {}).get('approved') or 0) * float(cfg['rv_weight_approval']), 3)
+
+
+def auto_on() -> bool:
+    from app.services import run_video_config as rvc
+    return bool(rvc.get('rv_enabled') and rvc.get('rv_auto_enabled'))
+
+
+ACTOR_AUTO = 'auto'
+
+
+def auto_run(now=None) -> dict:
+    """cron_run_videos.py: script each recently finished cycle that has no video
+    row yet, then queue a standard-voice video when its activity score reaches
+    the threshold (a quiet-cycle recap otherwise). Caps apply as for clicks."""
+    from datetime import timedelta
+    from app.extensions import db
+    from app.models.layer6 import Layer6Cycle
+    from app.models.run_video import RunVideo
+    from app.models.simulation import Simulation
+    from app.models.user import User
+    from app.services import run_video_config as rvc
+    from app.services.run_video_data import collect
+    out = {'scripted': 0, 'queued': 0, 'recap': 0, 'quiet': 0, 'capped': 0, 'refused': 0, 'waiting': 0}
+    if not auto_on():
+        return out
+    now = now or datetime.utcnow()
+    since = rvc.enabled_since()
+    if since is None:
+        return out
+    start = max(since, now - timedelta(days=int(rvc.get('rv_auto_lookback_days'))))
+    limit = int(rvc.get('rv_auto_max_per_run'))
+    has_row = db.session.query(RunVideo.id).filter(RunVideo.cycle_id == Layer6Cycle.id).exists()
+    cycles = (Layer6Cycle.query.filter(Layer6Cycle.cycle_completed_at.isnot(None),
+                                       Layer6Cycle.cycle_completed_at >= start, ~has_row)
+              .order_by(Layer6Cycle.cycle_completed_at).limit(limit * 4).all())
+    cfg = rvc.all_settings()
+    done = 0
+    for cyc in cycles:
+        if done >= limit:
+            break
+        sim = db.session.get(Simulation, cyc.simulation_id)
+        user = db.session.get(User, sim.user_id) if sim else None
+        if sim is None or user is None or getattr(user, 'deleted_at', None):
+            continue
+        try:
+            video, reason = ensure_script(sim, cyc, actor=ACTOR_AUTO)
+            if video is None:                     # still settling: next run
+                out['waiting'] += 1
+                continue
+            done += 1
+            if video.status == RunVideo.STATUS_QUIET:
+                out['quiet'] += 1
+                continue
+            if video.status != RunVideo.STATUS_SCRIPTED:
+                continue
+            out['scripted'] += 1
+            record, _ = collect(sim, cyc)
+            score = activity_score(record, cfg)
+            if score < float(cfg['rv_activity_threshold']):
+                transition(video, RunVideo.STATUS_QUIET_RECAP, ACTOR_AUTO, 'quiet_recap',
+                           {'score': score, 'threshold': float(cfg['rv_activity_threshold'])})
+                db.session.commit()
+                out['recap'] += 1
+                continue
+            try:
+                _queue(video, user, ACTOR_AUTO)
+                db.session.commit()
+            except RenderError as exc:
+                db.session.rollback()
+                record_refusal(video, ACTOR_AUTO, 'auto', exc)
+                out['refused'] += 1
+                continue
+            out['capped' if video.status == RunVideo.STATUS_CAPPED else 'queued'] += 1
+        except Exception:
+            db.session.rollback()
+            logger.exception('automatic run video failed for cycle %s', cyc.id)
+    return out
+
+
+def use_member(sim, cycle, video, user, actor: str):
+    """Remake in my voice: a member-voice version of the cycle's video. It waits
+    for review (Generate) like any member-voiced video; the standard version
+    stays as it is until the member's version replaces it on the card."""
+    from app.extensions import db
+    from app.models.run_video import RunVideo
+    from app.services import run_video_config as rvc
+    from app.services.run_video_builder import BuildError, build
+    from app.services.run_video_data import collect, world_record
+    from app.services.run_video_voice import member_voice_ok
+    from utils.id_gen import generate_pk
+    if not rv_enabled():
+        raise RenderError('off', 'Run videos are switched off.')
+    if not member_voice_ok(user):
+        raise RenderError('member_voice', 'Your AI voice is not available. Use standard voices instead.')
+    mem = RunVideo.query.filter_by(cycle_id=cycle.id, voice_mode=RunVideo.VOICE_MEMBER).first()
+    if mem is None or mem.status == RunVideo.STATUS_SUPERSEDED:
+        record, forbidden = collect(sim, cycle)
+        try:
+            script = build(record, world_record(sim), rvc.all_settings(), _legal, forbidden,
+                           voice_mode=RunVideo.VOICE_MEMBER)
+        except BuildError as exc:
+            raise RenderError(exc.code, 'A script in your voice could not be made (%s).' % exc.code)
+        if mem is None:
+            mem = RunVideo(id=generate_pk(), simulation_id=sim.id, cycle_id=cycle.id, user_id=sim.user_id,
+                           status=None, voice_mode=RunVideo.VOICE_MEMBER)
+            db.session.add(mem)
+        mem.photo_used = bool(record['member']['photo'])
+        mem.script_json = json.dumps(script, sort_keys=True)
+        mem.script_hash = script['hash']
+        mem.duration_s = script['duration_s']
+        mem.error, mem.attempts = None, 0
+        transition(mem, RunVideo.STATUS_SCRIPTED, actor, 'scripted', {'hash': script['hash'], 'from': video.id})
+    if mem.status in (RunVideo.STATUS_SCRIPTED, RunVideo.STATUS_CAPPED, RunVideo.STATUS_FAILED,
+                      RunVideo.STATUS_EXPIRED, RunVideo.STATUS_QUIET_RECAP):
+        transition(mem, RunVideo.STATUS_AWAITING_REVIEW, actor, 'review_requested')
+    # created_at decides which row the card shows; the member version is now the current one
+    mem.created_at = datetime.utcnow()
+    db.session.commit()
+    return mem
+
+
 def record_refusal(video, actor: str, action: str, exc) -> None:
     """A member's click was refused (after the rollback). Members see a generic
     message; admins see this reason under Admin > Run Videos > Recent refusals.
@@ -220,7 +367,7 @@ def recent_refusals(limit: int = 20) -> list:
     return out
 
 
-_RENDERABLE = ('scripted', 'awaiting_review', 'capped', 'failed', 'expired')
+_RENDERABLE = ('scripted', 'awaiting_review', 'capped', 'failed', 'expired', 'quiet_recap')
 LINK_SALT = 'run-video-link'
 FILM_SALT = 'run-video-film'
 
@@ -516,6 +663,31 @@ def complete(video, mp4: bytes, thumb: bytes | None, duration_s: float, render_s
     transition(video, RunVideo.STATUS_READY, actor, 'ready',
                {'duration_s': video.duration_s, 'render_seconds': video.render_seconds})
     db.session.commit()
+    notify_ready(video)
+
+
+def cycle_link(video) -> str:
+    """The member's cycle card (never the video file: links to the file expire)."""
+    from urllib.parse import quote
+    return '/simulations/%s/gcc?tab=cycle&cycle=%s' % (quote(video.simulation_id), quote(video.cycle_id))
+
+
+def notify_ready(video) -> None:
+    """In-app notice (and email, by the member's preferences) that a video is ready."""
+    from app.models.layer6 import Layer6Cycle
+    from app.services import run_video_config as rvc
+    if not rvc.get('rv_notify_ready'):
+        return
+    try:
+        from app.extensions import db
+        from app.services.notification_service import send_notification
+        cyc = db.session.get(Layer6Cycle, video.cycle_id)
+        n = (video.script or {}).get('cycle_number') or (cyc.cycle_number if cyc else '')
+        send_notification(video.user_id, 'run_video_ready', _legal('rv_ready_title', n=n),
+                          _legal('rv_ready_notice', n=n), cta_url=cycle_link(video), cta_label='Watch it',
+                          simulation_id=video.simulation_id)
+    except Exception:
+        logger.warning('run video ready notice failed for %s', video.id, exc_info=True)
 
 
 def fail(video, code: str, actor='worker') -> None:

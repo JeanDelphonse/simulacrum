@@ -109,7 +109,7 @@ def admin_settings():
 @run_videos_bp.route('/api/simulations/<sim_id>/cycles/<cycle_id>/run-video', methods=['POST'])
 @login_required
 def make_video(sim_id, cycle_id):
-    """action: make (Make my video) | generate (approve member-voice lines) | standard."""
+    """action: make (Make my video) | generate (approve member-voice lines) | standard | member (Remake in my voice)."""
     from app.models.user import User
     from app.services import run_video_service as svc
     sim, cycle = _owned_cycle(sim_id, cycle_id)
@@ -125,6 +125,8 @@ def make_video(sim_id, cycle_id):
             svc.generate(video, user, current_user.id)
         elif action == 'standard':
             video = svc.use_standard(sim, cycle, video, user, current_user.id)
+        elif action == 'member':
+            video = svc.use_member(sim, cycle, video, user, current_user.id)
         else:
             return jsonify({'error': 'Unknown action'}), 400
     except svc.RenderError as exc:

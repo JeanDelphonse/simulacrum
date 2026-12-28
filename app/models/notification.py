@@ -7,9 +7,11 @@ NOTIFICATION_TYPES = {
     'cycle_summary', 'retention_warning', 'milestone', 'chat_action',
     # SIM-PRD-SME-003 — meeting requests
     'sme_meeting_request', 'sme_meeting_scheduled', 'sme_meeting_declined',
+    # SIM-PRD-RUNVIDEO-001 Phase 3 — a cycle video finished rendering
+    'run_video_ready',
 }
 
-DIGEST_ELIGIBLE = {'agent_complete', 'cycle_summary'}
+DIGEST_ELIGIBLE = {'agent_complete', 'cycle_summary', 'run_video_ready'}
 
 EMAIL_DEFAULTS = {
     'escalation':        {'email_enabled': True,  'digest_mode': False},
@@ -35,6 +37,8 @@ EMAIL_DEFAULTS = {
     'peer_request':      {'email_enabled': True,  'digest_mode': False},
     'peer_approved':     {'email_enabled': True,  'digest_mode': False},
     'peer_blend':        {'email_enabled': True,  'digest_mode': False},
+    # SIM-PRD-RUNVIDEO-001 — the email links to the cycle card, never to the video file
+    'run_video_ready':   {'email_enabled': True,  'digest_mode': False},
 }
 
 

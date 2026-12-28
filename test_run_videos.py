@@ -317,7 +317,9 @@ def main():
         prop = next(s for s in agent_lines if s['agent'] == 'consulting_proposal')
         check('pending approval reads as waiting for review', prop['line_kind'] == 'review', prop['line_kind'])
         gate = next(s for s in s1['scenes'] if s['kind'] == 'gate')
-        check('gate uses G1 wording', gate['hud'] == legal_text.get('rv_gate_all', approved=1), gate['hud'])
+        from app.services.run_video_builder import _singular
+        check('gate uses G1 wording (singular for one)', gate['hud'] == _singular(legal_text.get('rv_gate_all', approved=1))
+              and '1 draft ' in gate['hud'], gate['hud'])
         end = s1['scenes'][-1]
         stats = {x['label']: x['value'] for x in end['stats']}
         check('end card: sent is sends only', stats['Emails sent'] == 4 and stats['Replies'] == 1, stats)

@@ -71,18 +71,27 @@ _SPEC = {
                          'Set automatically the first time Run videos is turned on. Cycles that finished before '
                          'this moment never get a video. Clear it only to move the start later.'),
     'rv_auto_enabled': ('bool', False, None, 'Make videos automatically',
-                        'Phase 3. Render a video for each eligible cycle without the member clicking.'),
+                        'cron_run_videos.py queues a standard-voice video for each finished cycle at or above the '
+                        'activity threshold, without the member clicking. Caps still apply.'),
+    'rv_auto_max_per_run': ('int', 25, (1, 1000), 'Most cycles per automatic run',
+                            'How many finished cycles one cron run scripts and queues at most; the rest wait for the '
+                            'next run.'),
+    'rv_auto_lookback_days': ('int', 3, (1, 60), 'Look back (days)',
+                              'Automatic videos are made only for cycles that finished within this many days (and '
+                              'after "Turned on at").'),
+    'rv_notify_ready': ('bool', True, None, 'Tell members when a video is ready',
+                        'In-app notification, and email if their notification preferences allow it.'),
     'rv_plan_inclusion': ('choice', 'free', PLAN_INCLUSION, 'Plan inclusion',
                           'free while the members paywall is off. Any price goes in Admin > Pricing, never here.'),
-    # Activity score (Phase 3 auto-render eligibility)
+    # Activity score (automatic videos)
     'rv_weight_dispatch': ('float', 1.0, (0, 100), 'Weight: agent dispatched', 'Points per dispatched agent.'),
     'rv_weight_email': ('float', 0.5, (0, 100), 'Weight: email sent', 'Points per email sent.'),
     'rv_weight_reply': ('float', 2.0, (0, 100), 'Weight: reply', 'Points per reply.'),
     'rv_weight_booking': ('float', 3.0, (0, 100), 'Weight: booking', 'Points per booked call.'),
     'rv_weight_approval': ('float', 1.0, (0, 100), 'Weight: approval', 'Points per draft the member approved.'),
     'rv_activity_threshold': ('float', 2.0, (0, 10000), 'Activity threshold',
-                              'A cycle scoring below this gets a short quiet-cycle recap instead of a video '
-                              '(Phase 3).'),
+                              'With automatic videos on, a cycle scoring below this keeps its storyboard as a '
+                              'quiet-cycle recap and gets no automatic video (the member can still make one).'),
     # Caps
     'rv_cap_per_member_month': ('int', 8, (0, 1000), 'Videos per member per month',
                                 'Renders stop for that member once reached. 0 = no videos.'),
@@ -104,10 +113,10 @@ _SPEC = {
                                 'Title, dispatch and results scenes with no narration.'),
     'rv_end_card_seconds': ('float', 6.0, (2, 20), 'End card length (seconds)', ''),
     # Voices and wording
-    'rv_voice_orchestrator': ('str', '', 200, 'Orchestrator voice id', 'An ElevenLabs voice id (Phase 2).'),
+    'rv_voice_orchestrator': ('str', '', 200, 'Orchestrator voice id', 'One ElevenLabs voice id (Load voices lists them). Speaks the opening and the suggestion.'),
     'rv_voices_agents': ('json_list', [], None, 'Agent voice ids',
-                         'JSON list of ElevenLabs voice ids, assigned to agents in turn (Phase 2).'),
-    'rv_voice_model': ('str', 'eleven_multilingual_v2', 100, 'Voice model', 'ElevenLabs model id (Phase 2).'),
+                         'JSON list of ElevenLabs voice ids, assigned to agents in turn, e.g. ["id1", "id2"].'),
+    'rv_voice_model': ('str', 'eleven_multilingual_v2', 100, 'Voice model', 'ElevenLabs model id.'),
     'rv_line_templates': ('json_templates', DEFAULT_TEMPLATES, None, 'Line templates',
                           'JSON. Every spoken and on-screen line. Placeholders come from the cycle\'s records '
                           'only. A line that names a contact, or uses a banned earnings phrase, stops the build.'),
@@ -115,9 +124,9 @@ _SPEC = {
     'rv_settle_minutes': ('int', 30, (0, 10080), 'Settle time (minutes)',
                           'Wait this long after a cycle finishes, or until all its agents are done, before '
                           'writing its script.'),
-    'rv_link_minutes': ('int', 60, (5, 10080), 'Video link lifetime (minutes)', 'Phase 2.'),
+    'rv_link_minutes': ('int', 60, (5, 10080), 'Video link lifetime (minutes)', 'How long a player link works; reopening the cycle gives a new one.'),
     'rv_retention_days': ('int', 90, (1, 3650), 'Keep videos for (days)', 'Then the files are deleted.'),
-    'rv_max_retries': ('int', 2, (0, 10), 'Render retries', 'Phase 2.'),
+    'rv_max_retries': ('int', 2, (0, 10), 'Render retries', 'Failed renders go back in the queue this many times, then show as failed.'),
     # Rendering (the worker reads these from each job)
     'rv_fps': ('int', 24, (12, 30), 'Frames per second', 'Higher is smoother and slower to render.'),
     'rv_video_height': ('choice', '720', ('720', '1080'), 'Video height (pixels)', '16:9; 720 keeps files small.'),
