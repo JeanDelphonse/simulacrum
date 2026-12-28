@@ -99,6 +99,23 @@
     <span class="rv-msg" id="rvMsg" role="status"></span>
   </form>
 
+  <h2 class="rv-h2">Recent refusals</h2>
+  <p class="rv-sub" style="margin-bottom:.6rem">Clicks on Make my video, Generate or Use standard voices that did not
+    queue a video. Members only see a short message; the reason is here.</p>
+  {% if refusals %}
+  <table class="rv-table">
+    <thead><tr><th>When (UTC)</th><th>Video</th><th>Cycle</th><th>Click</th><th>Status</th><th>Code</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for r in refusals %}
+      <tr><td>{{ r.ts.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ r.video_id }}</td><td>{{ r.cycle_id }}</td>
+        <td>{{ r.action }}</td><td>{{ r.status }}</td><td>{{ r.code }}</td><td>{{ r.reason }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="rv-none">No refused clicks.</div>
+  {% endif %}
+
   <h2 class="rv-h2">Recent scripts</h2>
   {% if recent %}
   <table class="rv-table">

@@ -184,6 +184,42 @@ class RenderError(RuntimeError):
         self.code = code
 
 
+def record_refusal(video, actor: str, action: str, exc) -> None:
+    """A member's click was refused (after the rollback). Members see a generic
+    message; admins see this reason under Admin > Run Videos > Recent refusals.
+    Not a state change: from and to status are the same."""
+    from app.extensions import db
+    from app.models.run_video import RunVideoEvent
+    try:
+        db.session.add(RunVideoEvent(run_video_id=video.id, event='refused', from_status=video.status,
+                                     to_status=video.status, actor=(actor or ACTOR_SYSTEM)[:20],
+                                     detail=json.dumps({'action': (action or '')[:20],
+                                                        'code': getattr(exc, 'code', 'error'),
+                                                        'reason': str(exc)[:300]}, sort_keys=True)))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.warning('could not record run video refusal for %s', video.id, exc_info=True)
+
+
+def recent_refusals(limit: int = 20) -> list:
+    """For the admin page: newest refusals with the reason in plain words."""
+    from app.models.run_video import RunVideo, RunVideoEvent
+    rows = (RunVideoEvent.query.filter_by(event='refused').order_by(RunVideoEvent.ts.desc()).limit(limit).all())
+    vids = {v.id: v for v in RunVideo.query.filter(RunVideo.id.in_({r.run_video_id for r in rows})).all()} if rows else {}
+    out = []
+    for r in rows:
+        try:
+            d = json.loads(r.detail or '{}')
+        except ValueError:
+            d = {}
+        v = vids.get(r.run_video_id)
+        out.append({'ts': r.ts, 'video_id': r.run_video_id, 'cycle_id': v.cycle_id if v else '',
+                    'simulation_id': v.simulation_id if v else '', 'status': r.from_status or '',
+                    'action': d.get('action') or '', 'code': d.get('code') or '', 'reason': d.get('reason') or ''})
+    return out
+
+
 _RENDERABLE = ('scripted', 'awaiting_review', 'capped', 'failed', 'expired')
 LINK_SALT = 'run-video-link'
 FILM_SALT = 'run-video-film'
@@ -283,7 +319,7 @@ def use_standard(sim, cycle, video, user, actor: str):
             script = build(record, world_record(sim), rvc.all_settings(), _legal, forbidden,
                            voice_mode=RunVideo.VOICE_STANDARD)
         except BuildError as exc:
-            raise RenderError(exc.code, 'A standard-voice script could not be made.')
+            raise RenderError(exc.code, 'A standard-voice script could not be made (%s).' % exc.code)
         std = RunVideo(id=generate_pk(), simulation_id=sim.id, cycle_id=cycle.id, user_id=sim.user_id, status=None,
                        voice_mode=RunVideo.VOICE_STANDARD, photo_used=bool(record['member']['photo']),
                        script_json=json.dumps(script, sort_keys=True), script_hash=script['hash'],

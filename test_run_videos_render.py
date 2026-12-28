@@ -162,6 +162,15 @@ def main():
         r = client.post(url, json={'action': 'make'})
         check('no voices chosen: refused, generic message', r.status_code == 409 and r.get_json()['code'] == 'voices'
               and 'ElevenLabs' not in r.get_json()['error'], r.get_json())
+        ev = RunVideoEvent.query.filter_by(event='refused').all()
+        check('refusal recorded with the real reason', len(ev) == 1 and 'No orchestrator voice' in (ev[0].detail or '')
+              and '"action": "make"' in ev[0].detail and ev[0].from_status == ev[0].to_status == 'scripted',
+              [e.detail for e in ev])
+        check('status unchanged by a refusal', RunVideo.query.filter_by(cycle_id=cyc.id).one().status == 'scripted')
+        login(admin.id)
+        html = client.get('/admin/run-videos').get_data(as_text=True)
+        check('admin sees the refusal reason', 'Recent refusals' in html and 'No orchestrator voice is set' in html)
+        login(owner.id)
         rvc.set('rv_voice_orchestrator', 'orchVoice01', admin.id)
         rvc.set('rv_voices_agents', ['agentVoiceA', 'agentVoiceB'], admin.id)
         r = client.post(url, json={'action': 'make'})

@@ -69,8 +69,9 @@ def admin_page():
         'cap': float(rvc.get('rv_cap_platform_month_usd')) > 0,
         'started': bool(rvc.get('rv_enabled') and rvc.enabled_since()),
     }
+    from app.services import run_video_service as svc
     return _no_store(make_response(render_template('run_videos/admin.html', settings=rvc.rows(), recent=recent,
-                                                   counts=counts, setup=setup)))
+                                                   counts=counts, setup=setup, refusals=svc.recent_refusals())))
 
 
 @run_videos_bp.route('/api/admin/run-videos/settings', methods=['GET', 'PUT'])
@@ -128,6 +129,7 @@ def make_video(sim_id, cycle_id):
             return jsonify({'error': 'Unknown action'}), 400
     except svc.RenderError as exc:
         db.session.rollback()
+        svc.record_refusal(video, current_user.id, action, exc)
         msg = str(exc) if exc.code in ('state', 'member_voice', 'off') else \
             'Videos are not available right now. Please try again later.'
         if exc.code not in ('state', 'member_voice', 'off'):
