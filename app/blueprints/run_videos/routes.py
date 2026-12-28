@@ -67,6 +67,7 @@ def admin_page():
         'elevenlabs_key': bool(current_app.config.get('ELEVENLABS_API_KEY') or os.environ.get('ELEVENLABS_API_KEY')),
         'voices': bool(rvc.get('rv_voice_orchestrator') and rvc.get('rv_voices_agents')),
         'cap': float(rvc.get('rv_cap_platform_month_usd')) > 0,
+        'started': bool(rvc.get('rv_enabled') and rvc.enabled_since()),
     }
     return _no_store(make_response(render_template('run_videos/admin.html', settings=rvc.rows(), recent=recent,
                                                    counts=counts, setup=setup)))
@@ -84,6 +85,10 @@ def admin_settings():
         errors = {}
         # rv_enabled last, so a first switch-on stamps rv_enabled_since after any edit to it
         for key in sorted(data, key=lambda k: k == 'rv_enabled'):
+            # The launch stamp is set by the server; a blank value (a stale or
+            # double-submitted form) must never wipe it. It can still be moved.
+            if key == 'rv_enabled_since' and not str(data[key] or '').strip():
+                continue
             try:
                 if key in rvc.DEFAULTS and rvc.get(key) == rvc._validate(key, data[key]):
                     continue

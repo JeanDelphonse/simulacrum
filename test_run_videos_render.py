@@ -424,7 +424,16 @@ def main():
         login(admin.id)
         c = client.get('/api/admin/run-videos/costs').get_json()
         check('costs this month', c['videos'] >= 3 and c['ready'] >= 0 and c['total_usd'] > 0 and c['cap_usd'] == 25, c)
+        stamp = rvc.get('rv_enabled_since')
+        r = client.put('/api/admin/run-videos/settings', json={'settings': {'rv_enabled_since': '', 'rv_enabled': True,
+                                                                          'rv_retention_days': 30}})
+        check('a stale form with a blank launch stamp keeps the stamp', r.status_code == 200 and stamp
+              and rvc.get('rv_enabled_since') == stamp, (r.status_code, stamp, rvc.get('rv_enabled_since')))
+        client.put('/api/admin/run-videos/settings', json={'settings': {'rv_enabled_since': '2026-12-28T08:54:03'}})
+        check('the launch stamp can still be moved', rvc.get('rv_enabled_since') == '2026-12-28T08:54:03')
+        client.put('/api/admin/run-videos/settings', json={'settings': {'rv_enabled_since': stamp}})
         html = client.get('/admin/run-videos').get_data(as_text=True)
+        check('checklist shows the launch stamp line', 'Turned on at (UTC)&#34; is set' in html or 'Turned on at (UTC)" is set' in html)
         check('admin setup checklist', 'RUN_VIDEO_WORKER_TOKEN is set' in html and 'Load voices' in html
               and 'worker-secret-for-tests' not in html and 'test-key-not-real' not in html)
         html = client.get('/admin/observability').get_data(as_text=True)

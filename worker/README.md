@@ -16,21 +16,41 @@ Generate the token once, for example `python -c "import secrets;print(secrets.to
 
 ## Google Cloud Run Jobs (recommended)
 
-1. Build and push the image (from the repo root):
-   ```
-   gcloud builds submit worker --tag REGION-docker.pkg.dev/PROJECT/simisi/run-video-worker
-   ```
-2. Store the token: `gcloud secrets create run-video-worker-token --data-file=-` (paste the token, then Ctrl+D).
-3. Create the job (2 vCPU, 2 GiB, one task, 30 minute timeout):
-   ```
-   gcloud run jobs create simisi-run-video-worker \
-     --image REGION-docker.pkg.dev/PROJECT/simisi/run-video-worker \
-     --region REGION --cpu 2 --memory 2Gi --task-timeout 30m --max-retries 0 \
-     --set-env-vars SIMISI_BASE_URL=https://simisi.io \
-     --set-secrets RUN_VIDEO_WORKER_TOKEN=run-video-worker-token:latest
-   ```
-4. Run it every 5 minutes with Cloud Scheduler (`gcloud scheduler jobs create http ...` targeting the job's
-   `:run` endpoint), or start it by hand: `gcloud run jobs execute simisi-run-video-worker --region REGION`.
+Set up for SimiSI in project `simisi-run-videos`, region `us-central1` (Dec 28, 2026). PowerShell:
+
+```powershell
+$P = "simisi-run-videos"; $R = "us-central1"
+gcloud config set project $P            # billing must be linked first
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com cloudscheduler.googleapis.com
+gcloud artifacts repositories create simisi --repository-format=docker --location=$R
+
+# The token (same value as the cPanel env var), from a file kept outside the repo
+gcloud secrets create run-video-worker-token --data-file=$HOME/simisi_worker_token.txt
+
+# Newer projects give the default compute service account no roles: grant only what the build and job need
+$N  = gcloud projects describe $P --format="value(projectNumber)"
+$SA = "serviceAccount:$N-compute@developer.gserviceaccount.com"
+foreach ($role in "roles/storage.objectViewer","roles/artifactregistry.writer","roles/logging.logWriter") {
+  gcloud projects add-iam-policy-binding $P --member=$SA --role=$role --condition=None }
+gcloud secrets add-iam-policy-binding run-video-worker-token --member=$SA --role=roles/secretmanager.secretAccessor
+
+# Build (from the repo root) and create the job: 2 vCPU, 2 GiB, one task, 30 minute timeout
+gcloud builds submit worker --tag "$R-docker.pkg.dev/$P/simisi/run-video-worker"
+gcloud run jobs create simisi-run-video-worker --image "$R-docker.pkg.dev/$P/simisi/run-video-worker" --region $R --cpu 2 --memory 2Gi --task-timeout 30m --max-retries 0 --set-env-vars SIMISI_BASE_URL=https://simisi.io --set-secrets RUN_VIDEO_WORKER_TOKEN=run-video-worker-token:latest
+
+# Every 5 minutes through Cloud Scheduler
+gcloud iam service-accounts create rv-scheduler
+gcloud run jobs add-iam-policy-binding simisi-run-video-worker --region $R --member="serviceAccount:rv-scheduler@$P.iam.gserviceaccount.com" --role=roles/run.invoker
+gcloud scheduler jobs create http rv-worker-every-5min --location $R --schedule "*/5 * * * *" --http-method POST --uri "https://run.googleapis.com/v2/projects/$P/locations/$R/jobs/simisi-run-video-worker:run" --oauth-service-account-email "rv-scheduler@$P.iam.gserviceaccount.com"
+```
+
+Day to day:
+
+- Run once by hand: `gcloud run jobs execute simisi-run-video-worker --region us-central1 --wait`
+- Pause / resume the schedule: `gcloud scheduler jobs pause|resume rv-worker-every-5min --location us-central1`
+- Ship a new worker version: rebuild (the `builds submit` line), then
+  `gcloud run jobs update simisi-run-video-worker --region us-central1 --image us-central1-docker.pkg.dev/simisi-run-videos/simisi/run-video-worker`
+- Rotate the token: `gcloud secrets versions add run-video-worker-token --data-file=...`, and put the same value in cPanel.
 
 An empty queue costs a few seconds of container time per run.
 

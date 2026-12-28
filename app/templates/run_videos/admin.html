@@ -57,6 +57,7 @@
   <h2 class="rv-h2">Ready to make videos?</h2>
   <ul class="rv-sub" style="margin-top:0">
     {% for ok, text in [
+      (setup.started, 'Run videos is on and "Turned on at (UTC)" is set (without it no cycle qualifies)'),
       (setup.elevenlabs_key, 'ELEVENLABS_API_KEY is set in the cPanel app environment'),
       (setup.worker_token, 'RUN_VIDEO_WORKER_TOKEN is set in the cPanel app environment (same value in the worker)'),
       (setup.voices, 'Orchestrator voice and at least one agent voice are chosen'),
@@ -146,6 +147,10 @@
       settings[f.name] = f.value;
     });
     if (bad) { msg.textContent = bad + ' is not valid JSON.'; msg.className = 'rv-msg err'; return; }
+    var btn = form.querySelector('button[type=submit]');
+    if (btn.disabled) { return; }          // one save at a time; the page reloads after it
+    btn.disabled = true;
+    msg.textContent = 'Saving…'; msg.className = 'rv-msg';
     fetch('/api/admin/run-videos/settings', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ settings: settings })
@@ -155,7 +160,7 @@
         msg.textContent = 'Saved.'; msg.className = 'rv-msg ok';
         setTimeout(function () { location.reload(); }, 600);
       });
-    }).catch(function (err) { msg.textContent = err.message; msg.className = 'rv-msg err'; });
+    }).catch(function (err) { msg.textContent = err.message; msg.className = 'rv-msg err'; btn.disabled = false; });
   });
 })();
 </script>
