@@ -214,6 +214,8 @@
     <button class="ob-tab" data-panel="founder" id="obFounderTab" hidden>Founder Track</button>
     {# AI team (ai_team/): read-only runs, status, cost and errors; see _obs_ai_team.html #}
     <button class="ob-tab" data-panel="aiteam" id="obAiTeamTab">AI team</button>
+    {# Run Videos (RUN_VIDEOS_PLAN Phase 2): this month's videos and estimated spend #}
+    <button class="ob-tab" data-panel="runvideos" id="obRunVideosTab">Run videos</button>
   </div>
 
   {# ── Layer overview ──────────────────────────────────────────────────── #}
@@ -313,6 +315,7 @@
   </div>
 {% include 'admin/_obs_founder.html' %}
 {% include 'admin/_obs_ai_team.html' %}
+{% include 'admin/_obs_run_videos.html' %}
 </div>
 
 {# ── Guardrail drawer ──────────────────────────────────────────────────── #}

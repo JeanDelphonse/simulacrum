@@ -1,0 +1,107 @@
+{# Run Videos film page (Phase 2). Only the render worker opens this, with a
+   film token. It draws the cycle board at 1280x720 and exposes
+   window.renderFrame(t) so the worker can step it frame by frame. Every word
+   comes from the stored script; agents are drawn as the Simi mascot, never as
+   people; the member appears as a still photo or initials, never animated. #}
+{% from 'partials/_mascot_svg.html' import mascot_svg %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Cycle film</title>
+<style>
+html, body { margin: 0; padding: 0; background: #091330; overflow: hidden; }
+body { font-family: Inter, "DejaVu Sans", "Segoe UI", Arial, sans-serif; color: #f8fafc; }
+#stage { position: relative; width: 1280px; height: 720px; overflow: hidden;
+  background: radial-gradient(120% 90% at 25% 10%, #1b2c57 0%, #0D1B3E 55%, #091330 100%); }
+.hdr { position: absolute; left: 0; right: 0; top: 0; height: 46px; display: flex; align-items: center; padding: 0 28px;
+  font-size: 15px; font-weight: 600; color: #e2c27a; letter-spacing: .02em; border-bottom: 1px solid rgba(255,255,255,.07); }
+.zone { position: absolute; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #94a3b8; }
+.member { position: absolute; left: 40px; top: 190px; width: 210px; text-align: center; }
+.av { width: 128px; height: 128px; border-radius: 50%; margin: 0 auto; border: 4px solid #C9952A; overflow: hidden;
+  background: #0F7B72; display: flex; align-items: center; justify-content: center; font-size: 44px; font-weight: 700; }
+.av img { width: 100%; height: 100%; object-fit: cover; }
+.ring { position: absolute; left: 41px; top: -4px; width: 136px; height: 136px; border-radius: 50%; border: 3px solid #e2c27a; opacity: 0; }
+.mname { margin-top: 14px; font-size: 18px; font-weight: 700; }
+.mrole { font-size: 12px; color: #cbd5e1; margin-top: 3px; }
+.gate { position: absolute; left: 905px; top: 120px; width: 12px; height: 420px; border-radius: 6px; background: rgba(255,255,255,.08); }
+.gate-l { position: absolute; left: 860px; top: 548px; width: 102px; text-align: center; font-size: 11px; color: #94a3b8; }
+.gate-c { position: absolute; left: 873px; top: 300px; width: 76px; height: 76px; border-radius: 50%; display: flex;
+  align-items: center; justify-content: center; font-size: 30px; font-weight: 700; background: #0F7B72; color: #fff; opacity: 0; }
+.tile { position: absolute; width: 138px; height: 118px; border-radius: 12px;
+  background: linear-gradient(rgba(255,255,255,.06), rgba(255,255,255,.06)), #12224a;  /* opaque: dispatch lines pass behind */
+  border: 1px solid rgba(255,255,255,.12); box-sizing: border-box; padding: 8px 8px 6px; text-align: center; }
+.tile svg { width: 34px; height: 60px; display: block; margin: 0 auto 4px; }
+.tile .tl { font-size: 10.5px; line-height: 1.25; color: #e2e8f0; height: 40px; overflow: hidden; }
+.tile .ly { position: absolute; top: 6px; left: 8px; font-size: 9px; font-weight: 700; color: #94a3b8; }
+.tile.orch { width: 170px; height: 104px; background: rgba(201,149,42,.14); border-color: rgba(201,149,42,.5); }
+.tile.orch .tl { font-size: 13px; font-weight: 700; color: #e2c27a; height: auto; }
+.tile.next { border: 2px dashed #e2c27a; background: rgba(201,149,42,.08); opacity: 0; }
+.world { position: absolute; left: 960px; top: 96px; width: 290px; height: 470px; border-radius: 14px;
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.crowd { position: absolute; left: 990px; top: 140px; width: 230px; height: 120px; }
+.crowd i { position: absolute; width: 22px; height: 30px; }
+.crowd i:before { content: ""; position: absolute; left: 5px; top: 0; width: 12px; height: 12px; border-radius: 50%; background: #94a3b8; }
+.crowd i:after { content: ""; position: absolute; left: 1px; top: 14px; width: 20px; height: 15px; border-radius: 10px 10px 3px 3px; background: #64748b; }
+.crowd-l { position: absolute; left: 990px; top: 262px; width: 230px; text-align: center; font-size: 12px; color: #cbd5e1; }
+.box { position: absolute; left: 990px; width: 230px; height: 92px; border-radius: 10px; background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.1); box-sizing: border-box; padding: 12px 14px; }
+.box .bl { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #94a3b8; font-weight: 700; }
+.box .bv { font-size: 30px; font-weight: 700; margin-top: 4px; }
+.box .bs { font-size: 12px; color: #cbd5e1; }
+#crm { top: 300px; } #cal { top: 410px; }
+.p { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #e2c27a; opacity: 0; box-shadow: 0 0 10px rgba(226,194,122,.8); }
+.p.mail { width: 20px; height: 14px; border-radius: 2px; background: #f8fafc; box-shadow: none; }
+.p.sig { background: #34d399; box-shadow: 0 0 10px rgba(52,211,153,.8); }
+.p.tok { width: auto; height: auto; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; color: #0D1B3E; background: #e2c27a; white-space: nowrap; }
+#lines { position: absolute; inset: 0; pointer-events: none; }
+.hud { position: absolute; left: 307px; top: 566px; width: 520px; text-align: center; }
+.hud span { display: inline-block; padding: 6px 14px; border-radius: 8px; font-size: 14px; color: #a7f3d0;
+  background: rgba(15,123,114,.3); border: 1px solid rgba(15,123,114,.6); opacity: 0; }
+.note { position: absolute; left: 307px; top: 530px; width: 520px; text-align: center; font-size: 12px; color: #fde68a; opacity: 0; }
+.cap { position: absolute; left: 0; right: 0; bottom: 0; height: 104px; background: rgba(3,7,18,.72); display: flex;
+  flex-direction: column; justify-content: center; padding: 0 60px; box-sizing: border-box; }
+.cap .who { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #e2c27a; }
+.cap .txt { font-size: 21px; line-height: 1.35; margin-top: 4px; }
+.foot { position: absolute; right: 22px; bottom: 108px; font-size: 10px; color: #64748b; }
+.over { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 110px;
+  background: radial-gradient(120% 90% at 25% 10%, #1b2c57 0%, #0D1B3E 55%, #091330 100%); opacity: 0; }
+.t0 { font-size: 15px; letter-spacing: .16em; text-transform: uppercase; color: #e2c27a; font-weight: 700; }
+.t1 { font-size: 54px; font-weight: 800; margin: 14px 0 10px; }
+.t2 { font-size: 20px; color: #cbd5e1; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.st { background: rgba(255,255,255,.06); border-radius: 12px; padding: 16px 20px; }
+.st b { display: block; font-size: 40px; }
+.st span { font-size: 14px; color: #cbd5e1; }
+.notes { margin-top: 26px; font-size: 13px; color: #94a3b8; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="hdr" id="hdr"></div>
+  <div class="zone" style="left:72px;top:150px">You</div>
+  <div class="zone" style="left:507px;top:66px">Your agents</div>
+  <div class="zone" style="left:1060px;top:108px">The world</div>
+  <div class="member"><div style="position:relative"><div class="av" id="av"></div><div class="ring" id="ring"></div></div>
+    <div class="mname" id="mname"></div><div class="mrole">Reviews and approves</div></div>
+  <svg id="lines" width="1280" height="720"></svg>
+  <div class="gate" id="gate"></div><div class="gate-c" id="gatec">✓</div><div class="gate-l">Your approval</div>
+  <div id="tiles"></div>
+  <div class="world"></div>
+  <div class="crowd" id="crowd"></div><div class="crowd-l" id="crowdl"></div>
+  <div class="box" id="crm"><div class="bl">CRM</div><div class="bv" id="crmv">0</div><div class="bs">contacts added</div></div>
+  <div class="box" id="cal"><div class="bl">Calendar</div><div class="bv" id="calv">–</div><div class="bs" id="cals"></div></div>
+  <div class="note" id="note"></div>
+  <div class="hud"><span id="hud"></span></div>
+  <div id="parts"></div>
+  <div class="foot" id="foot"></div>
+  <div class="cap" id="cap"><div class="who" id="who"></div><div class="txt" id="txt"></div></div>
+  <div class="over" id="title"></div>
+  <div class="over" id="end"></div>
+</div>
+<template id="mascot">{{ mascot_svg('m') }}</template>
+<script type="application/json" id="filmData">{{ film | tojson }}</script>
+<script src="{{ url_for('static', filename='js/run_film.js') }}"></script>
+</body>
+</html>

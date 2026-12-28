@@ -2313,6 +2313,16 @@
           </div>
           <audio id="previewAudioTrained" style="display:none"></audio>
         </div>
+        {% if run_videos_on and voice_consent_given %}
+        {# Run Videos (RUN_VIDEOS_PLAN Phase 2): opt-in for the member's own voice in cycle videos (V1) #}
+        <div style="background:#F9FAFB;border:1px solid rgba(13,27,62,.12);border-radius:10px;padding:1rem;margin-bottom:1rem">
+          <label style="display:flex;gap:.6rem;align-items:flex-start;font-size:.8rem;color:#374151;line-height:1.55;cursor:pointer">
+            <input type="checkbox" id="rvVoiceOptIn" {{ 'checked' if run_video_voice_opt_in }} onchange="setRunVideoVoice(this)" style="margin-top:.2rem;accent-color:#0f7b72">
+            <span>{{ legal('rv_voice_optin_label') }}</span>
+          </label>
+          <div id="rvVoiceMsg" role="status" style="font-size:.75rem;color:#0f7b72;margin-top:.4rem;min-height:1em"></div>
+        </div>
+        {% endif %}
         <div style="background:#F9FAFB;border:1px solid rgba(13,27,62,.12);border-radius:10px;padding:1rem">
           <div style="font-size:.8rem;font-weight:600;margin-bottom:.4rem">Privacy</div>
           <p style="font-size:.77rem;color:#6B7280;line-height:1.55;margin-bottom:.85rem">Your voice model is stored securely and never shared. Delete it anytime to remove it from ElevenLabs permanently.</p>
@@ -4651,6 +4661,19 @@ async function playVoicePreview(btn) {
 }
 function approveVoice() { window.location.href = '/settings/voice'; }
 function retrainVoice() { showStep('vStep2'); }
+async function setRunVideoVoice(box) {
+  const msg = document.getElementById('rvVoiceMsg');
+  const want = box.checked;
+  box.disabled = true;
+  try {
+    const res = await fetch('/api/run-videos/voice-opt-in', {method:'POST', headers:{'Content-Type':'application/json'},
+                                                          body: JSON.stringify({on: want})});
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { box.checked = !want; msg.textContent = d.error || 'Could not save.'; }
+    else { box.checked = !!d.on; msg.textContent = d.on ? 'Saved: your AI voice will read your lines in new cycle videos.' : 'Saved: new cycle videos use standard voices.'; }
+  } catch (e) { box.checked = !want; msg.textContent = 'Could not save.'; }
+  box.disabled = false;
+}
 async function deleteVoice(btn) {
   if (!confirm('Delete your voice model permanently? This cannot be undone.')) return;
   btn.disabled = true; btn.textContent = 'Deleting…';

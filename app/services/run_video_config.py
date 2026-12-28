@@ -85,7 +85,7 @@ _SPEC = {
                               '(Phase 3).'),
     # Caps
     'rv_cap_per_member_month': ('int', 8, (0, 1000), 'Videos per member per month',
-                                'Renders stop for that member once reached. 0 = none.'),
+                                'Renders stop for that member once reached. 0 = no videos.'),
     'rv_cap_platform_month_usd': ('float', 0.0, (0, 1000000), 'Platform monthly cost cap (USD)',
                                   'Estimated spend on voices and rendering across all members. Renders stop when '
                                   'reached. 0 = no renders until set.'),
@@ -118,6 +118,14 @@ _SPEC = {
     'rv_link_minutes': ('int', 60, (5, 10080), 'Video link lifetime (minutes)', 'Phase 2.'),
     'rv_retention_days': ('int', 90, (1, 3650), 'Keep videos for (days)', 'Then the files are deleted.'),
     'rv_max_retries': ('int', 2, (0, 10), 'Render retries', 'Phase 2.'),
+    # Rendering (the worker reads these from each job)
+    'rv_fps': ('int', 24, (12, 30), 'Frames per second', 'Higher is smoother and slower to render.'),
+    'rv_video_height': ('choice', '720', ('720', '1080'), 'Video height (pixels)', '16:9; 720 keeps files small.'),
+    'rv_music_enabled': ('bool', True, None, 'Music bed', 'A quiet synthesized track under the voices.'),
+    'rv_render_timeout_minutes': ('int', 30, (5, 240), 'Render timeout (minutes)',
+                                  'A render still running after this is retried, up to the retry limit.'),
+    'rv_clip_batch': ('int', 4, (1, 20), 'Voice lines per worker request',
+                      'How many new narration lines SimiSI records per request from the worker.'),
     # Cost estimate inputs (estimates only; providers bill separately)
     'rv_voice_usd_per_1k_chars': ('float', 0.0, (0, 1000), 'Voice cost per 1,000 characters (USD)',
                                   'From your ElevenLabs plan, for the estimate in Observability.'),

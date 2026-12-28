@@ -41,17 +41,35 @@
 
   <h1 class="rv-title">Run Videos</h1>
   <p class="rv-sub">
-    A private replay of each orchestrator cycle, built only from that cycle's records. Phase 1 shows a silent
-    storyboard (stills and captions) on the member's own cycle card; no audio is recorded and nothing is
-    rendered or charged yet. Only the simulation's owner can see it. Wording that counsel must approve
+    A private replay of each orchestrator cycle, built only from that cycle's records. Each finished cycle gets a silent
+    storyboard on the member's own cycle card; the member can then click Make my video. Narration is recorded by
+    SimiSI (ElevenLabs) and the video is rendered by the worker off cPanel (<code>worker/README.md</code>). Only
+    the simulation's owner can see it, through expiring links. Wording that counsel must approve
     (disclaimers, the approval line, member lines) is under Admin &gt; Legal Text, keys starting <code>rv_</code>.
   </p>
 
   <div class="rv-summary">
-    {% for st in ['scripted', 'quiet', 'failed', 'ready'] %}
+    {% for st in ['scripted', 'queued', 'rendering', 'ready', 'capped', 'failed', 'quiet'] %}
     <div class="rv-stat"><div class="l">{{ st }}</div><div class="n">{{ counts.get(st, 0) }}</div></div>
     {% endfor %}
   </div>
+
+  <h2 class="rv-h2">Ready to make videos?</h2>
+  <ul class="rv-sub" style="margin-top:0">
+    {% for ok, text in [
+      (setup.elevenlabs_key, 'ELEVENLABS_API_KEY is set in the cPanel app environment'),
+      (setup.worker_token, 'RUN_VIDEO_WORKER_TOKEN is set in the cPanel app environment (same value in the worker)'),
+      (setup.voices, 'Orchestrator voice and at least one agent voice are chosen'),
+      (setup.cap, 'A monthly cost cap is set (0 means no renders)')] %}
+    <li>{{ '✓' if ok else '✗' }} {{ text }}</li>
+    {% endfor %}
+  </ul>
+
+  <h2 class="rv-h2">Voices</h2>
+  <p class="rv-sub" style="margin-bottom:.6rem">Pick the orchestrator voice and the agent voices from your ElevenLabs account, then paste
+    their ids below. Members' cloned voices are never listed here.
+    <button type="button" class="rv-btn" id="rvLoadVoices" style="margin-left:.5rem">Load voices</button></p>
+  <div id="rvVoices" class="rv-sub"></div>
 
   <h2 class="rv-h2">Settings</h2>
   <form id="rvSettings">
@@ -100,6 +118,19 @@
 <script>
 (function () {
   'use strict';
+  document.getElementById('rvLoadVoices').addEventListener('click', function () {
+    var out = document.getElementById('rvVoices');
+    out.textContent = 'Loading…';
+    fetch('/api/admin/run-videos/voices', { credentials: 'same-origin' }).then(function (r) {
+      return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Could not load voices.'); return d; });
+    }).then(function (d) {
+      out.innerHTML = '<table class="rv-table"><thead><tr><th>Name</th><th>Voice id</th><th>Type</th></tr></thead><tbody>' +
+        d.voices.map(function (v) {
+          var e = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+          return '<tr><td>' + e(v.name) + '</td><td><code>' + e(v.id) + '</code></td><td>' + e(v.category) + '</td></tr>';
+        }).join('') + '</tbody></table>';
+    }).catch(function (err) { out.textContent = err.message; });
+  });
   var form = document.getElementById('rvSettings');
   var msg = document.getElementById('rvMsg');
   form.addEventListener('submit', function (e) {

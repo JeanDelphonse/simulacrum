@@ -52,8 +52,8 @@
     return h;
   }
 
-  function Player(host, data) {
-    this.host = host; this.data = data; this.i = 0; this.timer = null;
+  function Player(host, data, url) {
+    this.host = host; this.data = data; this.url = url; this.i = 0; this.timer = null; this.poll = 0;
     this.render();
   }
   Player.prototype.render = function () {
@@ -72,17 +72,78 @@
         '<button type="button" class="rsb-b" data-a="next" aria-label="Next scene">›</button>' +
         '<span class="rsb-count"></span>' +
       '</div>' +
-      '<div class="rsb-strip">' + strip + '</div>';
+      '<div class="rsb-strip">' + strip + '</div>' +
+      '<div class="rsb-vid" aria-live="polite"></div>';
     this.host.addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b || !self.host.contains(b)) return;
       e.stopPropagation();
+      if (b.dataset.v) { self.act(b.dataset.v, b); return; }
       if (b.dataset.i != null) { self.stop(); self.go(+b.dataset.i); }
       else if (b.dataset.a === 'prev') { self.stop(); self.go(self.i - 1); }
       else if (b.dataset.a === 'next') { self.stop(); self.go(self.i + 1); }
       else if (b.dataset.a === 'play') { self.timer ? self.stop() : self.play(); }
     });
     this.go(0);
+    this.video();
+  };
+
+  // ---- the video (Phase 2) ----------------------------------------------------
+  var MSG = {
+    capped: 'The video limit is reached for now. Try again later.',
+    failed: 'The last attempt to make this video failed.',
+    expired: 'This video has expired. You can make it again.',
+    queued: 'Your video is in the queue. It takes a few minutes.',
+    rendering: 'Your video is being made. It takes a few minutes.'
+  };
+  Player.prototype.video = function (err) {
+    var v = this.data.video || {}, el = this.host.querySelector('.rsb-vid'), h = '';
+    if (!el) return;
+    if (v.status === 'ready' && v.url) {
+      h += '<video class="rsb-video" controls preload="metadata" playsinline' +
+        (v.thumb_url ? ' poster="' + esc(v.thumb_url) + '"' : '') + ' src="' + esc(v.url) + '"></video>' +
+        '<div class="rsb-vnote">Private to you. This link works for ' + esc(v.link_minutes) + ' minutes; reopen the cycle for a new one.' +
+        (v.member_voice_note ? ' ' + esc(v.member_voice_note) : '') + '</div>';
+    } else if (v.status === 'awaiting_review' && v.review) {
+      h += '<div class="rsb-review"><div class="rsb-vnote">' + esc(v.review.note) + '</div><ul>' +
+        (v.review.lines || []).map(function (l) { return '<li>“' + esc(l) + '”</li>'; }).join('') + '</ul>' +
+        '<button type="button" class="rsb-b rsb-go" data-v="generate">Generate</button> ' +
+        '<button type="button" class="rsb-b" data-v="standard">Use standard voices instead</button></div>';
+    } else if (v.status === 'queued' || v.status === 'rendering') {
+      h += '<div class="rsb-vnote">' + MSG[v.status] + '</div>';
+    } else {
+      if (v.message) h += '<div class="rsb-vnote">' + esc(v.message) + '</div>';
+      else if (MSG[v.status]) h += '<div class="rsb-vnote">' + MSG[v.status] + '</div>';
+      if (v.can_make) h += '<button type="button" class="rsb-b rsb-go" data-v="make">' +
+        (v.voice_mode === 'member' ? 'Make my video in my voice' : 'Make my video') + '</button> ';
+      if (v.can_standard) h += '<button type="button" class="rsb-b" data-v="standard">' +
+        (v.can_make ? 'Use standard voices instead' : 'Make it in standard voices') + '</button>';
+    }
+    if (err) h += '<div class="rsb-verr">' + esc(err) + '</div>';
+    el.innerHTML = h;
+    var self = this;
+    clearTimeout(this.pollT);
+    if ((v.status === 'queued' || v.status === 'rendering') && this.poll < 40) {
+      this.pollT = setTimeout(function () { self.poll++; self.refresh(); }, 30000);
+    }
+  };
+  Player.prototype.refresh = function () {
+    var self = this;
+    fetch(this.url, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.video) { self.data.video = d.video; self.video(); } })
+      .catch(function () {});
+  };
+  Player.prototype.act = function (action, btn) {
+    var self = this;
+    btn.disabled = true;
+    fetch(this.url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: action }) })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (res.ok && res.d.video) { self.data.video = res.d.video; self.video(); }
+        else { self.video(res.d.error || 'Something went wrong.'); }
+      })
+      .catch(function () { self.video('Something went wrong.'); });
   };
   Player.prototype.go = function (i) {
     var n = this.data.scenes.length;
@@ -123,7 +184,8 @@
   function mount(cycleId, host, apiBase) {
     if (!host || host.dataset.rsbMounted) return;
     host.dataset.rsbMounted = '1';
-    fetch(apiBase + '/cycles/' + encodeURIComponent(cycleId) + '/run-video', { credentials: 'same-origin' })
+    var url = apiBase + '/cycles/' + encodeURIComponent(cycleId) + '/run-video';
+    fetch(url, { credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!d) return;
@@ -137,7 +199,7 @@
           host.innerHTML = '<div class="rsb-quiet">A replay could not be made for this cycle.</div>';
         } else if (d.scenes && d.scenes.length) {
           host.classList.add('rsb');
-          new Player(host, d);
+          new Player(host, d, url);
         }
       })
       .catch(function () { /* the storyboard is optional; the cycle card works without it */ });

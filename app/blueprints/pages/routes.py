@@ -946,6 +946,8 @@ def settings_voice():
         voice_trained=bool(user and user.voice_trained_at),
         voice_trained_at=user.voice_trained_at if user else None,
         voice_consent_given=bool(user and user.voice_consent_accepted_at),
+        run_video_voice_opt_in=bool(user and getattr(user, 'run_video_voice_opt_in_at', None)),
+        run_videos_on=_run_videos_on(),
     )
 
 

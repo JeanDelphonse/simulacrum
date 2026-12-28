@@ -1,0 +1,32 @@
+{# Run Videos tab of /admin/observability (RUN_VIDEOS_PLAN Phase 2). Read-only:
+   this month's videos and estimated spend. Settings and caps are at /admin/run-videos.
+   Estimates use the cost inputs in Admin > Run Videos; providers bill separately. #}
+<div class="ob-panel" id="panel-runvideos" aria-labelledby="obRunVideosTab">
+  <div class="ob-card">
+    <h2>Run videos this month</h2>
+    <p class="hint">Estimated from the cost inputs in <a href="{{ url_for('run_videos.admin_page') }}">Run Videos</a>;
+      ElevenLabs and the render host bill separately. Renders stop when the monthly cap is reached.</p>
+    <div id="rvCosts"><div class="empty">Loading…</div></div>
+  </div>
+</div>
+<script>
+(function () {
+  var tab = document.getElementById('obRunVideosTab');
+  var box = document.getElementById('rvCosts');
+  var URL = {{ url_for('run_videos.admin_costs') | tojson }};
+  function row(k, v) { return '<tr><th style="text-align:left;font-weight:600">' + k + '</th><td>' + v + '</td></tr>'; }
+  function load() {
+    fetch(URL, {credentials: 'same-origin'}).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function (d) {
+      box.innerHTML = '<table class="ob-table" style="max-width:520px"><tbody>' +
+        row('Videos started', d.videos) + row('Ready', d.ready) + row('Narration characters', d.chars) +
+        row('Voice (est.)', '$' + d.voice_usd.toFixed(2)) + row('Rendering (est.)', '$' + d.render_usd.toFixed(2)) +
+        row('Render time', d.render_minutes + ' min') + row('Total (est.)', '$' + d.total_usd.toFixed(2)) +
+        row('Monthly cap', d.cap_usd > 0 ? '$' + d.cap_usd.toFixed(2) : 'not set: no renders') + '</tbody></table>';
+    }).catch(function () { box.innerHTML = '<div class="empty">Could not load run video costs.</div>'; });
+  }
+  tab.addEventListener('click', load);
+})();
+</script>

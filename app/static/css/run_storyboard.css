@@ -48,3 +48,10 @@
 .rsb-thumb.on { background: #0D1B3E; color: #e2c27a; border-color: #0D1B3E; }
 .rsb-quiet { font-size: .8rem; color: #6B7B8D; background: #F3F4F6; border-radius: 8px; padding: .55rem .8rem; margin-bottom: .9rem; }
 @media (prefers-reduced-motion: reduce) { .rsb-in { animation: none; } }
+.rsb-vid { max-width: 640px; margin-top: .55rem; }
+.rsb-video { width: 100%; border-radius: 10px; background: #0D1B3E; display: block; }
+.rsb-vnote { font-size: .78rem; color: #6B7B8D; margin: .4rem 0; line-height: 1.5; }
+.rsb-verr { font-size: .78rem; color: #b91c1c; margin-top: .35rem; }
+.rsb-go { background: #0D1B3E; color: #fff; border-color: #0D1B3E; }
+.rsb-go:hover { background: #1b2c57; }
+.rsb-review ul { margin: .3rem 0 .6rem 1.1rem; padding: 0; font-size: .82rem; color: #0D1B3E; line-height: 1.5; }

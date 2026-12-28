@@ -1,6 +1,6 @@
 # Run Videos: Phase 1 inventory and plan (SIM-PRD-RUNVIDEO-001)
 
-Status: plan only. Nothing in the app has been changed. Branch `feat/run-videos`.
+Status: Phase 1 and Phase 2 built (see each phase below). Phase 3 needs approval. Branch `feat/run-videos`.
 Inputs read: `docs/World/CLAUDE_CODE_PROMPT_Run_Videos.md`, `build_run.py`, `sample_cycle.json`,
 `sample_world.json`, `SimiSI_Run_Video_Sample_Cycle7.mp4` (74 s, 1280x720, 30 fps, about 3.9 MB).
 **Missing:** the PRD itself ("SIM-PRD-RUNVIDEO-001, the Claude doc") isn't in the repo or the zip. This plan
@@ -199,6 +199,24 @@ ready ── voice deleted / re-render ────────────▶ s
 - *link expiry;*
 - *costs shown in observability;*
 - *the ElevenLabs key and worker token only in cPanel env vars.*
+
+> **Built (Dec 28, 2026)**, no migration (sql/096 already has the columns). What shipped:
+> - "Make my video" on the cycle card (manual only); a member-voiced script stops in `awaiting_review` and shows the
+>   fixed member lines with a Generate button, or "Use standard voices".
+> - Narration recorded app-side through ElevenLabs with-timestamps, cached per (voice id, model, text) in `run_video_clips`;
+>   member clips are filtered by owner and never reused for anyone else. Batches of `rv_clip_batch` lines per worker call.
+> - Render worker in `worker/` (Playwright + ffmpeg, Cloud Run Jobs recommended; excluded from the deploy zip). It holds
+>   no ElevenLabs key: it claims, asks the app to record clips, downloads its own clips, films `/run-videos/film/<id>`
+>   (signed film token), mixes voice + ducked music at -16 LUFS, uploads MP4 + poster.
+> - Worker API under `/api/run-videos/worker/*`, Bearer `RUN_VIDEO_WORKER_TOKEN` (cPanel env var; 503 when unset).
+> - Signed, expiring owner-only links `/rv/<token>` (`rv_link_minutes`), range requests for seeking, `no-store`.
+> - Retries up to `rv_max_retries`, stuck renders retried after `rv_render_timeout_minutes`, expiry after
+>   `rv_retention_days`, orphan files swept; member monthly cap and platform monthly USD cap (0 = no videos).
+> - Member voice opt-in on Settings > Voice (V1); deleting the voice supersedes member-voiced videos, deletes their
+>   files and clips, and clears the opt-in (V3).
+> - Admin > Run Videos: setup checklist, voice picker (premade/professional/generated only, never cloned voices),
+>   status counters; Admin > Observability: "Run videos" tab with this month's costs.
+> - Tests: `test_run_videos_render.py` (68 checks) plus a local end-to-end render over the test client.
 
 **Phase 3: auto-render, notifications, quiet-cycle recaps, caps**
 

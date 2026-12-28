@@ -228,7 +228,10 @@ def build(record: dict, world: dict, cfg: dict, legal, forbidden=(), voice_mode:
     dispatched = [a for a in record['agents'] if a['dispatched'] or a['status'] == 'escalated']
     scenes.append(_scene('dispatch', 'dispatch', cfg, hud=_fill(orch['dispatch'], dispatched=record['dispatched']),
                          refs=['queue:%s' % a['queue_id'] for a in dispatched],
-                         agents=[a['action_type'] for a in dispatched]))
+                         agents=[a['action_type'] for a in dispatched],
+                         # catalog names for the film's tiles (agents without a line too)
+                         agent_meta=[{'key': a['action_type'], 'label': a['label'], 'layer': a['layer']}
+                                     for a in dispatched]))
 
     # 5. One line per agent, highest projected value first (ties keep queue order)
     order = sorted(range(len(dispatched)), key=lambda i: (-float(dispatched[i]['projected_value'] or 0), i))
@@ -289,7 +292,7 @@ def build(record: dict, world: dict, cfg: dict, legal, forbidden=(), voice_mode:
     if sug:
         scenes.append(_scene('suggest', 'orchestrator', cfg, speaker='orchestrator',
                              text=_fill(orch['suggest'], label=sug['label'], reason=sug['reason']),
-                             refs=['world:suggestion'], agent=sug['action_type']))
+                             refs=['world:suggestion'], agent=sug['action_type'], label=sug['label']))
 
     # 10. End card
     stats = [
@@ -328,6 +331,7 @@ def build(record: dict, world: dict, cfg: dict, legal, forbidden=(), voice_mode:
         'member': {'first_name': member['first_name'], 'initials': member['initials'],
                    'avatar_path': member.get('avatar_path')},
         'scenes': scenes,
+        'industry': top_industry,
         'trimmed_agent_lines': trimmed,
         'duration_s': round(total_s(), 2),
     }
@@ -338,6 +342,7 @@ def build(record: dict, world: dict, cfg: dict, legal, forbidden=(), voice_mode:
         words += [s.get('text') or '', s.get('caption') or '', s.get('hud') or '', s.get('note') or '']
         words += list(s.get('lines') or []) + list(s.get('notes') or [])
         words += [x.get('label', '') for x in (s.get('stats') or [])]
+    words.append(top_industry)
     blob = '\n'.join(w for w in words if w)
     leaks = _leaks(blob, forbidden_low)
     if leaks:

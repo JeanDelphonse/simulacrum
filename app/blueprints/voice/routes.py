@@ -244,6 +244,13 @@ def voice_delete():
     user.voice_trained_at         = None
     user.voice_consent_accepted_at = None
     db.session.commit()
+    # Run Videos: no member narration any more; member-voiced videos and clips go too.
+    try:
+        from app.services.run_video_service import on_voice_deleted
+        on_voice_deleted(user)
+    except Exception:
+        db.session.rollback()
+        logger.exception('run video cleanup after voice delete failed for user %s', user.id)
     return jsonify({'ok': True})
 
 
