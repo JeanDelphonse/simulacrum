@@ -62,24 +62,28 @@ def word(n: int, capital: bool = False) -> str:
     return w[:1].upper() + w[1:] if capital else w
 
 
-def _date(iso: str | None) -> str:
+_MONTHS_EN = 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec'
+
+
+def _fmt_date(iso: str | None, strings: dict | None, key: str) -> str:
     if not iso:
         return ''
     try:
         d = datetime.fromisoformat(iso)
     except ValueError:
         return ''
-    return '%s %d, %d' % (d.strftime('%b'), d.day, d.year)
+    strings = strings or {}
+    months = [m.strip() for m in (strings.get('months') or _MONTHS_EN).split(',')]
+    tpl = strings.get(key) or ('{month} {day}, {year}' if key == 'date' else '{month} {day}')
+    return _fill(tpl, month=months[d.month - 1], day=d.day, year=d.year)
 
 
-def _when(iso: str | None) -> str:
-    if not iso:
-        return ''
-    try:
-        d = datetime.fromisoformat(iso)
-    except ValueError:
-        return ''
-    return '%s %d' % (d.strftime('%b'), d.day)
+def _date(iso: str | None, strings: dict | None = None) -> str:
+    return _fmt_date(iso, strings, 'date')
+
+
+def _when(iso: str | None, strings: dict | None = None) -> str:
+    return _fmt_date(iso, strings, 'date_short')
 
 
 def first_sentences(text: str, n: int = 2, max_chars: int = 320) -> str:
@@ -123,21 +127,26 @@ def agent_kind(agent: dict) -> str:
     return next(k for k in KIND_ORDER if checks[k])
 
 
-def _agent_line(agent: dict, templates: dict, top_industry: str) -> tuple:
+def _agent_line(agent: dict, templates: dict, top_industry: str, words=None, replies_shown=True,
+                industry_tpl: str = 'in {industry}') -> tuple:
+    """``words`` turns a count into its spoken form (English number words by
+    default; a language pack uses digits). ``replies_shown`` is False for the
+    share cut, which never mentions replies."""
+    words = words or word
     kind = agent_kind(agent)
     f = agent.get('facts') or {}
     override = (templates.get('by_agent') or {}).get(agent['action_type']) or {}
     tpl = override.get(kind) or templates['agent'][kind]
-    replies = f.get('replies', 0)
+    replies = f.get('replies', 0) if replies_shown else 0
     text = _fill(
         tpl,
         label=agent['label'],
         contacts_added=f.get('contacts_added', 0),
         emails_sent=f.get('emails_sent', 0),
-        emails_sent_word=word(f.get('emails_sent', 0), capital=True),
+        emails_sent_word=words(f.get('emails_sent', 0), capital=True),
         replies=replies,
-        industry_clause=(' in %s' % top_industry) if top_industry else '',
-        reply_clause=_fill(templates['world']['reply_clause'], replies_word=word(replies)) if replies else '',
+        industry_clause=(' ' + _fill(industry_tpl, industry=top_industry)) if top_industry else '',
+        reply_clause=_fill(templates['world']['reply_clause'], replies_word=words(replies)) if replies else '',
         pending=f.get('pending_approvals', 0),
     )
     refs = ['queue:%s' % agent['queue_id'], 'queue:%s.status' % agent['queue_id']]
@@ -163,8 +172,9 @@ def _singular(text):
     return _ONE_RE.sub(lambda m: '%s%s %s' % (m.group(1), m.group(2), _SINGULAR[m.group(3)]), text)
 
 
-def _scene(sid, kind, cfg, text=None, speaker=None, caption=None, hud=None, refs=(), **extra):
-    text, caption, hud = _singular(text), _singular(caption), _singular(hud)
+def _scene(sid, kind, cfg, text=None, speaker=None, caption=None, hud=None, refs=(), english=True, **extra):
+    if english:
+        text, caption, hud = _singular(text), _singular(caption), _singular(hud)
     dur = _seconds(text, cfg) if text else float(cfg['rv_silent_scene_seconds'])
     s = {'id': sid, 'kind': kind, 'speaker': speaker, 'text': text, 'caption': caption or text,
          'hud': hud, 'dur': dur, 'source_refs': list(refs)}
@@ -187,18 +197,52 @@ def gate_key(record: dict) -> str | None:
     return 'rv_gate_none' if approved else None
 
 
-def build(record: dict, world: dict, cfg: dict, legal, forbidden=(), voice_mode: str | None = None) -> dict:
+CUT_PRIVATE = 'private'
+CUT_SHARE = 'share'
+
+
+def _digits(n: int, capital: bool = False) -> str:
+    return str(n)
+
+
+def build(record: dict, world: dict, cfg: dict, legal, forbidden=(), voice_mode: str | None = None,
+          lang: dict | None = None, cut: str = CUT_PRIVATE) -> dict:
     """The script for one cycle. ``legal(key, **values)`` returns counsel wording.
 
-    Raises BuildError('quiet') for a cycle with no dispatched agents, and
-    BuildError('pii' | 'banned') when a guard fails."""
+    ``lang`` is a validated language pack (run_video_lang); None is English.
+    In another language the templates, counsel wording, fixed strings and agent
+    names come from the pack, counts are digits, and the orchestrator's
+    reasoning (English free text) is replaced by the pack's fallback line.
+
+    ``cut='share'`` is the redacted cut a member can share by link: standard
+    voices, first name only, no photo, no reasoning, no Layer 5 agents, no
+    replies, bookings, approvals, waiting items or suggestion.
+
+    Raises BuildError('quiet') for a cycle with no dispatched agents,
+    BuildError('share_empty' | 'share_name') when there is nothing shareable,
+    and BuildError('pii' | 'banned') when a guard fails."""
+    from app.services.run_video_lang import strings_for
+    share = cut == CUT_SHARE
+    english = lang is None
+    if not english:
+        _pack_legal = lang['legal']
+
+        def legal(key, **values):  # noqa: F811  (the pack's counsel wording)
+            return _fill(_pack_legal[key], **values)
+    S = strings_for(lang)
+    words = word if english else _digits
     if is_quiet(record):
         raise BuildError('quiet', legal('rv_quiet_cycle'))
 
-    templates = cfg['rv_line_templates']
+    templates = cfg['rv_line_templates'] if english else lang['templates']
+    labels = {} if english else (lang.get('agent_labels') or {})
     forbidden_low = sorted({f.lower() for f in forbidden if f and len(f.strip()) >= 3})
     member = record['member']
-    if voice_mode is None:
+    if share:
+        voice_mode = 'standard'
+        if not member.get('first_name'):
+            raise BuildError('share_name', 'Add your first name in Settings before you share a video.')
+    elif voice_mode is None:
         voice_mode = 'member' if member.get('voice_on') else 'standard'
     member_voice = voice_mode == 'member'
     member_left = int(cfg['rv_max_member_lines']) if member_voice else 0
@@ -210,42 +254,58 @@ def build(record: dict, world: dict, cfg: dict, legal, forbidden=(), voice_mode:
     total = int(world.get('total') or 0)
     scenes = []
 
+    def scene(*a, **kw):
+        return _scene(*a, english=english, **kw)
+
     # 1. Title
     title = [
-        ' · '.join(p for p in ('Cycle %d' % n, _date(cyc['completed_at']),
-                               ('%s phase' % cyc['phase']) if cyc['phase'] else '') if p),
-        "%s's engine, this cycle" % member['first_name'] if member['first_name'] else 'Your engine, this cycle',
+        ' · '.join(p for p in (_fill(S['title_cycle'], n=n), _date(cyc['completed_at'], S),
+                               _fill(S['title_phase'], phase=cyc['phase']) if cyc['phase'] else '') if p),
+        _fill(S['title_engine'], first_name=member['first_name']) if member['first_name']
+        else _fill(S['title_engine_anon']),
         ' · '.join(p for p in (record['simulation'].get('expertise_zone') or '',
-                               ('%d of %d agents active' % (len(active), total)) if total else '') if p),
+                               _fill(S['title_active'], active=len(active), total=total) if total else '') if p),
     ]
-    scenes.append(_scene('title', 'title', cfg, caption=title[0], hud=None,
-                         refs=['cycle:number', 'cycle:completed_at', 'cycle:phase', 'world:active'], lines=title))
+    scenes.append(scene('title', 'title', cfg, caption=title[0], hud=None,
+                        refs=['cycle:number', 'cycle:completed_at', 'cycle:phase', 'world:active'], lines=title))
 
     # 2. Member intro (own AI voice only)
     if member_left > 0:
-        scenes.append(_scene('member_intro', 'member', cfg, text=legal('rv_member_intro', n=n), speaker='member',
-                             refs=['cycle:number']))
+        scenes.append(scene('member_intro', 'member', cfg, text=legal('rv_member_intro', n=n), speaker='member',
+                            refs=['cycle:number']))
         member_left -= 1
 
-    # 3. Orchestrator reasoning: the only free text
+    # 3. Orchestrator reasoning: the only free text (never in the share cut,
+    #    never outside English)
     orch = templates['orchestrator']
-    reasoning = first_sentences(cyc['reasoning'], 2, int(cfg['rv_max_reasoning_chars']))
-    reasoning_ref = 'cycle:reasoning'
-    if not reasoning or _leaks(reasoning, forbidden_low) or _banned(reasoning):
-        reasoning, reasoning_ref = _fill(orch['fallback_reasoning']), 'template:orchestrator.fallback_reasoning'
-    greeting = _fill(orch['greeting'], first_name=member['first_name']) if member['first_name'] else ''
-    scenes.append(_scene('reasoning', 'orchestrator', cfg, text=' '.join(p for p in (greeting, reasoning) if p),
-                         speaker='orchestrator', hud=_fill(orch['reasoning_hud']),
-                         refs=[reasoning_ref]))
+    if share:
+        scenes.append(scene('reasoning', 'orchestrator', cfg, speaker='orchestrator',
+                            text=legal('rv_share_intro', first_name=member['first_name']),
+                            refs=['legal:rv_share_intro']))
+    else:
+        reasoning = first_sentences(cyc['reasoning'], 2, int(cfg['rv_max_reasoning_chars'])) if english else ''
+        reasoning_ref = 'cycle:reasoning'
+        if not reasoning or _leaks(reasoning, forbidden_low) or _banned(reasoning):
+            reasoning, reasoning_ref = _fill(orch['fallback_reasoning']), 'template:orchestrator.fallback_reasoning'
+        greeting = _fill(orch['greeting'], first_name=member['first_name']) if member['first_name'] else ''
+        scenes.append(scene('reasoning', 'orchestrator', cfg, text=' '.join(p for p in (greeting, reasoning) if p),
+                            speaker='orchestrator', hud=_fill(orch['reasoning_hud']),
+                            refs=[reasoning_ref]))
 
     # 4. Dispatch
-    dispatched = [a for a in record['agents'] if a['dispatched'] or a['status'] == 'escalated']
-    scenes.append(_scene('dispatch', 'dispatch', cfg, hud=_fill(orch['dispatch'], dispatched=record['dispatched']),
-                         refs=['queue:%s' % a['queue_id'] for a in dispatched],
-                         agents=[a['action_type'] for a in dispatched],
-                         # catalog names for the film's tiles (agents without a line too)
-                         agent_meta=[{'key': a['action_type'], 'label': a['label'], 'layer': a['layer']}
-                                     for a in dispatched]))
+    dispatched = [dict(a, label=labels.get(a['action_type']) or a['label'])
+                  for a in record['agents'] if a['dispatched'] or a['status'] == 'escalated']
+    if share:
+        dispatched = [a for a in dispatched if int(a.get('layer') or 0) != 5]
+        if not dispatched:
+            raise BuildError('share_empty', 'This cycle has nothing that can be shared.')
+    n_dispatched = len(dispatched) if share else record['dispatched']
+    scenes.append(scene('dispatch', 'dispatch', cfg, hud=_fill(orch['dispatch'], dispatched=n_dispatched),
+                        refs=['queue:%s' % a['queue_id'] for a in dispatched],
+                        agents=[a['action_type'] for a in dispatched],
+                        # catalog names for the film's tiles (agents without a line too)
+                        agent_meta=[{'key': a['action_type'], 'label': a['label'], 'layer': a['layer']}
+                                    for a in dispatched]))
 
     # 5. One line per agent, highest projected value first (ties keep queue order)
     order = sorted(range(len(dispatched)), key=lambda i: (-float(dispatched[i]['projected_value'] or 0), i))
@@ -253,75 +313,83 @@ def build(record: dict, world: dict, cfg: dict, legal, forbidden=(), voice_mode:
     cap = int(cfg['rv_max_agent_lines'])
     agent_scenes = []
     for a in ranked[:cap]:
-        kind, text, refs = _agent_line(a, templates, top_industry)
+        kind, text, refs = _agent_line(a, templates, top_industry, words=words, replies_shown=not share,
+                                       industry_tpl=S['industry_clause'])
         extra = {'agent': a['action_type'], 'label': a['label'], 'layer': a['layer'], 'line_kind': kind}
         if kind == 'layer5':
             extra['note'] = legal('rv_l5_note')
-        agent_scenes.append(_scene('agent_%s' % a['queue_id'], 'agent', cfg, text=text,
-                                   speaker='agent:%s' % a['action_type'], refs=refs, **extra))
+        agent_scenes.append(scene('agent_%s' % a['queue_id'], 'agent', cfg, text=text,
+                                  speaker='agent:%s' % a['action_type'], refs=refs, **extra))
     scenes.extend(agent_scenes)
     if len(ranked) > cap:
-        scenes.append(_scene('more', 'more', cfg, hud=_fill(orch['more'], more=len(ranked) - cap),
-                             refs=['queue:%s' % a['queue_id'] for a in ranked[cap:]]))
+        scenes.append(scene('more', 'more', cfg, hud=_fill(orch['more'], more=len(ranked) - cap),
+                            refs=['queue:%s' % a['queue_id'] for a in ranked[cap:]]))
 
-    # 6. Approval gate
-    gk = gate_key(record)
-    if gk:
-        gate_text = legal(gk, approved=record['approvals']['approved'])
-        gate_refs = ['approvals:approved', 'emails:sent', 'emails:approved_sends']
-        if member_left > 0:
-            scenes.append(_scene('gate', 'gate', cfg, text=gate_text, speaker='member', refs=gate_refs))
-            member_left -= 1
-        else:
-            scenes.append(_scene('gate', 'gate', cfg, hud=gate_text, caption=gate_text, refs=gate_refs))
-
-    # 7. What came back
     em = record['emails']
     world_t = templates['world']
-    if em['sent']:
-        scenes.append(_scene('came_back', 'results', cfg,
-                             hud=_fill(world_t['came_back'], replied=em['replied'], opened=em['opened'],
-                                       bounced=em['bounced']),
-                             refs=['emails:replied', 'emails:opened', 'emails:bounced'], counts=dict(em)))
     bookings = record.get('bookings') or []
-    when = _when(bookings[0]['when']) if bookings else ''
-    if member_left > 0 and (em['replied'] or bookings):
-        clause = _fill(world_t['booking_clause'], when=when) if bookings else ''
-        scenes.append(_scene('back', 'member', cfg, speaker='member',
-                             text=legal('rv_member_back', replies=word(em['replied'], capital=True),
-                                        booking_clause=clause),
-                             refs=['emails:replied'] + (['bookings:0'] if bookings else [])))
-        member_left -= 1
-    elif bookings:
-        scenes.append(_scene('booking', 'booking', cfg, speaker='orchestrator',
-                             text=_fill(world_t['booking'], when=when), refs=['bookings:0']))
+    if not share:
+        # 6. Approval gate
+        gk = gate_key(record)
+        if gk:
+            gate_text = legal(gk, approved=record['approvals']['approved'])
+            gate_refs = ['approvals:approved', 'emails:sent', 'emails:approved_sends']
+            if member_left > 0:
+                scenes.append(scene('gate', 'gate', cfg, text=gate_text, speaker='member', refs=gate_refs))
+                member_left -= 1
+            else:
+                scenes.append(scene('gate', 'gate', cfg, hud=gate_text, caption=gate_text, refs=gate_refs))
 
-    # 8. Waiting for the member
-    if record.get('pending'):
-        scenes.append(_scene('waiting', 'waiting', cfg, hud=_fill(world_t['waiting'], pending=record['pending']),
-                             refs=['plan_steps:pending']))
+        # 7. What came back
+        if em['sent']:
+            scenes.append(scene('came_back', 'results', cfg,
+                                hud=_fill(world_t['came_back'], replied=em['replied'], opened=em['opened'],
+                                          bounced=em['bounced']),
+                                refs=['emails:replied', 'emails:opened', 'emails:bounced'], counts=dict(em)))
+        when = _when(bookings[0]['when'], S) if bookings else ''
+        if member_left > 0 and (em['replied'] or bookings):
+            clause = _fill(world_t['booking_clause'], when=when) if bookings else ''
+            scenes.append(scene('back', 'member', cfg, speaker='member',
+                                text=legal('rv_member_back', replies=words(em['replied'], capital=True),
+                                           booking_clause=clause),
+                                refs=['emails:replied'] + (['bookings:0'] if bookings else [])))
+            member_left -= 1
+        elif bookings:
+            scenes.append(scene('booking', 'booking', cfg, speaker='orchestrator',
+                                text=_fill(world_t['booking'], when=when), refs=['bookings:0']))
 
-    # 9. Suggested next agent
-    sug = world.get('suggestion')
-    if sug:
-        scenes.append(_scene('suggest', 'orchestrator', cfg, speaker='orchestrator',
-                             text=_fill(orch['suggest'], label=sug['label'], reason=sug['reason']),
-                             refs=['world:suggestion'], agent=sug['action_type'], label=sug['label']))
+        # 8. Waiting for the member
+        if record.get('pending'):
+            scenes.append(scene('waiting', 'waiting', cfg, hud=_fill(world_t['waiting'], pending=record['pending']),
+                                refs=['plan_steps:pending']))
+
+        # 9. Suggested next agent
+        sug = world.get('suggestion')
+        if sug:
+            sug_label = labels.get(sug['action_type']) or sug['label']
+            scenes.append(scene('suggest', 'orchestrator', cfg, speaker='orchestrator',
+                                text=_fill(orch['suggest'], label=sug_label, reason=sug['reason']),
+                                refs=['world:suggestion'], agent=sug['action_type'], label=sug_label))
 
     # 10. End card
     stats = [
-        {'label': 'Agents dispatched', 'value': record['dispatched'], 'ref': 'queue:dispatched'},
-        {'label': 'Contacts added', 'value': record['contacts']['added'], 'ref': 'contacts:added'},
-        {'label': 'Emails sent', 'value': em['sent'], 'ref': 'emails:sent'},
-        {'label': 'Replies', 'value': em['replied'], 'ref': 'emails:replied'},
-        {'label': 'Drafts you approved', 'value': record['approvals']['approved'], 'ref': 'approvals:approved'},
-        {'label': 'Calls booked', 'value': len(bookings), 'ref': 'bookings'},
+        {'label': S['stat_dispatched'], 'value': n_dispatched, 'ref': 'queue:dispatched'},
+        {'label': S['stat_contacts'], 'value': record['contacts']['added'], 'ref': 'contacts:added'},
+        {'label': S['stat_emails'], 'value': em['sent'], 'ref': 'emails:sent'},
     ]
-    notes = [legal('rv_private_label'), legal('rv_disclaimer')]
-    if member_voice:
-        notes.append(legal('rv_member_voice_note'))
-    notes += [legal('rv_not_advice'), legal('rv_footer')]
-    end = _scene('end', 'end', cfg, refs=[s['ref'] for s in stats], stats=stats, notes=notes)
+    if share:
+        notes = [legal('rv_share_note', first_name=member['first_name']), legal('rv_footer')]
+    else:
+        stats += [
+            {'label': S['stat_replies'], 'value': em['replied'], 'ref': 'emails:replied'},
+            {'label': S['stat_approved'], 'value': record['approvals']['approved'], 'ref': 'approvals:approved'},
+            {'label': S['stat_calls'], 'value': len(bookings), 'ref': 'bookings'},
+        ]
+        notes = [legal('rv_private_label'), legal('rv_disclaimer')]
+        if member_voice:
+            notes.append(legal('rv_member_voice_note'))
+        notes += [legal('rv_not_advice'), legal('rv_footer')]
+    end = scene('end', 'end', cfg, refs=[s['ref'] for s in stats], stats=stats, notes=notes)
     end['dur'] = float(cfg['rv_end_card_seconds'])
 
     # Length cap: drop the lowest-ranked agent lines first, keep at least one
@@ -341,23 +409,28 @@ def build(record: dict, world: dict, cfg: dict, legal, forbidden=(), voice_mode:
         'cycle_id': cyc['id'],
         'cycle_number': n,
         'voice_mode': voice_mode,
-        'photo': bool(member.get('photo')),
+        'photo': bool(member.get('photo')) and not share,
         'member': {'first_name': member['first_name'], 'initials': member['initials'],
-                   'avatar_path': member.get('avatar_path')},
+                   'avatar_path': None if share else member.get('avatar_path')},
         'scenes': scenes,
         'industry': top_industry,
         'trimmed_agent_lines': trimmed,
         'duration_s': round(total_s(), 2),
     }
+    # Only when not the default, so English private scripts keep their hashes.
+    if not english:
+        script['language'] = lang.get('code') or ''
+    if share:
+        script['cut'] = CUT_SHARE
 
     # Guards over every word that can reach the screen or a voice
-    words = []
+    words_ = []
     for s in scenes:
-        words += [s.get('text') or '', s.get('caption') or '', s.get('hud') or '', s.get('note') or '']
-        words += list(s.get('lines') or []) + list(s.get('notes') or [])
-        words += [x.get('label', '') for x in (s.get('stats') or [])]
-    words.append(top_industry)
-    blob = '\n'.join(w for w in words if w)
+        words_ += [s.get('text') or '', s.get('caption') or '', s.get('hud') or '', s.get('note') or '']
+        words_ += list(s.get('lines') or []) + list(s.get('notes') or [])
+        words_ += [x.get('label', '') for x in (s.get('stats') or [])]
+    words_.append(top_industry)
+    blob = '\n'.join(w for w in words_ if w)
     leaks = _leaks(blob, forbidden_low)
     if leaks:
         raise BuildError('pii', 'The script would show contact details (%d match%s).'

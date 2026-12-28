@@ -66,7 +66,8 @@ def ensure_script(sim, cycle, actor: str = ACTOR_SYSTEM):
     from app.services.run_video_data import collect, world_record
     from utils.id_gen import generate_pk
 
-    existing = (RunVideo.query.filter_by(cycle_id=cycle.id)
+    # The card's video: never the share cut, which is a separate public copy.
+    existing = (RunVideo.query.filter_by(cycle_id=cycle.id, cut=RunVideo.CUT_PRIVATE)
                 .order_by(RunVideo.created_at.desc()).first())
     if existing:
         return existing, None
@@ -75,15 +76,18 @@ def ensure_script(sim, cycle, actor: str = ACTOR_SYSTEM):
         return None, reason
 
     record, forbidden = collect(sim, cycle)
+    lang_code, pack = _language(sim.user_id)
     # With automatic videos on, the first script is always standard-voice (it may
     # render without a click); the member's own voice comes via Remake in my voice.
     voice_mode = (RunVideo.VOICE_MEMBER if record['member']['voice_on'] and not auto_on()
                   else RunVideo.VOICE_STANDARD)
     video = RunVideo(id=generate_pk(), simulation_id=sim.id, cycle_id=cycle.id, user_id=sim.user_id,
-                     status=None, voice_mode=voice_mode, photo_used=bool(record['member']['photo']))
+                     status=None, voice_mode=voice_mode, photo_used=bool(record['member']['photo']),
+                     language=lang_code)
     script, failure = None, None
     try:
-        script = build(record, world_record(sim), rvc.all_settings(), _legal, forbidden, voice_mode=voice_mode)
+        script = build(record, world_record(sim), rvc.all_settings(), _legal, forbidden, voice_mode=voice_mode,
+                       lang=pack)
     except BuildError as exc:
         failure = exc
     # Added only now, with its status set by transition(), so no autoflush
@@ -105,6 +109,14 @@ def ensure_script(sim, cycle, actor: str = ACTOR_SYSTEM):
                    {'hash': script['hash'], 'scenes': len(script['scenes'])})
     db.session.commit()
     return video, None
+
+
+def _language(user_id) -> tuple:
+    """(code, pack) of the member's video language (English: pack None)."""
+    from app.extensions import db
+    from app.models.user import User
+    from app.services.run_video_lang import user_language
+    return user_language(db.session.get(User, user_id) if user_id else None)
 
 
 def video_status(video) -> dict:
@@ -141,9 +153,12 @@ def video_status(video) -> dict:
         from app.services.run_video_voice import member_voice_ok
         owner = db.session.get(User, video.user_id)
         live = RunVideo.query.filter(RunVideo.cycle_id == video.cycle_id,
+                                     RunVideo.cut == RunVideo.CUT_PRIVATE,
                                      RunVideo.voice_mode == RunVideo.VOICE_MEMBER,
                                      RunVideo.status != RunVideo.STATUS_SUPERSEDED).first()
         out['can_member'] = bool(member_voice_ok(owner) and live is None)
+    if st == RunVideo.STATUS_READY and share_on():
+        out['share'] = share_info(video)
     return out
 
 
@@ -304,12 +319,14 @@ def use_member(sim, cycle, video, user, actor: str):
         raise RenderError('off', 'Run videos are switched off.')
     if not member_voice_ok(user):
         raise RenderError('member_voice', 'Your AI voice is not available. Use standard voices instead.')
-    mem = RunVideo.query.filter_by(cycle_id=cycle.id, voice_mode=RunVideo.VOICE_MEMBER).first()
+    mem = RunVideo.query.filter_by(cycle_id=cycle.id, voice_mode=RunVideo.VOICE_MEMBER,
+                                   cut=RunVideo.CUT_PRIVATE).first()
     if mem is None or mem.status == RunVideo.STATUS_SUPERSEDED:
         record, forbidden = collect(sim, cycle)
+        lang_code, pack = _language(sim.user_id)
         try:
             script = build(record, world_record(sim), rvc.all_settings(), _legal, forbidden,
-                           voice_mode=RunVideo.VOICE_MEMBER)
+                           voice_mode=RunVideo.VOICE_MEMBER, lang=pack)
         except BuildError as exc:
             raise RenderError(exc.code, 'A script in your voice could not be made (%s).' % exc.code)
         if mem is None:
@@ -317,6 +334,7 @@ def use_member(sim, cycle, video, user, actor: str):
                            status=None, voice_mode=RunVideo.VOICE_MEMBER)
             db.session.add(mem)
         mem.photo_used = bool(record['member']['photo'])
+        mem.language = lang_code
         mem.script_json = json.dumps(script, sort_keys=True)
         mem.script_hash = script['hash']
         mem.duration_s = script['duration_s']
@@ -459,17 +477,19 @@ def use_standard(sim, cycle, video, user, actor: str):
     from app.services.run_video_builder import BuildError, build
     from app.services.run_video_data import collect, world_record
     from utils.id_gen import generate_pk
-    std = RunVideo.query.filter_by(cycle_id=cycle.id, voice_mode=RunVideo.VOICE_STANDARD).first()
+    std = RunVideo.query.filter_by(cycle_id=cycle.id, voice_mode=RunVideo.VOICE_STANDARD,
+                                   cut=RunVideo.CUT_PRIVATE).first()
     if std is None:
         record, forbidden = collect(sim, cycle)
+        lang_code, pack = _language(sim.user_id)
         try:
             script = build(record, world_record(sim), rvc.all_settings(), _legal, forbidden,
-                           voice_mode=RunVideo.VOICE_STANDARD)
+                           voice_mode=RunVideo.VOICE_STANDARD, lang=pack)
         except BuildError as exc:
             raise RenderError(exc.code, 'A standard-voice script could not be made (%s).' % exc.code)
         std = RunVideo(id=generate_pk(), simulation_id=sim.id, cycle_id=cycle.id, user_id=sim.user_id, status=None,
                        voice_mode=RunVideo.VOICE_STANDARD, photo_used=bool(record['member']['photo']),
-                       script_json=json.dumps(script, sort_keys=True), script_hash=script['hash'],
+                       language=lang_code, script_json=json.dumps(script, sort_keys=True), script_hash=script['hash'],
                        duration_s=script['duration_s'])
         db.session.add(std)
         transition(std, RunVideo.STATUS_SCRIPTED, actor, 'scripted', {'hash': script['hash'], 'from': video.id})
@@ -483,6 +503,115 @@ def use_standard(sim, cycle, video, user, actor: str):
         _queue(std, user, actor)
     db.session.commit()
     return std
+
+
+# Share cut (Phase 4) ------------------------------------------------------------
+
+def share_on() -> bool:
+    from app.services import run_video_config as rvc
+    return bool(rvc.get('rv_enabled') and rvc.get('rv_share_enabled'))
+
+
+def share_row(cycle_id: str):
+    from app.models.run_video import RunVideo
+    return RunVideo.query.filter_by(cycle_id=cycle_id, cut=RunVideo.CUT_SHARE).first()
+
+
+def share_live(video, now=None) -> bool:
+    """A share row anyone with its link can watch right now."""
+    from app.models.run_video import RunVideo
+    now = now or datetime.utcnow()
+    return bool(video is not None and video.cut == RunVideo.CUT_SHARE and video.status == RunVideo.STATUS_READY
+                and video.video_path and video.share_token and video.share_revoked_at is None
+                and video.share_expires_at and video.share_expires_at > now and share_on())
+
+
+def share_url(video) -> str:
+    from flask import url_for
+    return url_for('run_videos.shared', token=video.share_token, _external=True)
+
+
+def share_info(video) -> dict:
+    """For a ready private video's card: the share explanation and the share
+    copy's state. Never exposes anything but the link and its expiry."""
+    from app.models.run_video import RunVideo
+    from app.services import run_video_config as rvc
+    days = int(rvc.get('rv_share_days'))
+    out = {'explain': _legal('rv_share_explain', days=days), 'days': days, 'state': 'none'}
+    sh = share_row(video.cycle_id)
+    if sh is None or sh.status == RunVideo.STATUS_SUPERSEDED:
+        return out
+    if share_live(sh):
+        out.update(state='live', url=share_url(sh), expires_at=sh.share_expires_at.strftime('%Y-%m-%d %H:%M UTC'))
+    elif sh.status in (RunVideo.STATUS_QUEUED, RunVideo.STATUS_RENDERING, RunVideo.STATUS_SCRIPTED):
+        out['state'] = 'preparing'
+    elif sh.status == RunVideo.STATUS_CAPPED:
+        out['state'] = 'capped'
+    elif sh.status == RunVideo.STATUS_FAILED:
+        out['state'] = 'failed'
+    return out                     # expired: 'none' (the member can share again)
+
+
+def share(sim, cycle, video, user, actor: str):
+    """The member clicked Share on a ready video: script the redacted cut
+    (standard voices, no photo, no reasoning, Layer 5, replies or bookings) and
+    queue it. The public link is minted when the render is ready. Sharing
+    again after a revoke or expiry makes a new copy with a new link."""
+    from app.extensions import db
+    from app.models.run_video import RunVideo
+    from app.services import run_video_config as rvc
+    from app.services.run_video_builder import BuildError, build
+    from app.services.run_video_data import collect, world_record
+    from utils.id_gen import generate_pk
+    if not share_on():
+        raise RenderError('share_off', 'Sharing is switched off.')
+    if video is None or video.cut != RunVideo.CUT_PRIVATE or video.status != RunVideo.STATUS_READY:
+        raise RenderError('state', 'Only a finished video can be shared.')
+    sh = share_row(cycle.id)
+    if sh is not None and (share_live(sh) or sh.status in (RunVideo.STATUS_QUEUED, RunVideo.STATUS_RENDERING)):
+        return sh
+    record, forbidden = collect(sim, cycle)
+    lang_code, pack = _language(sim.user_id)
+    try:
+        script = build(record, world_record(sim), rvc.all_settings(), _legal, forbidden,
+                       voice_mode=RunVideo.VOICE_STANDARD, lang=pack, cut=RunVideo.CUT_SHARE)
+    except BuildError as exc:
+        raise RenderError(exc.code, str(exc) if exc.code.startswith('share_') else
+                          'A shareable version could not be made (%s).' % exc.code)
+    if sh is None:
+        sh = RunVideo(id=generate_pk(), simulation_id=sim.id, cycle_id=cycle.id, user_id=sim.user_id, status=None,
+                      voice_mode=RunVideo.VOICE_STANDARD, cut=RunVideo.CUT_SHARE)
+        db.session.add(sh)
+    else:
+        _delete_files(sh)
+    sh.language = lang_code
+    sh.photo_used = False
+    sh.script_json = json.dumps(script, sort_keys=True)
+    sh.script_hash = script['hash']
+    sh.duration_s = script['duration_s']
+    sh.error, sh.attempts = None, 0
+    sh.share_token = sh.share_expires_at = sh.share_revoked_at = None
+    sh.ready_at = sh.expires_at = None
+    transition(sh, RunVideo.STATUS_SCRIPTED, actor, 'share_scripted', {'hash': script['hash'], 'from': video.id})
+    db.session.flush()
+    _queue(sh, user, actor)
+    db.session.commit()
+    return sh
+
+
+def unshare(cycle_id: str, actor: str) -> bool:
+    """Turn the share link off now: the file is deleted and the link 404s."""
+    from app.extensions import db
+    from app.models.run_video import RunVideo
+    sh = share_row(cycle_id)
+    if sh is None or sh.status == RunVideo.STATUS_SUPERSEDED:
+        return False
+    _delete_files(sh)
+    sh.share_revoked_at = datetime.utcnow()
+    sh.share_token = None
+    transition(sh, RunVideo.STATUS_SUPERSEDED, actor, 'share_revoked')
+    db.session.commit()
+    return True
 
 
 def rv_enabled() -> bool:
@@ -599,10 +728,10 @@ def timeline(script: dict, clips: list) -> dict:
 def timed(video, user) -> dict:
     """The clip-timed timeline of a video whose narration is all recorded."""
     from app.models.run_video import RunVideoClip
-    from app.services import run_video_config as rvc
+    from app.services.run_video_lang import voice_model_for
     from app.services.run_video_voice import assign_voices, lines
     script = video.script
-    model = rvc.get('rv_voice_model')
+    model = voice_model_for(getattr(video, 'language', None))
     clips = []
     for line in lines(script, assign_voices(script, user), model):
         q = RunVideoClip.query.filter_by(voice_id=line['voice_id'], text_hash=line['text_hash'])
@@ -659,6 +788,12 @@ def complete(video, mp4: bytes, thumb: bytes | None, duration_s: float, render_s
     now = datetime.utcnow()
     video.ready_at = now
     video.expires_at = now + timedelta(days=int(rvc.get('rv_retention_days')))
+    if video.cut == RunVideo.CUT_SHARE:
+        # The public link lives as long as the file: rv_share_days from now.
+        import secrets
+        video.share_token = secrets.token_urlsafe(24)
+        video.share_expires_at = video.expires_at = now + timedelta(days=int(rvc.get('rv_share_days')))
+        video.share_revoked_at = None
     video.error = None
     transition(video, RunVideo.STATUS_READY, actor, 'ready',
                {'duration_s': video.duration_s, 'render_seconds': video.render_seconds})
@@ -683,9 +818,14 @@ def notify_ready(video) -> None:
         from app.services.notification_service import send_notification
         cyc = db.session.get(Layer6Cycle, video.cycle_id)
         n = (video.script or {}).get('cycle_number') or (cyc.cycle_number if cyc else '')
-        send_notification(video.user_id, 'run_video_ready', _legal('rv_ready_title', n=n),
-                          _legal('rv_ready_notice', n=n), cta_url=cycle_link(video), cta_label='Watch it',
-                          simulation_id=video.simulation_id)
+        if video.cut == 'share':
+            title = _legal('rv_share_ready_title', n=n)
+            body = _legal('rv_share_ready_notice', n=n, days=int(rvc.get('rv_share_days')))
+            label = 'Get the link'
+        else:
+            title, body, label = _legal('rv_ready_title', n=n), _legal('rv_ready_notice', n=n), 'Watch it'
+        send_notification(video.user_id, 'run_video_ready', title, body, cta_url=cycle_link(video),
+                          cta_label=label, simulation_id=video.simulation_id)
     except Exception:
         logger.warning('run video ready notice failed for %s', video.id, exc_info=True)
 

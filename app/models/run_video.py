@@ -1,6 +1,7 @@
 """Run Videos, "Your Cycle, Replayed" (SIM-PRD-RUNVIDEO-001; sql/096).
 
-One row per (cycle, voice mode). Every status change writes a RunVideoEvent
+One row per (cycle, voice mode, cut): the private video, and optionally a
+redacted share cut (sql/097). Every status change writes a RunVideoEvent
 (run_video_service.transition). Clips are cached narration lines, keyed by
 voice id and text hash; a member voice's clips belong to that member only.
 """
@@ -15,7 +16,11 @@ from utils.id_gen import generate_pk
 
 class RunVideo(db.Model):
     __tablename__ = 'run_videos'
-    __table_args__ = (db.UniqueConstraint('cycle_id', 'voice_mode', name='uq_run_videos_cycle_voice'),)
+    # sql/097: a cycle can have a shareable cut beside its private video
+    __table_args__ = (db.UniqueConstraint('cycle_id', 'voice_mode', 'cut', name='uq_run_videos_cycle_voice_cut'),)
+
+    CUT_PRIVATE = 'private'
+    CUT_SHARE = 'share'
 
     STATUS_QUIET = 'quiet'
     STATUS_QUIET_RECAP = 'quiet_recap'
@@ -57,6 +62,12 @@ class RunVideo(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     ready_at = db.Column(db.DateTime, nullable=True)
     expires_at = db.Column(db.DateTime, nullable=True)
+    # Phase 4 (sql/097)
+    cut = db.Column(db.String(10), nullable=False, default=CUT_PRIVATE)
+    language = db.Column(db.String(10), nullable=False, default='en')
+    share_token = db.Column(db.String(64), nullable=True, unique=True)
+    share_expires_at = db.Column(db.DateTime, nullable=True)
+    share_revoked_at = db.Column(db.DateTime, nullable=True)
 
     @property
     def script(self):

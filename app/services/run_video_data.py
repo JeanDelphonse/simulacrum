@@ -50,10 +50,32 @@ def _initials(user, profile) -> str:
     return parts[0][0].upper() if parts else '?'
 
 
+PHOTO_CHOICES = ('profile', 'bio', 'initials')
+
+
+def bio_photo(user_id) -> str | None:
+    """The photo on the member's bio page (its hero image), if they set one."""
+    from app.models.bio_page import BioPage
+    bp = BioPage.query.filter_by(user_id=user_id).first() if user_id else None
+    path = ((bp.sections.get('hero') or {}).get('hero_image_url') or '').strip() if bp else ''
+    return path or None
+
+
+def member_photo(user, profile) -> str | None:
+    """The photo the member chose for their videos (Settings > Video Overviews):
+    their profile photo (default), their bio page photo, or none (initials)."""
+    choice = (getattr(user, 'run_video_photo', None) or 'profile') if user is not None else 'profile'
+    if choice == 'initials':
+        return None
+    if choice == 'bio':
+        return bio_photo(getattr(user, 'id', None)) or (getattr(profile, 'avatar_path', None) or '').strip() or None
+    return (getattr(profile, 'avatar_path', None) or '').strip() or None
+
+
 def member_record(user, profile) -> dict:
     voice_on = bool(user is not None and user.elevenlabs_voice_id and user.voice_consent_accepted_at
                     and getattr(user, 'run_video_voice_opt_in_at', None))
-    avatar = (getattr(profile, 'avatar_path', None) or '').strip() or None
+    avatar = member_photo(user, profile)
     return {
         'first_name': _first_name(user, profile),
         'initials': _initials(user, profile),

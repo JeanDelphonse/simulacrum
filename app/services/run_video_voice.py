@@ -122,8 +122,9 @@ def synthesize(video, user, limit: int) -> dict:
     from app.services import run_video_config as rvc
     from utils.id_gen import generate_pk
 
+    from app.services.run_video_lang import voice_model_for
     script = video.script
-    model = rvc.get('rv_voice_model')
+    model = voice_model_for(getattr(video, 'language', None))
     voices = assign_voices(script, user)
     todo = lines(script, voices, model)
     ready, pending, made = [], 0, 0

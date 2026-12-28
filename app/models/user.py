@@ -44,6 +44,8 @@ class User(UserMixin, db.Model):
     voice_training_paid_at    = db.Column(db.DateTime,    nullable=True)
     # Run Videos (sql/096): member turned on "Use my voice in cycle videos"
     run_video_voice_opt_in_at = db.Column(db.DateTime,    nullable=True)
+    run_video_photo           = db.Column(db.String(10),  nullable=True)   # sql/097: profile | bio | initials
+    run_video_language        = db.Column(db.String(10),  nullable=True)   # sql/097: NULL = English
     # CAN-SPAM: the sender's physical postal address, shown in every commercial
     # email footer; campaigns are blocked until it is set (COMPLIANCE_PLAN C1).
     postal_address_enc        = db.Column(db.Text,        nullable=True)

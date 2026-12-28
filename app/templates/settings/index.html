@@ -2090,6 +2090,46 @@
       <div class="settings-section-title" style="border:none;padding:0;margin-bottom:.5rem">Video Overviews</div>
       <p class="settings-hint" style="margin-bottom:1.5rem">Manage your simulation overview videos. Toggle which ones appear on your bio page.</p>
 
+      {% if rv_member %}
+      <div id="rvMember" style="background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:12px;padding:1.1rem 1.25rem;max-width:640px;margin-bottom:1.5rem">
+        <div style="font-weight:600;color:#0D1B3E;margin-bottom:.25rem">Cycle videos</div>
+        <p class="settings-hint" style="margin:0 0 .8rem">For the videos of your simulation cycles. Changes apply to videos made from now on.</p>
+        <fieldset style="border:none;padding:0;margin:0 0 .8rem">
+          <legend style="font-size:.85rem;font-weight:600;margin-bottom:.35rem">Photo in your videos</legend>
+          {% for val, label in [('profile', 'My profile photo'), ('bio', 'My bio page photo'), ('initials', 'Just my initials')] %}
+          <label style="display:inline-flex;align-items:center;gap:.35rem;margin-right:1rem;font-size:.85rem">
+            <input type="radio" name="rvPhoto" value="{{ val }}" {% if rv_member.photo == val %}checked{% endif %}> {{ label }}
+          </label>
+          {% endfor %}
+          {% if not rv_member.has_bio_photo %}<div class="settings-hint" style="font-size:.78rem;margin-top:.3rem">Your bio page has no photo yet, so "bio page photo" uses your profile photo.</div>{% endif %}
+          <div class="settings-hint" style="font-size:.78rem;margin-top:.3rem">Always a still photo in a circle. Shared videos never show a photo.</div>
+        </fieldset>
+        <label style="font-size:.85rem;font-weight:600;display:block;margin-bottom:.35rem" for="rvLang">Video language</label>
+        <select id="rvLang" style="font:inherit;font-size:.85rem;padding:.3rem .5rem;border-radius:6px">
+          {% for code, name in rv_member.languages %}<option value="{{ code }}" {% if rv_member.language == code %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+        {% if rv_member.languages|length == 1 %}<span class="settings-hint" style="font-size:.78rem;margin-left:.5rem">More languages appear here once they're ready.</span>{% endif %}
+        <span id="rvMemberMsg" class="settings-hint" style="font-size:.78rem;margin-left:.5rem" aria-live="polite"></span>
+      </div>
+      <script>
+      (function () {
+        var box = document.getElementById('rvMember'), msg = document.getElementById('rvMemberMsg');
+        function save(body) {
+          msg.textContent = 'Saving…';
+          fetch('/api/run-videos/member-settings', { method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+            .then(function (res) { msg.textContent = res.ok ? 'Saved' : (res.d.error || 'Could not save'); })
+            .catch(function () { msg.textContent = 'Could not save'; });
+        }
+        box.querySelectorAll('input[name=rvPhoto]').forEach(function (r) {
+          r.addEventListener('change', function () { if (r.checked) save({ photo: r.value }); });
+        });
+        document.getElementById('rvLang').addEventListener('change', function (e) { save({ language: e.target.value }); });
+      })();
+      </script>
+      {% endif %}
+
       {% if not video_data %}
       <div style="background:#f9fafb;border:1px solid rgba(0,0,0,.08);border-radius:12px;padding:2.5rem;text-align:center;max-width:480px">
         <div style="font-size:2rem;margin-bottom:.75rem">🎬</div>

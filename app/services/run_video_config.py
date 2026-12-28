@@ -61,7 +61,7 @@ DEFAULT_TEMPLATES = {
 }
 
 # key -> (type, default, extra, label, help). Types: bool, int, float, choice,
-# str, json_list, json_templates, datetime.
+# str, json_list, json_templates, json_packs, datetime.
 _SPEC = {
     # On / off and modes
     'rv_enabled': ('bool', False, None, 'Run videos on',
@@ -79,6 +79,16 @@ _SPEC = {
     'rv_auto_lookback_days': ('int', 3, (1, 60), 'Look back (days)',
                               'Automatic videos are made only for cycles that finished within this many days (and '
                               'after "Turned on at").'),
+    'rv_share_enabled': ('bool', False, None, 'Members can share a cut',
+                         'A "Share" button on a ready video makes a shorter public cut: standard voices only, no '
+                         'reasoning, replies, bookings, Layer 5 or photo. Anyone with its link can watch it until it '
+                         'expires or the member turns it off. Wording is DRAFT for counsel (S1-S3).'),
+    'rv_share_days': ('int', 7, (1, 90), 'Share links last (days)',
+                      'A shared cut\'s public link stops working after this; the member can share again.'),
+    'rv_language_packs': ('json_packs', {}, None, 'Language packs',
+                          'JSON object of language code: pack. Download the English pack, translate every text value '
+                          '(keep each {placeholder}), and paste it here under its code, e.g. {"es": {...}}. A '
+                          'language is offered to members only when its pack is complete.'),
     'rv_notify_ready': ('bool', True, None, 'Tell members when a video is ready',
                         'In-app notification, and email if their notification preferences allow it.'),
     'rv_plan_inclusion': ('choice', 'free', PLAN_INCLUSION, 'Plan inclusion',
@@ -248,6 +258,12 @@ def _validate(key: str, value):
         if not isinstance(data, dict):
             raise RunVideoConfigError('%s must be a JSON object.' % label)
         return _merge_templates(data)
+    if kind == 'json_packs':
+        from app.services.run_video_lang import PackError, validate_packs
+        try:
+            return validate_packs(data)
+        except PackError as exc:
+            raise RunVideoConfigError(str(exc))
     raise RunVideoConfigError('Unsupported setting type for %s.' % key)
 
 
@@ -294,7 +310,7 @@ def rows() -> list:
         out.append({'key': key, 'type': kind, 'value': value, 'default': default, 'label': label,
                     'help': help_text, 'choices': list(extra) if kind == 'choice' else None,
                     'range': list(extra) if kind in ('int', 'float') else None,
-                    'json': json.dumps(value, indent=2) if kind.startswith('json') else None})
+                    'json': json.dumps(value, indent=2, ensure_ascii=False) if kind.startswith('json') else None})
     return out
 
 

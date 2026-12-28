@@ -979,10 +979,22 @@ def settings_videos():
             'created_at':      v.created_at.strftime('%b %-d, %Y') if v.created_at else '',
         })
 
+    rv_member = None
+    if _run_videos_on():
+        from app.services.run_video_data import bio_photo
+        from app.services.run_video_lang import choices
+        rv_member = {
+            'photo': current_user.run_video_photo or 'profile',
+            'language': current_user.run_video_language or 'en',
+            'languages': choices(),
+            'has_bio_photo': bool(bio_photo(current_user.id)),
+        }
+
     return render_template(
         'settings/index.html',
         active_tab='videos',
         video_data=video_data,
+        rv_member=rv_member,
     )
 
 

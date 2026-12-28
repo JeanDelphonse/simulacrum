@@ -321,6 +321,22 @@ DEFAULTS = {
         'Run videos: quiet-cycle recap note (Q3)',
         'A quieter cycle, so no video was made automatically. The storyboard shows what happened, and you can '
         'still make a video.'),
+    'rv_share_intro': (
+        'Run videos: share cut, opening line (S1)',
+        "Here's one cycle of {first_name}'s SimiSI agents at work."),
+    'rv_share_note': (
+        'Run videos: share cut, end card and share page (S2)',
+        'Shared by {first_name}. One cycle of a SimiSI simulation: what the agents did, not results or promises. '
+        'No contact is ever shown. Voices are AI-generated. Not financial, legal or tax advice.'),
+    'rv_share_explain': (
+        'Run videos: share cut, what the member is told before sharing (S3)',
+        'Anyone with the link can watch a shorter version of this video, without the reasoning, replies, '
+        'bookings, Layer 5 planning, your photo or your AI voice. The link works for {days} days, and you can turn '
+        'it off at any time.'),
+    'rv_share_ready_title': ('Run videos: share link ready, notice title (S4)', 'Your share link for cycle {n} is ready'),
+    'rv_share_ready_notice': (
+        'Run videos: share link ready, notice text (S5)',
+        'Copy it from the cycle card. It works for {days} days, and you can turn it off there at any time.'),
     'rv_member_intro': ('Run videos: member line, intro (M1)', "Here's what my agents did in cycle {n}."),
     'rv_member_back': ('Run videos: member line, what came back (M3)', '{replies} replies came back{booking_clause}.'),
 }

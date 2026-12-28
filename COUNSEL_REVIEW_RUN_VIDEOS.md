@@ -41,6 +41,20 @@ editable in Admin → Legal text. Editing a string puts it back to draft until c
 
    Confirm this matches the VOICE-001 deletion promise ("deletion right"). **Note:** the current voice consent text on /settings/voice says the voice is "used only for my simulation videos". Confirm that covers cycle videos, or provide new consent wording (**V1**).
 
+9. **Shared cut (Phase 4, off until Admin turns on `rv_share_enabled`).** A member can click Share on a finished video. SimiSI then makes a separate, shorter copy that anyone with its link can watch, without signing in. The shared copy:
+   - uses standard AI voices only, never the member's own AI voice;
+   - shows the member's first name only, and no photo (initials circle);
+   - leaves out the orchestrator's reasoning, Layer 5 agents, replies, bookings, approvals, items waiting and the suggestion;
+   - shows only three counts: agents dispatched, contacts added, emails sent;
+   - ends with **S2** and the footer **E4**.
+
+   The link expires after `{days}` days (Admin setting `rv_share_days`, default 7). The member can turn it off at any time, which deletes the file. The page is marked noindex. The member is told what is shared before clicking (**S3**). Confirm:
+   - that the three counts are fine to show publicly without the estimate label;
+   - that **S1–S5** are acceptable;
+   - whether sharing needs its own consent step beyond **S3**.
+10. **Other languages (Phase 4).** No language other than English is offered until an admin pastes a complete language pack: every template, every counsel string in this file, and every fixed word. Packs come from a human translator, never machine translation. Each pack must keep every `{placeholder}` and pass the banned-phrase check. In another language, the orchestrator's reasoning (English free text) is replaced by the pack's fixed fallback line. Confirm that translated counsel strings need counsel sign-off per language before the pack is pasted.
+11. **Photo choice (Phase 4).** Members choose the still in their private videos: profile photo (default), bio page photo, or initials. It is still a circle crop, never animated. Shared copies never show a photo.
+
 ## 2. Strings (DRAFT)
 
 ### End card and disclaimer
@@ -68,6 +82,12 @@ editable in Admin → Legal text. Editing a string puts it back to draft until c
 - **Q1 Quiet cycle card:** [`rv_quiet_cycle`] "Quiet cycle: no agents were dispatched, so there is no video this time."
 - **Q2 Video ready notification:** [`rv_ready_title`] "Your cycle {n} video is ready" / [`rv_ready_notice`] "Your cycle {n} video is ready to watch on the cycle card. It's private to you." (in-app, and by email when the member's notification preferences allow; the email links to the cycle, never to the video file)
 - **Q3 Quiet-cycle recap:** [`rv_quiet_recap`] "A quieter cycle, so no video was made automatically. The storyboard shows what happened, and you can still make a video."
+
+### Shared cut (Phase 4)
+- **S1 Opening line, orchestrator voice:** [`rv_share_intro`] "Here's one cycle of {first_name}'s SimiSI agents at work."
+- **S2 End card and share page:** [`rv_share_note`] "Shared by {first_name}. One cycle of a SimiSI simulation: what the agents did, not results or promises. No contact is ever shown. Voices are AI-generated. Not financial, legal or tax advice."
+- **S3 Shown to the member before sharing:** [`rv_share_explain`] "Anyone with the link can watch a shorter version of this video, without the reasoning, replies, bookings, Layer 5 planning, your photo or your AI voice. The link works for {days} days, and you can turn it off at any time."
+- **S4 / S5 Link-ready notice:** [`rv_share_ready_title`] "Your share link for cycle {n} is ready" / [`rv_share_ready_notice`] "Copy it from the cycle card. It works for {days} days, and you can turn it off there at any time."
 
 ### Fixed member lines (member voice only; filled from records)
 - **M1:** [`rv_member_intro`] "Here's what my agents did in cycle {n}."

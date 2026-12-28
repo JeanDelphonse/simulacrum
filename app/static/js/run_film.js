@@ -20,12 +20,21 @@
   function ease(x) { x = clamp(x); return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
   function fade(lt, dur, f) { f = f || 0.35; return clamp(Math.min(lt / f, (dur - lt) / f)); }
 
+  // Fixed words in the video's language (Admin language packs; English default).
+  var U = D.ui || {};
+  function ui(key, fallback, vals) {
+    var t = U[key] || fallback;
+    return t.replace(/\{(\w+)\}/g, function (m, k) { return vals && vals[k] != null ? vals[k] : ''; });
+  }
+
   // ---- static board ---------------------------------------------------------
   $('hdr').textContent = D.header;
   $('foot').textContent = D.footer || '';
   $('mname').textContent = D.member.first_name || '';
   $('av').innerHTML = D.member.photo ? '<img alt="" src="' + D.member.photo + '">' : esc(D.member.initials);
-  $('crowdl').textContent = D.industry ? D.industry.charAt(0).toUpperCase() + D.industry.slice(1) + ' prospects' : 'Prospects';
+  $('crowdl').textContent = D.industry
+    ? ui('ui_prospects', '{industry} prospects', { industry: D.industry.charAt(0).toUpperCase() + D.industry.slice(1) })
+    : ui('ui_prospects_any', 'Prospects');
   var crowdPos = [[20, 10], [70, 0], [120, 14], [170, 4], [45, 60], [95, 52], [145, 64], [195, 56]];
   $('crowd').innerHTML = crowdPos.map(function (p) { return '<i style="left:' + p[0] + 'px;top:' + p[1] + 'px"></i>'; }).join('');
   var mascot = document.getElementById('mascot').innerHTML;
@@ -43,7 +52,7 @@
   // Agent grid x 280..853, clear of the approval gate at x 905 (its badge starts at 873).
   var GX = 280, GS = 145;
   var ORCH = { x: 482, y: 82, w: 170, h: 104 };
-  html += '<div class="tile orch" id="t_orch" style="left:' + ORCH.x + 'px;top:' + ORCH.y + 'px">' + mascot + '<div class="tl">Orchestrator</div></div>';
+  html += '<div class="tile orch" id="t_orch" style="left:' + ORCH.x + 'px;top:' + ORCH.y + 'px">' + mascot + '<div class="tl">' + esc(ui('ui_orchestrator', 'Orchestrator')) + '</div></div>';
   shown.forEach(function (a, i) {
     var col = i % 4, row = Math.floor(i / 4);
     var x = GX + col * GS, y = 232 + row * 140;
@@ -59,7 +68,7 @@
   var sug = scenes.filter(function (s) { return s.id === 'suggest'; })[0];
   if (sug) {
     html += '<div class="tile next" id="t_next" style="left:672px;top:82px;width:138px;height:104px">' +
-      '<div class="tl" style="margin-top:18px;color:#e2c27a;font-weight:700">Next: ' + esc(sug.label || '') + '</div></div>';
+      '<div class="tl" style="margin-top:18px;color:#e2c27a;font-weight:700">' + esc(ui('ui_next', 'Next: {label}', { label: sug.label || '' })) + '</div></div>';
   }
   $('tiles').innerHTML = html;
   var tileEls = {};
@@ -98,19 +107,19 @@
         flight('p mail', from, P.gate, a + 0.3, a + 1.1, 3);
         flight('p mail', P.gate, P.crowd, a + 1.1, a + 2.0, 3);
       } else if (s.line_kind === 'review' || s.line_kind === 'escalated') {
-        flight('p tok', from, P.member, a + 0.5, a + 1.9, 1, 'Review');
+        flight('p tok', from, P.member, a + 0.5, a + 1.9, 1, ui('tok_review', 'Review'));
       }
     } else if (s.kind === 'results') {
       flight('p sig', P.crowd, P.gate, a + 0.2, a + 1.2, 3);
     } else if (s.kind === 'booking' || (s.id === 'back' && /book/i.test(s.text || ''))) {
-      flight('p tok', P.crowd, P.cal, a + 0.3, a + 1.6, 1, 'Call');
+      flight('p tok', P.crowd, P.cal, a + 0.3, a + 1.6, 1, ui('tok_call', 'Call'));
       calAt = a + 1.6;
       var m = (s.text || '').match(/for ([A-Z][a-z]{2} \d{1,2})/);
       calWhen = m ? m[1] : '';
     } else if (s.kind === 'waiting') {
-      flight('p tok', P.orch, P.member, a + 0.3, a + 1.6, 1, 'Waiting');
+      flight('p tok', P.orch, P.member, a + 0.3, a + 1.6, 1, ui('tok_waiting', 'Waiting'));
     } else if (s.kind === 'suggest' || s.id === 'suggest') {
-      flight('p tok', P.orch, [814, 134], a + 0.4, a + 1.5, 1, 'Next');
+      flight('p tok', P.orch, [814, 134], a + 0.4, a + 1.5, 1, ui('tok_next', 'Next'));
     }
   });
   $('parts').innerHTML = parts.map(function (p, i) {
@@ -186,7 +195,7 @@
     crmSteps.forEach(function (c) { crm += Math.round(c.n * ease((t - c.t0) / (c.t1 - c.t0))); });
     $('crmv').textContent = String(crm);
     $('calv').textContent = calAt !== null && t >= calAt ? '1' : '–';
-    $('cals').textContent = calAt !== null && t >= calAt ? ('call booked' + (calWhen ? ' · ' + calWhen : '')) : 'no calls yet';
+    $('cals').textContent = calAt !== null && t >= calAt ? (ui('ui_call_booked', 'call booked') + (calWhen ? ' · ' + calWhen : '')) : ui('ui_no_calls', 'no calls yet');
 
     // HUD, note, captions
     var hud = s.kind !== 'title' && s.kind !== 'end' ? (s.hud || '') : '';
@@ -202,8 +211,8 @@
 
   // speaker labels for the caption bar
   scenes.forEach(function (s) {
-    if (s.speaker === 'orchestrator') s.speaker_label = 'Orchestrator';
-    else if (s.speaker === 'member') s.speaker_label = (D.member.first_name || 'You') + ' · AI voice';
+    if (s.speaker === 'orchestrator') s.speaker_label = ui('ui_orchestrator', 'Orchestrator');
+    else if (s.speaker === 'member') s.speaker_label = ui('ui_ai_voice', '{first_name} · AI voice', { first_name: D.member.first_name || ui('ui_you', 'You') });
     else if (s.speaker && s.speaker.indexOf('agent:') === 0) s.speaker_label = s.label || '';
   });
 

@@ -78,6 +78,8 @@
       var b = e.target.closest('button');
       if (!b || !self.host.contains(b)) return;
       e.stopPropagation();
+      if (b.dataset.copy) { self.copy(b.dataset.copy, b); return; }
+      if (b.dataset.v === 'unshare' && !window.confirm('Turn this link off? Anyone who has it will no longer be able to watch.')) return;
       if (b.dataset.v) { self.act(b.dataset.v, b); return; }
       if (b.dataset.i != null) { self.stop(); self.go(+b.dataset.i); }
       else if (b.dataset.a === 'prev') { self.stop(); self.go(self.i - 1); }
@@ -105,6 +107,7 @@
         '<div class="rsb-vnote">Private to you. This link works for ' + esc(v.link_minutes) + ' minutes; reopen the cycle for a new one.' +
         (v.member_voice_note ? ' ' + esc(v.member_voice_note) : '') + '</div>';
       if (v.can_member) h += '<button type="button" class="rsb-b" data-v="member">Remake in my voice</button>';
+      if (v.share) h += this.shareHtml(v.share);
     } else if (v.status === 'awaiting_review' && v.review) {
       h += '<div class="rsb-review"><div class="rsb-vnote">' + esc(v.review.note) + '</div><ul>' +
         (v.review.lines || []).map(function (l) { return '<li>“' + esc(l) + '”</li>'; }).join('') + '</ul>' +
@@ -125,9 +128,34 @@
     el.innerHTML = h;
     var self = this;
     clearTimeout(this.pollT);
-    if ((v.status === 'queued' || v.status === 'rendering') && this.poll < 40) {
+    var sharing = v.share && v.share.state === 'preparing';
+    if ((v.status === 'queued' || v.status === 'rendering' || sharing) && this.poll < 40) {
       this.pollT = setTimeout(function () { self.poll++; self.refresh(); }, 30000);
     }
+  };
+  // Share cut: a shorter public copy, made only when the member asks.
+  Player.prototype.shareHtml = function (sh) {
+    var h = '<div class="rsb-share">';
+    if (sh.state === 'live') {
+      h += '<div class="rsb-vnote">Anyone with this link can watch the shared version until ' + esc(sh.expires_at) + '.</div>' +
+        '<input class="rsb-link" type="text" readonly value="' + esc(sh.url) + '" aria-label="Share link"> ' +
+        '<button type="button" class="rsb-b rsb-go" data-copy="' + esc(sh.url) + '">Copy link</button> ' +
+        '<button type="button" class="rsb-b" data-v="unshare">Turn link off</button>';
+    } else if (sh.state === 'preparing') {
+      h += '<div class="rsb-vnote">Making the shareable version. It takes a few minutes; the link appears here.</div>' +
+        '<button type="button" class="rsb-b" data-v="unshare">Cancel</button>';
+    } else {
+      if (sh.state === 'capped') h += '<div class="rsb-vnote">The shareable version is waiting: the monthly video limit was reached.</div>';
+      if (sh.state === 'failed') h += '<div class="rsb-vnote">The shareable version could not be made. You can try again.</div>';
+      h += '<div class="rsb-vnote">' + esc(sh.explain) + '</div>' +
+        '<button type="button" class="rsb-b" data-v="share">Share</button>';
+    }
+    return h + '</div>';
+  };
+  Player.prototype.copy = function (text, btn) {
+    var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy link'; }, 2000); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () {});
+    else { var i = this.host.querySelector('.rsb-link'); if (i) { i.select(); document.execCommand('copy'); done(); } }
   };
   Player.prototype.refresh = function () {
     var self = this;

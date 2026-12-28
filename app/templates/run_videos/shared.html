@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="{{ page.lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>{{ page.cycle }} · SimiSI</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/system.css') }}?v=20261214c">
+  <style>
+    body { margin: 0; background: #0b1630; color: #e2e8f0; font-family: Archivo, system-ui, sans-serif; }
+    .rvs { max-width: 960px; margin: 0 auto; padding: 28px 18px 40px; }
+    .rvs-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .rvs-top a { color: #e2c27a; text-decoration: none; font-weight: 700; }
+    .rvs h1 { font-size: 18px; font-weight: 600; margin: 0; color: #cbd5e1; }
+    .rvs video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; display: block; }
+    .rvs-note { margin-top: 14px; font-size: 13px; line-height: 1.5; color: #94a3b8; }
+    .rvs-cta { margin-top: 18px; font-size: 14px; }
+    .rvs-cta a { color: #e2c27a; }
+  </style>
+</head>
+<body>
+  <main class="rvs">
+    <div class="rvs-top">
+      <a href="/">SimiSI</a>
+      <h1>{{ page.title }}</h1>
+    </div>
+    <video controls playsinline preload="metadata" controlsList="nodownload" src="{{ page.video_url }}"
+           {% if page.thumb_url %}poster="{{ page.thumb_url }}"{% endif %}></video>
+    <p class="rvs-note">{{ page.note }}</p>
+    <p class="rvs-cta"><a href="/">What is SimiSI?</a></p>
+  </main>
+</body>
+</html>

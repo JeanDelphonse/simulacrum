@@ -236,7 +236,27 @@ ready ── voice deleted / re-render ────────────▶ s
 > - Count words: "1 new contacts" / "One replies" now read in the singular in every scene.
 > - Tests: `test_run_videos_auto.py` (36 checks).
 
-**Phase 4 (separate approval):** redacted share cut, optional bio photo, languages, World replay mode.
+**Phase 4: redacted share cut, photo choice, languages** (World replay mode deferred)
+
+> **Built (Dec 28, 2026)**. Needs `sql/097_run_videos_phase4.sql` **before** the code deploys (the User model reads the new
+> columns). What shipped:
+> - **Share cut** (off until `rv_share_enabled`): Share on a ready video makes a separate `cut='share'` row (unique key is
+>   now cycle + voice + cut), built by `build(..., cut='share')`: standard voices, first name only, no photo, S1 instead of
+>   the reasoning, no Layer 5 agents, no reply clause, no gate/results/booking/waiting/suggest scenes, three stats, S2 + E4.
+>   It renders through the normal queue and counts toward the caps. At ready it gets `share_token`
+>   (`secrets.token_urlsafe`), and link + file expire after `rv_share_days`. Public page `/s/<token>` and
+>   `/s/<token>/file` (range requests, noindex, no-store, no-referrer) 404 when revoked, expired, not ready or sharing is
+>   off. "Turn link off" deletes the file (status superseded, event `share_revoked`); sharing again mints a new link. The
+>   share copy never becomes the card's video (every card lookup filters `cut='private'`).
+> - **Photo choice**: Settings > Video Overviews > Cycle videos: profile photo (default), bio page photo
+>   (`hero_image_url`, falls back to the profile photo), or initials. Stored on `users.run_video_photo`.
+> - **Language packs** (`rv_language_packs`, `run_video_lang.py`): a complete pack per language (templates, every counsel
+>   string, every fixed word of the builder and film page, 12 month names, optional agent names and voice model), pasted in
+>   Admin. Validation: same placeholders as English, banned-phrase check. Members see a language only once its pack is
+>   saved; their choice is `users.run_video_language`. Non-English scripts use digits for counts and the pack's fallback
+>   line instead of the English reasoning. English scripts are byte-identical to Phase 3 (hashes unchanged). Admin can
+>   download the English text as a pack template.
+> - Tests: `test_run_videos_share.py` (82 checks).
 
 ---
 

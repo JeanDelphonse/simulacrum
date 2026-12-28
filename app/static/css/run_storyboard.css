@@ -55,3 +55,6 @@
 .rsb-go { background: #0D1B3E; color: #fff; border-color: #0D1B3E; }
 .rsb-go:hover { background: #1b2c57; }
 .rsb-review ul { margin: .3rem 0 .6rem 1.1rem; padding: 0; font-size: .82rem; color: #0D1B3E; line-height: 1.5; }
+.rsb-share { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid rgba(148,163,184,.25); }
+.rsb-link { font: inherit; font-size: .78rem; width: min(100%, 26rem); padding: .3rem .5rem; border-radius: 6px;
+  border: 1px solid rgba(148,163,184,.4); background: transparent; color: inherit; }

@@ -75,7 +75,7 @@
   <h2 class="rv-h2">Settings</h2>
   <form id="rvSettings">
     {% for s in settings %}
-    <div class="rv-set{{ ' wide' if s.json and s.type == 'json_templates' }}">
+    <div class="rv-set{{ ' wide' if s.json and s.type in ('json_templates', 'json_packs') }}">
       <div>
         <div class="k">{{ s.label }}<code>{{ s.key }}</code></div>
         {% if s.help %}<div class="h">{{ s.help }}</div>{% endif %}
@@ -89,6 +89,7 @@
         <input type="number" name="{{ s.key }}" value="{{ s.value }}" min="{{ s.range[0] }}" max="{{ s.range[1] }}" step="{{ '1' if s.type == 'int' else 'any' }}">
         {% elif s.json %}
         <textarea name="{{ s.key }}" data-json="1" spellcheck="false">{{ s.json }}</textarea>
+        {% if s.type == 'json_packs' %}<div class="h" style="margin-top:.35rem"><a href="/api/admin/run-videos/language-pack-template">Download the English text as a pack</a> for a translator. Replace "xx" with the language code (for example "es" or "pt-BR"), translate every line, keep each {placeholder} as it is, then paste it here. A language is offered to members only once its pack is complete.</div>{% endif %}
         {% else %}
         <input type="text" name="{{ s.key }}" value="{{ s.value }}">
         {% endif %}

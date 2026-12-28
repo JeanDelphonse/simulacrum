@@ -5,7 +5,7 @@
    people; the member appears as a still photo or initials, never animated. #}
 {% from 'partials/_mascot_svg.html' import mascot_svg %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ film.lang or 'en' }}">
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
@@ -80,18 +80,18 @@ body { font-family: Inter, "DejaVu Sans", "Segoe UI", Arial, sans-serif; color: 
 <body>
 <div id="stage">
   <div class="hdr" id="hdr"></div>
-  <div class="zone" style="left:72px;top:150px">You</div>
-  <div class="zone" style="left:507px;top:66px">Your agents</div>
-  <div class="zone" style="left:1060px;top:108px">The world</div>
+  <div class="zone" style="left:72px;top:150px">{{ film.ui.ui_you }}</div>
+  <div class="zone" style="left:507px;top:66px">{{ film.ui.ui_agents }}</div>
+  <div class="zone" style="left:1060px;top:108px">{{ film.ui.ui_world }}</div>
   <div class="member"><div style="position:relative"><div class="av" id="av"></div><div class="ring" id="ring"></div></div>
-    <div class="mname" id="mname"></div><div class="mrole">Reviews and approves</div></div>
+    <div class="mname" id="mname"></div><div class="mrole">{{ film.ui.ui_reviews }}</div></div>
   <svg id="lines" width="1280" height="720"></svg>
-  <div class="gate" id="gate"></div><div class="gate-c" id="gatec">✓</div><div class="gate-l">Your approval</div>
+  <div class="gate" id="gate"></div><div class="gate-c" id="gatec">✓</div><div class="gate-l">{{ film.ui.ui_approval }}</div>
   <div id="tiles"></div>
   <div class="world"></div>
   <div class="crowd" id="crowd"></div><div class="crowd-l" id="crowdl"></div>
-  <div class="box" id="crm"><div class="bl">CRM</div><div class="bv" id="crmv">0</div><div class="bs">contacts added</div></div>
-  <div class="box" id="cal"><div class="bl">Calendar</div><div class="bv" id="calv">–</div><div class="bs" id="cals"></div></div>
+  <div class="box" id="crm"><div class="bl">{{ film.ui.ui_crm }}</div><div class="bv" id="crmv">0</div><div class="bs">{{ film.ui.ui_contacts_added }}</div></div>
+  <div class="box" id="cal"><div class="bl">{{ film.ui.ui_calendar }}</div><div class="bv" id="calv">–</div><div class="bs" id="cals"></div></div>
   <div class="note" id="note"></div>
   <div class="hud"><span id="hud"></span></div>
   <div id="parts"></div>
