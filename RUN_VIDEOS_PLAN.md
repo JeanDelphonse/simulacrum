@@ -236,7 +236,7 @@ ready ── voice deleted / re-render ────────────▶ s
 > - Count words: "1 new contacts" / "One replies" now read in the singular in every scene.
 > - Tests: `test_run_videos_auto.py` (36 checks).
 
-**Phase 4: redacted share cut, photo choice, languages** (World replay mode deferred)
+**Phase 4: redacted share cut, photo choice, languages, World replay**
 
 > **Built (Dec 28, 2026)**. Needs `sql/097_run_videos_phase4.sql` **before** the code deploys (the User model reads the new
 > columns). What shipped:
@@ -256,7 +256,13 @@ ready ── voice deleted / re-render ────────────▶ s
 >   saved; their choice is `users.run_video_language`. Non-English scripts use digits for counts and the pack's fallback
 >   line instead of the English reasoning. English scripts are byte-identical to Phase 3 (hashes unchanged). Admin can
 >   download the English text as a pack template.
-> - Tests: `test_run_videos_share.py` (82 checks).
+> - **World replay** (no migration): "Replay on World" on the cycle card, or `?tab=network&replay=<cycle_id>`, plays the
+>   cycle's storyboard on the live World canvas: caption bar with Play/Pause/Prev/Next/Close above the canvas, the
+>   agents each scene talks about lit and the rest dimmed, the orchestrator lit on its scenes, the end card's numbers and
+>   notes in the bar. Silent, owner only (loaded only when `run_videos_on` and the World is on), nothing saved.
+>   `wealth_world.js` gained a read-only `window.WealthWorldReplay` hook (show / focus / pulse); the player is
+>   `world_replay.js`. The video itself is still filmed from the board page, not the World (Q2).
+> - Tests: `test_run_videos_share.py` (86 checks); browser check over the test client at 1280 and 390 px.
 
 ---
 

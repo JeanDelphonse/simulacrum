@@ -52,8 +52,9 @@
     return h;
   }
 
-  function Player(host, data, url) {
+  function Player(host, data, url, cycleId) {
     this.host = host; this.data = data; this.url = url; this.i = 0; this.timer = null; this.poll = 0;
+    this.cycleId = cycleId;
     this.render();
   }
   Player.prototype.render = function () {
@@ -71,6 +72,8 @@
         '<button type="button" class="rsb-b rsb-play" data-a="play">Play</button>' +
         '<button type="button" class="rsb-b" data-a="next" aria-label="Next scene">›</button>' +
         '<span class="rsb-count"></span>' +
+        (window.openWorldReplay && this.cycleId
+          ? '<button type="button" class="rsb-b" data-a="world">Replay on World</button>' : '') +
       '</div>' +
       '<div class="rsb-strip">' + strip + '</div>' +
       '<div class="rsb-vid" aria-live="polite"></div>';
@@ -85,6 +88,7 @@
       else if (b.dataset.a === 'prev') { self.stop(); self.go(self.i - 1); }
       else if (b.dataset.a === 'next') { self.stop(); self.go(self.i + 1); }
       else if (b.dataset.a === 'play') { self.timer ? self.stop() : self.play(); }
+      else if (b.dataset.a === 'world') { self.stop(); window.openWorldReplay(self.cycleId); }
     });
     this.go(0);
     this.video();
@@ -229,7 +233,7 @@
           host.innerHTML = '<div class="rsb-quiet">A replay could not be made for this cycle.</div>';
         } else if (d.scenes && d.scenes.length) {
           host.classList.add('rsb');
-          new Player(host, d, url);
+          new Player(host, d, url, cycleId);
         }
       })
       .catch(function () { /* the storyboard is optional; the cycle card works without it */ });

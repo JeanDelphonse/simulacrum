@@ -190,7 +190,7 @@ def storyboard_payload(video, reason: str | None = None) -> dict:
     scenes = []
     for s in script['scenes']:
         scenes.append({k: s.get(k) for k in ('id', 'kind', 'text', 'caption', 'hud', 'dur', 'lines', 'stats',
-                                             'notes', 'note', 'label', 'layer', 'agent', 'line_kind')
+                                             'notes', 'note', 'label', 'layer', 'agent', 'line_kind', 'agents')
                        if s.get(k) not in (None, '', [])})
         scenes[-1]['speaker'] = _speaker(s, script)
         if scenes[-1].get('stats'):

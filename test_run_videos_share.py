@@ -491,6 +491,25 @@ def main():
         r = client.post(api(c2), json={'action': 'share'})
         check('not-ready video cannot be shared', r.status_code == 409 and r.get_json()['code'] == 'state')
 
+        print('\n[10] World replay')
+        d = client.get(api(c1)).get_json()
+        disp = next(x for x in d['scenes'] if x['kind'] == 'dispatch')
+        check('storyboard lists the dispatched agents for the World',
+              set(disp.get('agents') or []) == {'role_search', 'cold_email_campaign', 'income_allocation'},
+              disp.get('agents'))
+        PlatformSetting.set('world_enabled', 'true')
+        gcc = client.get('/simulations/%s/gcc?tab=network' % sim.id).get_data(as_text=True)
+        check('GCC loads the World replay when World and videos are on', 'world_replay.js' in gcc
+              and 'openWorldReplay' in gcc)
+        PlatformSetting.set('world_enabled', 'false')
+        gcc = client.get('/simulations/%s/gcc?tab=network' % sim.id).get_data(as_text=True)
+        check('no World replay when the World is off', 'world_replay.js' not in gcc)
+        PlatformSetting.set('world_enabled', 'true')
+        rvc.set('rv_enabled', False, admin.id)
+        gcc = client.get('/simulations/%s/gcc?tab=network' % sim.id).get_data(as_text=True)
+        check('no World replay when Run Videos is off', 'world_replay.js' not in gcc)
+        rvc.set('rv_enabled', True, admin.id)
+
     print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))
     if FAIL:
         for f in FAIL:

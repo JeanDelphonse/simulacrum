@@ -3864,7 +3864,25 @@ function _cycBookings(bookings) {
 <script src="{{ url_for('static', filename='js/agent_network.js') }}"></script>
 <script src="{{ url_for('static', filename='js/swimlane.js') }}"></script>
 {% if world_enabled %}<script src="{{ url_for('static', filename='js/wealth_world.js') }}"></script>{% endif %}
-{% if run_videos_on %}<link rel="stylesheet" href="{{ url_for('static', filename='css/run_storyboard.css') }}?v=20261228"><script src="{{ url_for('static', filename='js/run_storyboard.js') }}?v=20261228"></script>
+{% if run_videos_on %}<link rel="stylesheet" href="{{ url_for('static', filename='css/run_storyboard.css') }}?v=20261229"><script src="{{ url_for('static', filename='js/run_storyboard.js') }}?v=20261229"></script>
+{% if world_enabled %}<script src="{{ url_for('static', filename='js/world_replay.js') }}?v=20261229"></script>
+<script>
+// Run Videos: play a cycle's storyboard on the World (network tab, World view).
+window.openWorldReplay = function (cycleId) {
+  if (!window.WorldReplay || !cycleId) return;
+  if (typeof window.switchTab === 'function') window.switchTab('network');
+  if (typeof setNetworkView === 'function') setNetworkView('world', false);
+  var url = new URL(window.location);
+  url.searchParams.set('replay', cycleId);
+  history.replaceState(null, '', url);
+  WorldReplay.start(cycleId, ROOT + '/api/simulations/' + SIM_ID);
+};
+// ?tab=network&replay=<cycle_id>
+(function () {
+  var p = new URLSearchParams(window.location.search), c = p.get('replay');
+  if (c && p.get('tab') === 'network') setTimeout(function () { window.openWorldReplay(c); }, 0);
+})();
+</script>{% endif %}
 <script>
 // Run Videos: ?tab=cycle&cycle=<id> (the "video ready" notice) opens that cycle's row.
 (function () {

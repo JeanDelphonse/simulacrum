@@ -1419,6 +1419,46 @@
 
   // ── Boot ──────────────────────────────────────────────────────────────────
 
+  // ── Replay hook (Run Videos, World replay) ─────────────────────────────────
+  // A small, read-only surface for world_replay.js: it lights up agents while a
+  // cycle's storyboard plays. Nothing here saves or changes the model.
+  window.WealthWorldReplay = {
+    ready: function () { return !!state.model; },
+    // Make sure these agents are drawn (widens scope / clears layer focus only
+    // when one of them is hidden). Returns the ones the World knows.
+    show: function (types) {
+      if (!state.model) return [];
+      var known = (types || []).filter(function (at) { return !!state.nodes[at]; });
+      var hidden = known.some(function (at) { return !state.layout[at]; });
+      if (hidden) {
+        state.scope = 'all';
+        state.layerFocus = null;
+        state.scopeFellBack = false;
+        build();
+        renderChrome();
+      }
+      return known;
+    },
+    // Light these agents and dim the rest; null clears. orch lights the orchestrator.
+    focus: function (types, orch) {
+      var svg = $('wewCanvas');
+      if (!svg) return;
+      var on = {};
+      (types || []).forEach(function (at) { on[at] = true; });
+      svg.querySelectorAll('.wew-node').forEach(function (g) {
+        var at = g.id.replace(/^wewN_/, '');
+        g.classList.toggle('wrp-dim', types !== null && !on[at]);
+        g.classList.toggle('wrp-lit', !!on[at]);
+      });
+      var o = $('wewOrc');
+      if (o) o.classList.toggle('wrp-lit', !!orch);
+      if (types === null) svg.classList.remove('wrp-on'); else svg.classList.add('wrp-on');
+    },
+    pulse: function (at) { if (!state.reduced) pulse(at); },
+    stopAuto: function () { if (state.autoTimer) toggleAuto(); },
+    reduced: function () { return state.reduced; }
+  };
+
   window.initWealthWorld = function (simId, root, opts) {
     opts = opts || {};
     if (state.simId) return;    // already initialised

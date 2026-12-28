@@ -87,6 +87,21 @@
 .wew-node .wew-val { font-size: 9.5px; }
 .wew-node .wew-mark { fill: var(--wew-mute); }
 .wew-node.dim .wew-box { fill: #0f1f42; stroke: #2a3a5e; }
+.wew-node.wrp-dim { opacity: .28; transition: opacity .3s; }
+.wew-node.wrp-lit .wew-box { stroke: var(--wew-gold-l); stroke-width: 3; }
+#wewOrc.wrp-lit { filter: drop-shadow(0 0 8px #E4B855); }
+/* Run Videos: World replay bar */
+.wrp { padding: .6rem 1rem; border-bottom: 1px solid var(--wew-line); background: rgba(201,149,42,.06); }
+.wrp-top { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.wrp-top b { font-family: Georgia, serif; color: var(--wew-gold-l); }
+.wrp-count { color: var(--wew-mute); font-size: .75rem; }
+.wrp-sp { flex: 1; }
+.wrp-cap { margin-top: .45rem; font-size: .9rem; line-height: 1.45; min-height: 1.4em; }
+.wrp-who { color: var(--wew-gold-l); font-weight: 700; }
+.wrp-extra:empty { display: none; }
+.wrp-stats { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; list-style: none; padding: 0; margin: .45rem 0 0; font-size: .82rem; }
+.wrp-stats b { color: var(--wew-gold-l); font-family: Georgia, serif; font-size: 1rem; }
+.wrp-notes { margin-top: .35rem; font-size: .72rem; color: var(--wew-mute); line-height: 1.45; }
 .wew-node.dim .wew-lbl { fill: #7b88a0; }
 .wew-node.dim .wew-ic { opacity: .4; }
 .wew-node.dim .wew-val { fill: #5a6b8a; }
