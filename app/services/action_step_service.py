@@ -3,6 +3,8 @@ Scheduled Action Steps service (SIM-PRD-STEPS-001 Part A).
 
 Handles creation, condition evaluation, and execution of multi-step agent artifacts.
 """
+from __future__ import annotations
+
 import logging
 from datetime import datetime, timedelta
 
@@ -83,9 +85,13 @@ def create_steps_from_artifact(
     action_type: str,
     artifact_json: str,
     parent_action_id: str = None,
+    rebuild: bool = False,
 ) -> int:
     """
     Parse artifact and create ActionStep records for each contact × step.
+
+    rebuild=True (repair_orphan_steps.py only): run even though steps exist for
+    this action, and skip any (step, contact) that already has a live step.
 
     Returns the number of steps created.
     """
@@ -104,7 +110,18 @@ def create_steps_from_artifact(
     # (agent_action_id, step_number), which collides for per-contact agents.
     # Guard here instead so a second call (e.g. Celery retry) is a no-op.
     existing = ActionStep.query.filter_by(agent_action_id=agent_action_id).count()
-    if existing > 0:
+    live_pairs = set()
+    if rebuild:
+        live_pairs = {(st.step_number, st.payload.get('contact_id') or st.condition_ref)
+                      for st in ActionStep.query.filter(
+                          ActionStep.agent_action_id == agent_action_id,
+                          ActionStep.status.in_((ActionStep.STATUS_SCHEDULED, ActionStep.STATUS_SUSPENDED,
+                                                 ActionStep.STATUS_EXECUTED))).all()}
+        # Whoever this run already emailed directly (the post-run send) needs no new first email.
+        from app.models.outreach_email import EmailLog
+        already_sent = {r[0] for r in EmailLog.query.with_entities(EmailLog.contact_id).filter(
+            EmailLog.action_id == agent_action_id).all()}
+    elif existing > 0:
         logger.info('Steps already exist for action %s (%d) — skipping', agent_action_id, existing)
         return existing
 
@@ -121,7 +138,7 @@ def create_steps_from_artifact(
     # Extract contacts — minus anyone an earlier run of this agent already
     # targeted (recipient_ledger). Steps used to be created for every prospect,
     # including those the send hook had just skipped as already contacted.
-    contacts = _extract_contacts(data, action_type)
+    contacts = _extract_contacts(data, action_type, simulation_id)
     contacts = _drop_owned_by_other_runs(contacts, simulation_id, action_type, agent_action_id)
     total_steps = len(artifact_steps)
     now = datetime.utcnow()
@@ -138,8 +155,20 @@ def create_steps_from_artifact(
         )
         scheduled_for = now + timedelta(hours=delay_hours)
 
+        if per_contact and not contacts:
+            # A per-person step needs a person. With no CRM contact (none matched,
+            # or every one already targeted by another run) it used to be created
+            # as a global step with no recipient: it showed as "Unknown contact"
+            # and could never send.
+            logger.info('No recipients for %s step %s (action=%s) — step not created',
+                        action_type, step_num, agent_action_id)
+            continue
         if per_contact and contacts:
             for contact_id, contact_data in contacts.items():
+                if (step_num, contact_id) in live_pairs:
+                    continue
+                if rebuild and step_type == 'email_send' and contact_id in already_sent:
+                    continue
                 subject = _build_subject(step_def, step_num, data, contact_data)
                 payload = _build_payload(step_def, data, contact_data)
 
@@ -170,6 +199,8 @@ def create_steps_from_artifact(
                 step.payload = payload
                 db.session.add(step)
                 created += 1
+        elif rebuild:
+            continue   # a repair only adds per-person steps
         else:
             # Global step (launch_sequence broadcasts, etc.)
             subject = _build_subject(step_def, step_num, data, {})
@@ -234,19 +265,51 @@ def _drop_owned_by_other_runs(contacts: dict, simulation_id: str, action_type: s
     return kept
 
 
-def _extract_contacts(data: dict, action_type: str) -> dict:
-    """Return {contact_id: prospect_dict} from artifact data."""
+def _extract_contacts(data: dict, action_type: str, simulation_id: str | None = None) -> dict:
+    """Return {contact_id: prospect_dict} from artifact data.
+
+    A person without crm_contact_id is matched to the member's CRM by email: the
+    CRM write-back can land on a later artifact version than the one steps are
+    built from, and without a match the person would get no follow-ups."""
     contacts = {}
+    owner = None
+    if simulation_id:
+        try:
+            from app.models.simulation import Simulation
+            sim = Simulation.query.get(simulation_id)
+            owner = sim.user_id if sim else None
+        except Exception:
+            owner = None
 
     # Standard contact arrays across agent types
     for key in ('prospects', 'contacts', 'alumni', 'sponsors', 'partners', 'clients'):
         items = data.get(key) or []
         for item in items:
+            if not isinstance(item, dict):
+                continue
             cid = item.get('crm_contact_id')
+            if not cid and owner and item.get('email'):
+                cid = _crm_id_for_email(owner, item['email'])
+                if cid:
+                    item['crm_contact_id'] = cid
             if cid:
                 contacts[cid] = item
 
     return contacts
+
+
+def _crm_id_for_email(user_id: str, email: str):
+    try:
+        from app.models.contact import Contact
+        from app.services.contact_lookup import is_fallback_email
+        e = (email or '').strip().lower()
+        if not e or is_fallback_email(e):
+            return None
+        c = Contact.query.filter_by(user_id=user_id, email=e).first()
+        return c.id if c else None
+    except Exception as exc:
+        logger.warning('step contact match failed: %s', exc)
+        return None
 
 
 def _build_subject(step_def: dict, step_num: int, data: dict, contact_data: dict) -> str:

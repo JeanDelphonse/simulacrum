@@ -92,6 +92,7 @@
   function upcomingSummary(s) {
     return '<div class="gcc-up-top"><b>' + esc(s.type_word) + (s.step_of ? ' · ' + esc(s.step_of) : '') + '</b>' +
       (s.to_name ? ' <span>to <b>' + esc(s.to_name) + '</b>' + (s.to_company ? ' · ' + esc(s.to_company) : '') + '</span>' : '') +
+      (s.no_recipient ? ' <span class="gcc-err">No recipient</span>' : '') +
       (s.edited ? ' <span class="gcc-tag">Edited by you</span>' : '') + '</div>' +
       '<div class="gcc-up-when"><b>' + esc(s.when_words) + '</b> · ' + esc(localWhen(s.when_iso)) +
       (s.status === 'suspended' ? ' · on hold while your schedule is paused' : '') + '</div>' +
@@ -125,8 +126,8 @@
     return '<li class="gcc-up" data-step="' + esc(s.id) + '">' +
       '<div class="gcc-up-sum">' + upcomingSummary(s) + '</div>' +
       (s.editable ? '<div class="gcc-up-actions">' +
-        '<button type="button" class="gcc-btn sm navy" data-step-edit aria-expanded="false">' + (s.is_email ? 'View and edit' : 'Change the time') +
-        '<span class="gcc-sr"> ' + esc(s.type_word) + (s.to_name ? ' to ' + esc(s.to_name) : '') + '</span></button>' +
+        (s.no_recipient ? '' : '<button type="button" class="gcc-btn sm navy" data-step-edit aria-expanded="false">' + (s.is_email ? 'View and edit' : 'Change the time') +
+        '<span class="gcc-sr"> ' + esc(s.type_word) + (s.to_name ? ' to ' + esc(s.to_name) : '') + '</span></button>') +
         '<button type="button" class="gcc-btn sm" data-step-cancel>Don\'t send<span class="gcc-sr"> ' + esc(s.type_word) +
         (s.to_name ? ' to ' + esc(s.to_name) : '') + '</span></button></div>' : '') +
       '<div class="gcc-up-editor" hidden></div>' +

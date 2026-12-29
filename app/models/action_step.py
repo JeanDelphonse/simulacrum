@@ -47,9 +47,9 @@ class ActionStep(db.Model):
     skip_reason      = db.Column(db.String(200), nullable=True)
     created_at       = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
-    __table_args__ = (
-        db.UniqueConstraint('agent_action_id', 'step_number', name='uq_step_action_num'),
-    )
+    # No unique (agent_action_id, step_number): per-contact agents create one step per
+    # person per step number. Production dropped that index in sql/031; idempotency is
+    # enforced in action_step_service.create_steps_from_artifact.
 
     @property
     def payload(self):

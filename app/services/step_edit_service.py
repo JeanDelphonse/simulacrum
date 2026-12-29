@@ -89,9 +89,13 @@ def when_words(when: datetime, now: datetime | None = None) -> str:
 
 def step_row(step, contacts: dict, agent_label: str = '') -> dict:
     """One upcoming or processed step for the Activity list."""
-    c = contacts.get(_contact_id(step) or '')
+    cid = _contact_id(step)
+    c = contacts.get(cid or '')
     is_email = step.step_type in EMAIL_STEPS
     payload = step.payload or {}
+    # An email step with no person attached (made by an older bug in step creation)
+    # can never send; say so plainly instead of "Unknown contact".
+    no_recipient = is_email and not cid
     name = (c.display_name if c else '') or ' '.join(
         x for x in (payload.get('first_name'), payload.get('last_name')) if x)
     stop = None
@@ -106,7 +110,8 @@ def step_row(step, contacts: dict, agent_label: str = '') -> dict:
         'type_word': TYPE_WORDS.get(step.step_type, step.step_type.replace('_', ' ').capitalize()),
         'step_of': '%d of %d' % (step.step_number, step.total_steps) if step.total_steps > 1 else '',
         'is_email': is_email,
-        'to_name': name or ('Unknown contact' if is_email else ''),
+        'to_name': ('' if no_recipient else name or ('Unknown contact' if is_email else '')),
+        'no_recipient': no_recipient,
         'to_company': (c.company_name or '') if c else '',
         'subject': step.subject or payload.get('subject', ''),
         'condition': CONDITION_WORDS.get(step.condition_type or '', ''),
@@ -114,7 +119,8 @@ def step_row(step, contacts: dict, agent_label: str = '') -> dict:
         'when_words': when_words(step.scheduled_for),
         'edited': bool(payload.get('edited_by_member')),
         'editable': step.status in EDITABLE,
-        'wont_send': stop,
+        'wont_send': ('No one is attached to this email, so it will be skipped. You can stop it.'
+                      if no_recipient and step.status in EDITABLE else stop),
         'skip_reason': step.skip_reason or '',
     }
 
@@ -159,6 +165,9 @@ def apply_edit(step, data: dict, user_id: str) -> tuple:
         return False, 'This step has already been handled, so it can no longer be changed.'
     changed = []
     payload = dict(step.payload or {})
+    if 'subject' in data or 'body' in data or 'scheduled_for' in data:
+        if step.step_type in EMAIL_STEPS and not _contact_id(step):
+            return False, 'No one is attached to this email, so it cannot send. You can stop it.'
     if 'subject' in data or 'body' in data:
         if step.step_type not in EMAIL_STEPS:
             return False, 'Only emails can be edited. You can change when this step runs or stop it.'
