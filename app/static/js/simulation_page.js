@@ -214,7 +214,7 @@
       body: JSON.stringify({ selected_agents: list })
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (d) {
-        if (!res.ok) { throw new Error(d.error || 'Your change could not be saved.'); }
+        if (!res.ok) { throw new Error(d.message || d.error || 'Your change could not be saved.'); }
         D.selection = d.selected_agents || list;
         return d;
       });

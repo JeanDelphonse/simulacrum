@@ -59,6 +59,19 @@ _SPEC = {
     'sp_agent_match_min': ('float', 0.25, (0.0, 1.0), 'Opportunity to agent match threshold',
                            '"Build this with agents" marks the agents whose keywords match the opportunity at '
                            'least this well (0 to 1). With no match, the layer\'s recommended agents are used.'),
+    # Manage agents page, /simulations/<id>/setup (MANAGE_AGENTS_V2_PLAN.md)
+    'ma_default_layer': ('choice', 'first_empty', ('first_empty', 'first'), 'Manage agents: layer shown first',
+                         'Which layer opens when the link names none: the first unlocked layer with nothing '
+                         'picked (else Layer 1), or always Layer 1.'),
+    'ma_show_ai_picks': ('bool', True, None, 'Manage agents: show "Use the AI picks"',
+                         'Offer the stored AI picks as a starting point. Hidden anyway when a simulation has '
+                         'no AI picks.'),
+    'ma_launch_needs_details': ('bool', True, None, 'Manage agents: launch waits for missing details',
+                                '"Save and launch" stops while a picked agent has a required detail that '
+                                'nothing can fill in (not saved, not guessable from the resume). Off: launch '
+                                'goes ahead and the agent runs with what it has, as before.'),
+    'ma_param_max_chars': ('int', 2000, (100, 20000), 'Manage agents: longest parameter answer (characters)',
+                           'Answers longer than this are refused with a message under the field.'),
 }
 
 DEFAULTS = {k: v[1] for k, v in _SPEC.items()}

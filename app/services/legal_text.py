@@ -372,6 +372,30 @@ DEFAULTS = {
                         'Your agents are working. See what they did.'),
     'sp_next_working_btn': ('Simulation page: next step button, nothing waiting (item 5)',
                             'Open Growth Command Center'),
+    # Manage agents page v2 (COUNSEL_REVIEW_MANAGE_AGENTS.md, DRAFT)
+    'ma_intro': ('Manage agents: intro line under the heading (item 1)',
+                 'They draft; you approve every send. You can change this any time.'),
+    'ma_ai_picks_btn': ('Manage agents: AI picks button (item 3)', 'Use the AI picks for my expertise'),
+    'ma_start_note': ('Manage agents: note beside the starting points (item 3)',
+                      'Either one replaces your current picks.'),
+    'ma_start_note_one': ('Manage agents: note beside the template picker when there are no AI picks (item 3)',
+                          'A template replaces your current picks.'),
+    'ma_auto_label': ('Manage agents: label for event-triggered agents, was "AUTO" (item 2)',
+                      'Starts on its own'),
+    'ma_auto_help': ('Manage agents: explanation of event-triggered agents (item 2)',
+                     'These draft a document when something happens, like a client reply, a booking or a '
+                     'signature. You still approve every send.'),
+    'ma_needs_note_one': ('Manage agents: note under one missing detail (item 4)',
+                          'Saved as you type. This detail can\'t be filled in from your resume, so launch waits '
+                          'until it\'s filled in.'),
+    'ma_needs_note_many': ('Manage agents: note under several missing details (item 4)',
+                           'Saved as you type. These {n} details can\'t be filled in from your resume, so launch '
+                           'waits until they\'re filled in.'),
+    'ma_settings_note': ('Manage agents: note inside an agent\'s Settings (item 4)',
+                         'Saved as you type. An empty field uses the suggestion shown in it.'),
+    'ma_launch_note': ('Manage agents: what "Save and launch" does (item 4)',
+                       'Launch makes these picks the ones your agents use. They run on your Growth Command '
+                       'Center schedule.'),
 }
 
 

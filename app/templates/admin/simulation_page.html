@@ -29,9 +29,11 @@
 <div class="sp-page">
   {% from 'partials/_admin_subnav.html' import admin_subnav %}
   {{ admin_subnav('simulation_page') }}
-  <p class="sp-sub">Counts, scales and rules for the member's simulation page. Wording that counsel reviews
-    (estimate labels, the approval sentence, next-step text) lives in
-    <a href="{{ url_for('compliance.admin_legal_text') }}">Legal Text</a> under the <code>sp_</code> keys.</p>
+  <p class="sp-sub">Counts, scales and rules for the member's simulation page and its Manage agents page
+    (the <code>ma_</code> settings). Wording that counsel reviews (estimate labels, the approval sentence,
+    next-step text, the Manage agents copy) lives in
+    <a href="{{ url_for('compliance.admin_legal_text') }}">Legal Text</a> under the <code>sp_</code> and
+    <code>ma_</code> keys.</p>
 
   <h2 class="sp-h2">Settings</h2>
   <form id="spSettings">

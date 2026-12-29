@@ -160,6 +160,14 @@ def start_generation_if_needed(simulation_id: str, app_obj):
             except Exception as email_err:
                 logger.error('Invoice email failed (recovery) %s: %s', simulation_id, email_err)
 
+            try:
+                # Manage agents reads these; it never generates them on page load.
+                from app.services.agent_selector import prepare_selector_cache
+                prepare_selector_cache(sim)
+            except Exception as cache_err:
+                db.session.rollback()
+                logger.warning('Agent selector cache not prepared for %s: %s', simulation_id, cache_err)
+
         except Exception as exc:
             logger.error('Recovery generation failed for %s: %s', simulation_id, exc)
             db.session.rollback()

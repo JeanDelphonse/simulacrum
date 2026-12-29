@@ -1703,6 +1703,19 @@ def confirm_agent_selection(sim_id):
     valid_ids = {a['action_type'] for a in get_all_agents()}
     selected = [at for at in selected if at in valid_ids]
 
+    # The server decides what can be picked and when launch may go ahead
+    # (MANAGE_AGENTS_V2_PLAN.md): no locked agent can be added, and launch waits
+    # for details nothing can fill in (Admin: ma_launch_needs_details).
+    from app.services import manage_agents_page, sim_page_config
+    problems = manage_agents_page.selection_problems(sim, selected)
+    if problems:
+        return jsonify({'error': 'locked', 'agents': problems,
+                        'message': manage_agents_page.problems_message(problems)}), 400
+    if sim_page_config.get('ma_launch_needs_details'):
+        missing = manage_agents_page.missing_details(sim, set(selected) | {ROOT_AGENT_ID})
+        if missing:
+            return jsonify({'error': 'needs_details', 'agents': missing}), 400
+
     # Enforce invariants: root always on, triggered always included
     if ROOT_AGENT_ID not in selected:
         selected.insert(0, ROOT_AGENT_ID)
@@ -1737,6 +1750,13 @@ def update_agent_selection(sim_id):
     valid_ids = {a['action_type'] for a in get_all_agents()}
     selected = [at for at in selected if at in valid_ids]
 
+    # No locked agent can be added, whatever the client sends.
+    from app.services import manage_agents_page
+    problems = manage_agents_page.selection_problems(sim, selected)
+    if problems:
+        return jsonify({'error': 'locked', 'agents': problems,
+                        'message': manage_agents_page.problems_message(problems)}), 400
+
     if ROOT_AGENT_ID not in selected:
         selected.insert(0, ROOT_AGENT_ID)
     for at in TRIGGERED_AGENT_IDS:
@@ -1748,6 +1768,21 @@ def update_agent_selection(sim_id):
     _invalidate_world(sim_id)
 
     return jsonify({'selected_agents': selected, 'updated': True}), 200
+
+
+@simulations_bp.route('/<sim_id>/agents/start-from', methods=['POST'])
+@login_required
+def agents_start_from(sim_id):
+    """The stored AI picks, or a template's agents, for the Manage agents page to
+    load in place of the current picks. Reads stored data only (no model call)
+    and saves nothing; the member saves from the page."""
+    sim = Simulation.query.filter_by(id=sim_id, user_id=current_user.id).first_or_404()
+    data = request.get_json(silent=True) or {}
+    from app.services import manage_agents_page
+    picks = manage_agents_page.start_from(sim, data.get('source'), data.get('template'))
+    if picks is None:
+        return jsonify({'error': 'Nothing to load from that source'}), 400
+    return jsonify({'picks': picks}), 200
 
 
 @simulations_bp.route('/<sim_id>/agents/<action_type>/params', methods=['PUT'])
@@ -1773,6 +1808,28 @@ def update_agent_params(sim_id, action_type):
     # Only accept keys declared in this agent's prompt_form.
     allowed_keys = {f['key'] for f in meta.get('prompt_form', [])}
     clean = {k: v for k, v in inputs.items() if k in allowed_keys}
+
+    # Field checks; errors come back per field so the page shows them in place.
+    from app.services import sim_page_config
+    max_chars = sim_page_config.get('ma_param_max_chars')
+    fields = {f['key']: f for f in meta.get('prompt_form', [])}
+    errors = {}
+    for key, value in list(clean.items()):
+        if value is None:
+            value = ''
+        if not isinstance(value, (str, int, float)) or isinstance(value, bool):
+            errors[key] = 'Enter text.'
+            continue
+        value = str(value).strip()
+        f = fields[key]
+        options = [str(o) for o in (f.get('options') or [])]
+        if f.get('type') == 'select' and value and options and value not in options:
+            errors[key] = 'Choose one of the options.'
+        elif len(value) > max_chars:
+            errors[key] = 'Keep this under %d characters.' % max_chars
+        clean[key] = value
+    if errors:
+        return jsonify({'error': 'invalid', 'errors': errors}), 400
 
     # Persist exactly what was submitted (empty string clears a value). This is a
     # save, not a run, so required fields are not enforced here.

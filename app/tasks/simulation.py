@@ -164,6 +164,14 @@ def generate_simulation_task(self, simulation_id: str):
         except Exception as email_err:
             logger.error('Invoice email failed for simulation %s: %s', simulation_id, email_err)
 
+        try:
+            # Manage agents reads these; it never generates them on page load.
+            from app.services.agent_selector import prepare_selector_cache
+            prepare_selector_cache(sim)
+        except Exception as cache_err:
+            db.session.rollback()
+            logger.warning('Agent selector cache not prepared for %s: %s', simulation_id, cache_err)
+
         logger.info('Simulation %s completed successfully', simulation_id)
 
     except Exception as exc:

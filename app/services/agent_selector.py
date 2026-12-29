@@ -321,6 +321,26 @@ def effective_selection(sim, scores: dict = None, agents_flat=None) -> set:
     return selection
 
 
+def prepare_selector_cache(sim) -> None:
+    """Fill the stored relevance scores and personalised descriptions once, when a
+    simulation finishes generating. The Manage agents page only reads them (no
+    model call on page load); it falls back to the template descriptions."""
+    from app.extensions import db
+    from app.services.agent_registry import get_all_agents
+    agents_flat = get_all_agents()
+    zone_names = expertise_zone_names(sim)
+    primary = sim.expertise_zone or ''
+    if not sim.agent_relevance_scores:
+        sim.agent_relevance_scores = calculate_agent_relevance(zone_names, agents_flat)
+    sig = _descriptions_input_sig(zone_names, primary)
+    cached = sim.agent_personalized_descriptions or {}
+    if cached.get(_DESCRIPTIONS_SIG_KEY) != sig:
+        descriptions = generate_personalized_descriptions(agents_flat, zone_names, primary, sim.user_id, sim.id)
+        descriptions[_DESCRIPTIONS_SIG_KEY] = sig
+        sim.agent_personalized_descriptions = descriptions
+    db.session.commit()
+
+
 def get_selector_data(sim, force_regen_descriptions: bool = False) -> dict:
     """
     Return everything the agent selector UI needs for a given simulation.
