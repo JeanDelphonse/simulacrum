@@ -1,7 +1,7 @@
 # Growth Command Center v2 — report
 
 The page is `/simulations/<id>/gcc`, on branch `feat/gcc-v2` (from master `33a8f31`). The commits
-are local only; nothing is pushed. The plan and decisions (D1–D19) and open items (O1–O5) are in
+are local only; nothing is pushed. The plan and decisions (D1–D21) and open items are in
 `GCC_V2_PLAN.md`. The counsel questions are in `COUNSEL_REVIEW_GCC.md`.
 
 ## What shipped
@@ -39,11 +39,17 @@ The header shows no money.
 - **Load more** renders the next page on the server.
 - **Each cycle:**
   - four plain step cards (Gather, Rank, Run, Report);
+  - Gather → "Show the sources": each source's real state today (Built in, Connected with when it
+    last worked, Needs attention, Not connected), with a Manage connections link;
+  - Rank → "Show the ranking": every action scored that cycle, its score (0–100), the change since
+    the previous cycle, and the layer's simulated range from the simulation's own income streams;
   - "Show the run order", which mounts the existing DAG inline with its layer filters and the
     decisions table;
   - why Simi chose it, and what it produced;
   - Watch replay and Share.
-- **Compare** with Show changes (the existing diff).
+- **Compare** with Show changes (the existing diff, without the platform's AI usage cost).
+- **Explore/focus switch** in the header line ("Switch to focusing now" / "Go back to exploring"),
+  now honoured by the engine.
 - `?cycle=<id>` opens that cycle.
 
 **Results**
@@ -103,16 +109,18 @@ parameters (plan §4).
 | `gcc_autosave_ms` | 800 |
 | `gcc_last_cycle_items` | 6 |
 
-The wording is 15 `gcc_*` Legal Text keys. There is no new table and no SQL to run.
+The wording is 16 `gcc_*` Legal Text keys. There is no new table and no SQL to run.
 
 ## Things found on the way
 
-- **The Explore/Exploit switch did nothing.** `PUT /layer6/phase` sets `explore_phase_end_month`,
-  which `determine_phase` never reads. The switch is not offered on the new page, and the page
-  shows the engine's real phase (D18, O1).
+- **The Explore/Exploit switch did nothing.** `PUT /layer6/phase` set `explore_phase_end_month`,
+  which `determine_phase` never read. The engine now honours the member's choice (0 = focus,
+  99 = keep exploring); the untouched default (3) keeps the usual schedule, so members who never
+  used the switch see no change (D18).
 - **Two panels showed untrue or unlabelled figures.** The Harvest panel showed every connector as
-  "Live", and the Score panel showed dollar ranges with no Simulated label. Neither is exposed to
-  members (D17, O2).
+  "Live", and the Score panel showed fixed dollar ranges with no Simulated label. The GCC now
+  builds both from real records (D17, D20). The advisor view still has the old ones (O6).
+- **Members saw the platform's AI cost in Compare.** It is no longer sent to members (D21).
 - **The settings modal called the model on open.** Suggestions now load only on click (D15).
 - **Momentum save returned 500 on bad input.** It now returns 400 with per-field errors, and a new
   day's row copies the previous values instead of zeroing them (D10).
@@ -122,7 +130,7 @@ The wording is 15 `gcc_*` Legal Text keys. There is no new table and no SQL to r
 
 ## Tests
 
-- **`test_gcc_v2.py`: 180 checks, all pass.** They cover:
+- **`test_gcc_v2.py`: 203 checks, all pass.** They cover:
   - every redirect row;
   - `&replay=` for the first and last cycle;
   - the Needs-you counts;
@@ -135,6 +143,10 @@ The wording is 15 `gcc_*` Legal Text keys. There is no new table and no SQL to r
   - the Run cycle limits (400 when paused, 404 without a schedule, the disabled button, exactly one
     Run button per tab);
   - the World and Run Videos switches;
+  - the Explore/Focus switch reaching the engine (focus now, go back, the default schedule) and
+    the Activity and Today wording after each;
+  - the Gather states (built in, connected, needs attention, not connected, advanced hidden, no
+    "Live"), the Rank scores and changes, and no AI cost in Compare for the member;
   - no model call on any page load;
   - a rendered-HTML scan of every tab, which fails if a simulated figure is not near "Simulated" or
     "estimate".
@@ -196,11 +208,17 @@ server. The scripts and screenshots are in `.ds_tmp/gcc/`, which is not committe
 
 No SQL and no new environment variables. Extract the zip and restart, as usual.
 
+**One behaviour change for existing members:** anyone who used the old switch now gets what they
+chose from their next cycle (0 = focusing, 99 = exploring). To see how many simulations that is
+before deploying, this read-only query counts them:
+
+```sql
+SELECT explore_phase_end_month, COUNT(*) FROM layer6_configs
+WHERE explore_phase_end_month IN (0, 99) GROUP BY explore_phase_end_month;
+```
+
 ## Open items
 
-1. **O1 Explore/exploit:** fix the engine to honour the switch, or retire the field.
-2. **O2 Harvest and Score panels:** restore them for members only with real connection states and
-   labelled ranges.
-3. **O3 Compare "AI usage cost":** keep it for members, or hide it?
-4. **O5 Design comparison:** still to do.
-5. **Counsel:** review the questions in `COUNSEL_REVIEW_GCC.md`.
+1. **O5 Design comparison:** still to do.
+2. **O6 Advisor view:** still shows the old "Live" connector rows and fixed Score ranges.
+3. **Counsel:** review the questions in `COUNSEL_REVIEW_GCC.md`.

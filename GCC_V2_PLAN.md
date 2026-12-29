@@ -166,9 +166,9 @@ before, see `artifact_view/routes.py`).
 | Momentum tab | Results: Leading signals (autosave) |
 | Cycle history accordion, Load more | Activity |
 | Cycle Diff | Activity: Compare + Show changes |
-| Orchestrator diagram (steps) | Activity: four step cards with what each step did (D17) |
+| Orchestrator diagram (steps, Harvest and Score modals) | Activity: four step cards; Gather "Show the sources" and Rank "Show the ranking" from real records (D17, D20) |
 | Run-order DAG (Schedule step) | Activity: "Show the run order" mounts the existing DAG inline |
-| Explore/exploit toggle | Not offered: the engine ignores what it sets (D18, open item O1). Activity shows this cycle's phase and the next cycle's as the engine decides it |
+| Explore/exploit toggle | Activity header, same `PUT /layer6/phase`, now honoured by the engine (D18) |
 | Visuals Run Now / every other Run cycle | Header "Run cycle now" only |
 | Visuals/diagram Share, network Share | Activity: Share per cycle; full graph keeps its Share |
 | **Cycle replay** | Agents → Map "Replay cycle N" and `&replay=<id>`; Activity "Watch replay"; same `world_replay.js`. As before, only when the World and Run Videos are both on |
@@ -269,19 +269,29 @@ Command Center (GCC), Signals (MOM · ACT · NUM).
   only when pressed, so no page load or tab switch calls a model.
 - **D16 Layer icons kept.** The emoji layer icons stay next to each layer name (as on the
   simulation page), decorative (`aria-hidden`), always beside the text name.
-- **D17 Harvest, Score and Report modals are not exposed in the member GCC.** The Harvest panel
-  lists every connector as "Live" whether connected or not, and the Score panel shows fixed dollar
-  ranges per layer with no Simulated label. Both would break the money and truthfulness rules. The
-  step cards say what each step did from the cycle's own records; the run-order DAG (the Schedule
-  step) is mounted inline. The modals remain in the advisor view (D1).
-- **D18 The Explore/Exploit switch is not offered.** `PUT /layer6/phase` sets
-  `explore_phase_end_month`, but `layer6.determine_phase` uses fixed counts (`EXPLORE_CYCLES` = 19,
-  `TRANSITION_CYCLES` = 3) and never reads it, so the switch changes nothing. Activity shows this
-  cycle's phase and the next cycle's from `determine_phase`; Today's line uses the engine's switch
-  point (cycle 20). The endpoint is kept. See O1.
+- **D17 The old Harvest and Score modals are replaced, not reused.** The Harvest modal listed every
+  connector as "Live" whether connected or not, and the Score modal showed fixed dollar ranges per
+  layer with no Simulated label. The member GCC renders its own panels from real records instead
+  (D20). The old modals remain in the advisor view (D1).
+- **D18 The Explore/Focus switch is honoured (decided 2026-12-29).** `layer6.determine_phase` now
+  reads the member's choice: `explore_phase_end_month` 0 = focus from the next cycle, 99 = keep
+  exploring until switched back. Any other value (the column default 3, which no screen sets)
+  means no choice was made and the schedule applies (explore through cycle 19, shift for 3, then
+  focus, re-exploring if yield drops). A member's choice is not overridden by the re-explore rule.
+  Activity shows this cycle's and the next cycle's phase with the switch; Today's line follows it.
 - **D19 World and Run Videos switches still apply.** With `world_enabled` off the Map is not offered
   (a map link opens the Table), as the old tab fell back to its list. Replay on the Map needs both
   switches, as before. A cycle with nothing to play says why.
+
+- **D20 Gather and Rank panels (decided 2026-12-29).** Each cycle's Gather card has "Show the
+  sources": every source with its real state today (Built in / Connected / Needs attention / Not
+  connected, and when it last worked), saying plainly that it is today's state; advanced
+  integrations appear only once connected. The Rank card has "Show the ranking": every action
+  scored that cycle with its real score (0–100), the change since the previous cycle, and the
+  layer's range from the simulation's own income streams, labelled Simulated with the note.
+- **D21 No AI usage cost for members (decided 2026-12-29).** `/layer6/diff` drops the "Cycle Cost"
+  card when the simulation's owner asks; an advisor reading the cycle still gets it. The page
+  filters it too.
 
 ## 9. Admin settings (`sim_page_config`, prefix `gcc_`)
 
@@ -299,17 +309,14 @@ Command Center (GCC), Signals (MOM · ACT · NUM).
   a divider; older pages load on demand. Recent first, the rest when asked.
 - **One path to one action.** A single Run cycle button replaces five.
 
-## 11. Open items (need a decision)
+## 11. Open items
 
-- **O1 Explore/exploit control.** The engine ignores `explore_phase_end_month`. Either make
-  `determine_phase` honour it (then bring the switch back), or retire the field and the endpoint.
-  Until then the GCC shows the engine's real phase and no switch (D18).
-- **O2 Harvest / Score panels.** If they are wanted back for members, the Harvest panel needs real
-  connection states and the Score panel's dollar ranges need the Simulated label and a source (D17).
-- **O3 "Cycle Cost" in Compare.** The diff's summary card shows AI usage cost in dollars. It is the
-  platform's cost, not income; the GCC relabels it "AI usage cost". Keep, or hide from members?
+Decided 2026-12-29: O1 honour the switch (D18), O2 bring Gather/Rank back with real data (D20),
+O3 hide the AI cost from members (D21).
+
 - **O4 Activity detail request.** Expanding an earlier cycle calls `/layer6/cycles/<id>/activity`
   once (lazy, cached in the page). No model call.
 - **O5 Design comparison.** The design is a private claude.ai artifact the build could not open;
-  the pages follow the written spec and the brand rules. A side-by-side check against the design is
-  still to do.
+  the pages follow the written spec and the brand rules. A side-by-side check is still to do.
+- **O6 Advisor view.** The old page advisers see still has the Harvest "Live" rows and the fixed
+  Score ranges (D17). Not changed here.

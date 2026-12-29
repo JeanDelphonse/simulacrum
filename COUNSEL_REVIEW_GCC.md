@@ -81,16 +81,19 @@ before.
 
 ## 5. Things removed because they could mislead
 
-- **Harvest panel.** It listed every connector as "Live", whether connected or not. It is not shown
-  to members.
-- **Score panel.** It showed fixed dollar ranges per layer, with no "Simulated" label. It is not
-  shown to members.
-- **Explore/exploit switch.** The switch has no effect on the engine, so it is not offered. The page
-  now shows the phase as the engine decides it. An engineering decision is open.
+- **Harvest panel.** It listed every connector as "Live", whether connected or not. Members now see
+  each source's real state today, and the panel says it is today's state, not the cycle's.
+- **Score panel.** It showed fixed dollar ranges per layer, with no "Simulated" label. Members now
+  see each action's real score and, per layer, the simulation's own range labelled "Simulated" with
+  the note "an estimate, not earnings or a promise", and that it is the layer's estimate, not the
+  action's result.
+- **Explore/exploit switch.** It had no effect on the engine. The engine now honours it, so the
+  switch and the "Next cycle" wording are true.
+- **AI usage cost.** The platform's per-cycle AI cost is no longer shown to members in Compare.
 - **Old map stat boxes.** These were "Monthly income" and "Wealth (cum.)" with no label. The Map
   no longer has them.
 
-Advisers still see the old page, which includes the first two panels. Counsel may want to review
+Advisers still see the old page, which includes the old Harvest and Score panels. Counsel may want to review
 that page separately.
 
 ## 6. Wording to approve (Admin → Legal Text)
@@ -107,6 +110,7 @@ that page separately.
 | `gcc_turn_on_note` | Turning it on lets it draft; you approve every send. |
 | `gcc_explore_line` | Simi is trying different approaches to learn what works for you. From cycle {end} it focuses on what worked. |
 | `gcc_exploit_line` | Simi is focusing on the approaches that worked best in your earlier cycles. |
+| `gcc_explore_hold_line` | Simi keeps trying different approaches until you switch to focusing. |
 | `gcc_peers_note` | Suggestions from your calibration circle, without names. Layers 1 and 2 only. Nothing changes unless you accept it. |
 | `gcc_expert_empty` | No suggestions right now. |
 | `gcc_video_intro` | A narrated overview of your simulation, about 60 to 90 seconds, in your own voice. |

@@ -399,8 +399,9 @@ def main():
         check('Activity: latest cycle expanded, others collapsed',
               html.count('aria-expanded="true" aria-controls="cycBody-') == 1
               and 'aria-expanded="true" aria-controls="cycBody-%s"' % last.id in html)
-        check('Activity: next phase as the engine decides it, no switch that the engine ignores',
-              'Next cycle: exploring' in visible(html) and 'phaseToggle' not in html)
+        check('Activity: next phase as the engine decides it, with the switch',
+              'Next cycle: exploring' in visible(html) and 'id="phaseToggle" data-phase="explore"' in html
+              and 'Switch to focusing now' in html)
         check('Activity: four plain steps', all(w in html for w in ('1 Gather', '2 Rank', '3 Run', '4 Report')))
         check('Activity: "Show the run order" mounts the DAG', 'data-dag="%s"' % last.id in html
               and 'id="dagSvg"' in html)
@@ -421,6 +422,79 @@ def main():
               frag.count('class="gcc-cycle"') == min(size, max(0, 10 - size)), frag.count('class="gcc-cycle"'))
         check('Load more for another member is 403',
               client.get('/simulations/%s/gcc/cycles?page=1' % theirs.id).status_code == 403)
+
+        # ------------------------------------------------------------------
+        print('\n[4b] Explore / focus switch is honoured by the engine')
+        from app.services import layer6 as l6
+        cfg = Layer6Config.query.filter_by(simulation_id=busy.id).first()
+        check('no choice made (default 3): the schedule applies',
+              cfg.explore_phase_end_month == 3 and l6.determine_phase(busy.id, 10, cfg) == 'explore'
+              and l6.determine_phase(busy.id, l6.EXPLORE_CYCLES + 1, cfg) == 'transition')
+        r = client.put('/api/simulations/%s/layer6/phase' % busy.id, json={'phase': 'exploit'})
+        db.session.refresh(cfg)
+        check('Switch to focusing: the engine focuses from the next cycle',
+              r.status_code == 200 and l6.determine_phase(busy.id, 11, cfg) == 'exploit'
+              and l6.determine_phase(busy.id, 11) == 'exploit')
+        r, html = page(busy, '?tab=activity')
+        check('Activity after the switch: next cycle focusing, offers going back',
+              'Next cycle: focusing' in visible(html) and 'Go back to exploring' in html)
+        r, html = page(busy, '?tab=today')
+        check('Today after the switch: the focusing line',
+              'Simi is focusing on the approaches that worked best' in visible(html)
+              and 'From cycle 20' not in visible(html))
+        r = client.put('/api/simulations/%s/layer6/phase' % busy.id, json={'phase': 'explore'})
+        db.session.refresh(cfg)
+        check('Go back to exploring: the engine explores even past the schedule',
+              r.status_code == 200 and l6.determine_phase(busy.id, 40, cfg) == 'explore')
+        r, html = page(busy, '?tab=today')
+        check('Today after going back: keeps exploring until you switch',
+              'Simi keeps trying different approaches until you switch to focusing.' in visible(html))
+        check('the Run cycle path passes the config through', "determine_phase(simulation_id, cycle_number, config)"
+              in open('app/services/layer6.py', encoding='utf-8').read())
+        cfg.explore_phase_end_month = 3
+        db.session.commit()
+
+        print('\n[4c] Gather and Rank panels, and no AI cost for members')
+        from app.models.integration import UserIntegration
+        db.session.add_all([
+            UserIntegration(user_id=owner.id, provider='stripe', access_token_enc='x', connected_at=now,
+                            last_api_success_at=now - timedelta(days=1)),
+            UserIntegration(user_id=owner.id, provider='cal', access_token_enc='x', connected_at=now,
+                            token_expires_at=now - timedelta(days=2)),
+        ])
+        db.session.commit()
+        r, html = page(busy, '?tab=activity')
+        gather = re.search(r'(?s)<section class="gcc-reveal" id="gather-%s".*?</section>' % last.id, html)
+        gtext = visible(gather.group(0)) if gather else ''
+        check('Gather: a "Show the sources" control per cycle', 'data-reveal="gather-%s"' % last.id in html)
+        check('Gather: built-in services say Built in', 'Outreach email Built in' in gtext)
+        check('Gather: a connected account says Connected, with when it last worked',
+              re.search(r'Payments Connected \w{3} \d', gtext) is not None, gtext[:300])
+        check('Gather: an expired account says Needs attention', re.search(r'Calendar Needs attention', gtext) is not None)
+        check('Gather: LinkedIn not connected says so', re.search(r'LinkedIn\S* Not connected', gtext) is not None)
+        check('Gather: advanced integrations appear only once connected', 'ConvertKit' not in gtext
+              and 'Alpaca' not in gtext)
+        check('Gather: no invented "Live" status', ' Live' not in gtext)
+        check('Gather: says the states are today\'s', 'Their state today, not at the time of this cycle.' in gtext)
+        rank = re.search(r'(?s)<section class="gcc-reveal" id="rank-%s".*?</section>' % last.id, html)
+        rtext = visible(rank.group(0)) if rank else ''
+        check('Rank: a "Show the ranking" control', 'data-reveal="rank-%s"' % last.id in html)
+        check('Rank: real scores 0-100 from the queue', 'Rate Card' in rtext and ' 80 ' in rtext, rtext[:300])
+        check('Rank: change since the previous cycle', ' Same ' in rtext)
+        rank1 = re.search(r'(?s)<section class="gcc-reveal" id="rank-%s".*?</section>' % first.id,
+                          page(busy, '?tab=activity&cycle=%s' % first.id)[1])
+        check('Rank: the first cycle has no earlier one, so "New"', rank1 is None or ' New ' in visible(rank1.group(0)))
+        check('Rank: every layer range is labelled Simulated', rtext.count('Simulated $') >= 1
+              and 'an estimate, not earnings or a promise' in rtext)
+        check('Rank: no fixed dollar ranges in the diagram script', 'LAYER_RANGES[layer]' not in
+              open('app/static/js/gcc_activity.js', encoding='utf-8').read())
+        cyc_ids = [c.id for c in Layer6Cycle.query.filter_by(simulation_id=busy.id).order_by(
+            Layer6Cycle.cycle_number.desc()).limit(2).all()]
+        d = client.get('/api/simulations/%s/layer6/diff?current=%s&prior=%s' % (busy.id, cyc_ids[0], cyc_ids[1])).get_json()
+        labels = [c['label'] for c in d.get('summary_cards', [])]
+        check('Compare: the member gets no AI usage cost', 'Cycle Cost' not in labels and len(labels) >= 1, labels)
+        check('Compare: the page never shows it either', "c.label !== 'Cycle Cost'" in
+              open('app/static/js/gcc_activity.js', encoding='utf-8').read())
 
         # ------------------------------------------------------------------
         print('\n[5] Results: confirmed vs simulated, leading signals')
@@ -475,6 +549,8 @@ def main():
             if n.get('role') == 'flow' and (n.get('value') or 0) > 0:
                 sim_figs.add(gcc_page.money(n['value']))
         sim_figs.add(gcc_page.money(world['totals'].get('monthly_income', 0)))
+        for rng in gcc_page.layer_ranges(busy.id).values():     # the Rank panel's layer ranges
+            sim_figs |= set(re.findall(r'\$[\d,]+', rng))
         lane_tot = {}
         for n in world['nodes']:
             if n.get('active') and n.get('role') == 'flow':
