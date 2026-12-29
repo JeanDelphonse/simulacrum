@@ -1,0 +1,15 @@
+{# "Start from": the stored AI picks or a template. Either replaces the picks. #}
+<div class="ma-start">
+  {% if vm.ai_available %}
+  <button type="button" class="btn btn-primary ma-btn" id="maAiPicks">{{ vm.text.ma_ai_picks_btn }}</button>
+  <label class="ma-start-label" for="maTemplate">or a template for</label>
+  {% else %}
+  <label class="ma-start-label" for="maTemplate">Start from a template for</label>
+  {% endif %}
+  <select id="maTemplate" class="ma-select">
+    <option value="">Choose who you are…</option>
+    {% for t in vm.templates %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+  </select>
+  <button type="button" class="btn btn-outline ma-btn" id="maApplyTemplate">Apply</button>
+  <p class="ma-start-note">{{ vm.text.ma_start_note if vm.ai_available else vm.text.ma_start_note_one }}</p>
+</div>

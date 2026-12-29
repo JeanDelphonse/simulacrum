@@ -1,0 +1,56 @@
+{# One unlocked layer. Expects `layer`, `vm`. #}
+{% set c = vm.counts.layers[layer.n] %}
+{% set open_layers = vm.layers | selectattr('unlocked') | map(attribute='n') | list %}
+<section class="ma-panel" id="maPanel{{ layer.n }}" data-layer="{{ layer.n }}" aria-labelledby="maH{{ layer.n }}"
+         {% if layer.n != vm.current_layer %}hidden{% endif %}>
+  <div class="ma-panel-head">
+    <div>
+      <p class="ma-panel-eyebrow">Layer {{ layer.n }} · <span data-eyebrow>{{ c.picked }} of {{ c.total }}</span> picked</p>
+      <h2 class="ma-panel-title" id="maH{{ layer.n }}" tabindex="-1"><span class="ma-panel-icon" aria-hidden="true">{{ layer.icon }}</span> {{ layer.name }}</h2>
+      <p class="ma-panel-desc">{{ layer.description }}</p>
+    </div>
+    <div class="ma-panel-actions">
+      <button type="button" class="btn btn-outline ma-btn" data-pick-rec>Pick recommended</button>
+      <button type="button" class="btn btn-outline ma-btn" data-clear>Clear</button>
+    </div>
+  </div>
+
+  <div class="ma-chips" role="group" aria-label="Show agents">
+    <button type="button" class="ma-chip" data-filter="all" aria-pressed="true">All <span data-chip="all">{{ c.total }}</span></button>
+    <button type="button" class="ma-chip" data-filter="picked" aria-pressed="false">Picked <span data-chip="picked">{{ c.picked }}</span></button>
+    <button type="button" class="ma-chip" data-filter="available" aria-pressed="false">Available <span data-chip="available">{{ c.available }}</span></button>
+    <button type="button" class="ma-chip" data-filter="locked" aria-pressed="false">Locked <span data-chip="locked">{{ c.locked }}</span></button>
+  </div>
+
+  <ul class="ma-rows">
+    {% for r in layer.rows %}{% include 'simulations/setup/_agent_row.html' %}{% endfor %}
+  </ul>
+  <p class="ma-filter-empty" data-filter-empty hidden>No agents match this filter.</p>
+
+  {% if layer.auto_rows %}
+  <div class="ma-auto">
+    <h3 class="ma-auto-title">{{ vm.text.ma_auto_label }}</h3>
+    <p class="ma-auto-help">{{ vm.text.ma_auto_help }}</p>
+    <ul class="ma-auto-list">
+      {% for r in layer.auto_rows %}
+      <li><span class="ma-row-name">{{ r.name }}</span> <span class="ma-row-desc">{{ r.description }}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <nav class="ma-panel-foot" aria-label="Other layers">
+    {% if layer.n > 1 %}
+    {% set prev = vm.layers[layer.n - 2] %}
+    <a class="ma-foot-link" href="?layer={{ prev.n }}" data-layer-link="{{ prev.n }}">← Layer {{ prev.n }}: {{ prev.name }}</a>
+    {% else %}<span></span>{% endif %}
+    {% if layer.n < 5 %}
+    {% set nxt = vm.layers[layer.n] %}
+    {% if nxt.unlocked %}
+    <a class="ma-foot-link" href="?layer={{ nxt.n }}" data-layer-link="{{ nxt.n }}">Layer {{ nxt.n }}: {{ nxt.name }} →</a>
+    {% else %}
+    <span class="ma-foot-locked">Layer {{ nxt.n }} is locked</span>
+    {% endif %}
+    {% endif %}
+  </nav>
+</section>

@@ -1,0 +1,33 @@
+{# One agent row. Expects `r`, `vm`. States: picked / ready / needs / locked, kept by manage_agents.js. #}
+{% set needs = r.picked and r.missing %}
+{% set state = 'needs' if needs else ('picked' if r.picked else ('locked' if not r.open else 'available')) %}
+<li class="ma-row is-{{ state }}" id="maRow-{{ r.key }}" data-agent="{{ r.key }}">
+  <div class="ma-row-main">
+    <span class="ma-check" {% if state == 'locked' %}hidden{% endif %}>
+      <input type="checkbox" class="ma-cb" id="maCb-{{ r.key }}" data-agent="{{ r.key }}"
+             {% if r.picked %}checked{% endif %} {% if r.root %}disabled aria-describedby="maRoot-{{ r.key }}"{% endif %}>
+    </span>
+    <span class="ma-lock" {% if state != 'locked' %}hidden{% endif %} aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><rect x="3.5" y="7" width="9" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
+    <label class="ma-row-label" for="maCb-{{ r.key }}">
+      <span class="ma-row-top">
+        <span class="ma-row-name">{{ r.name }}</span>
+        {% if r.recommended %}<span class="ma-pill ma-pill-rec">Recommended</span>{% endif %}
+      </span>
+      <span class="ma-row-desc">{{ r.description }}</span>
+    </label>
+    <span class="ma-status" data-status>{% if r.root %}<span class="ma-pill ma-pill-on" id="maRoot-{{ r.key }}" title="The rate card feeds every other agent, so it stays on.">Always on</span>{% endif %}<span data-status-text>{% if needs %}<span class="ma-pill ma-pill-needs">Needs {{ r.missing | length }} detail{{ 's' if r.missing | length != 1 }}</span>{% elif r.picked %}<span class="ma-pill ma-pill-ready">Ready</span>{% endif %}</span></span>
+  </div>
+
+  <p class="ma-lockline" data-lockline {% if r.open %}hidden{% endif %}>
+    <span data-lock-reason>{{ r.lock_reason }}</span>
+    <button type="button" class="ma-linkbtn" data-pick-both hidden></button>
+  </p>
+
+  {% if r.fields %}
+  <button type="button" class="ma-settings-btn" data-settings aria-expanded="{{ 'true' if needs else 'false' }}"
+          aria-controls="maFields-{{ r.key }}" {% if not r.picked %}hidden{% endif %}>Settings <span aria-hidden="true">▾</span></button>
+  <div class="ma-fields" id="maFields-{{ r.key }}" data-fields {% if not needs %}hidden{% endif %}>
+    {% include 'simulations/setup/_param_fields.html' %}
+  </div>
+  {% endif %}
+</li>

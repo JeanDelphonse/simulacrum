@@ -1,0 +1,25 @@
+{# The agent's existing prompt-form fields, autosaved to PUT .../agents/<key>/params. Expects `r`, `vm`. #}
+<p class="ma-fields-note" data-fields-note>{% if r.picked and r.missing %}{{ vm.text.ma_needs_note_one if r.missing | length == 1 else vm.text.ma_needs_note_many | replace('{n}', r.missing | length | string) }}{% else %}{{ vm.text.ma_settings_note }}{% endif %}</p>
+<div class="ma-field-grid">
+  {% for f in r.fields %}
+  {% set fid = 'maP-' ~ r.key ~ '-' ~ f.key %}
+  <div class="ma-field{% if f.type == 'textarea' %} ma-field-wide{% endif %}" data-field="{{ f.key }}">
+    <label class="ma-field-label" for="{{ fid }}">{{ f.label }}{% if f.required %} <span class="ma-req">(required)</span>{% endif %}</label>
+    {% if f.type == 'textarea' %}
+    <textarea id="{{ fid }}" class="ma-input" rows="3" data-key="{{ f.key }}" data-layer="{{ r.layer }}"
+              aria-describedby="{{ fid }}-err" {% if f.required %}aria-required="true"{% endif %}>{{ f.value }}</textarea>
+    {% elif f.type == 'select' %}
+    <select id="{{ fid }}" class="ma-input" data-key="{{ f.key }}" data-layer="{{ r.layer }}"
+            aria-describedby="{{ fid }}-err" {% if f.required %}aria-required="true"{% endif %}>
+      <option value="">Choose…</option>
+      {% for o in f.options %}<option value="{{ o }}" {% if o == f.value %}selected{% endif %}>{{ o }}</option>{% endfor %}
+    </select>
+    {% else %}
+    <input type="text" id="{{ fid }}" class="ma-input" value="{{ f.value }}" data-key="{{ f.key }}" data-layer="{{ r.layer }}"
+           aria-describedby="{{ fid }}-err" {% if f.required %}aria-required="true"{% endif %}>
+    {% endif %}
+    <p class="ma-field-err" id="{{ fid }}-err" hidden></p>
+  </div>
+  {% endfor %}
+</div>
+<p class="ma-fields-state" data-save-state aria-live="polite"></p>

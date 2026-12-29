@@ -1,0 +1,16 @@
+{# Sticky save bar. Counts come from the same state as the layer list and chips. #}
+{% set ct = vm.counts %}
+<div class="ma-savebar" role="region" aria-label="Save your picks">
+  <div class="ma-savebar-in">
+    <div class="ma-savebar-text">
+      <p class="ma-summary" id="maSummary"><strong data-total>{{ ct.picked }} agent{{ 's' if ct.picked != 1 }} picked</strong><span data-across>{% if ct.picked %} across {{ ct.layers_with_picks }} layer{{ 's' if ct.layers_with_picks != 1 }}{% endif %}</span><span data-needs {% if not ct.needs %}hidden{% endif %}> · <strong>{{ ct.needs }} need{{ 's' if ct.needs == 1 }} details</strong></span><span data-dirty hidden> · unsaved changes</span></p>
+      <p class="ma-empty-warn" data-empty-warn {% if not ct.empty_layers %}hidden{% endif %}>{% if ct.empty_layers | length == 1 %}Layer {{ ct.empty_layers[0] }} has no agents, so that income stream won't be built.{% elif ct.empty_layers %}Layers {{ ct.empty_layers[:-1] | join(', ') }} and {{ ct.empty_layers[-1] }} have no agents, so those income streams won't be built.{% endif %}</p>
+      <p class="ma-msg" id="maMsg" role="status" aria-live="polite"></p>
+    </div>
+    <div class="ma-savebar-actions">
+      <button type="button" class="btn btn-outline ma-btn" id="maSaveLater">Save for later</button>
+      <button type="button" class="btn primary ma-btn" id="maLaunch" aria-describedby="maLaunchNote">Save and launch</button>
+    </div>
+    <p class="ma-launch-note" id="maLaunchNote">{{ vm.text.ma_launch_note }}</p>
+  </div>
+</div>

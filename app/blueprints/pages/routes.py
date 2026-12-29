@@ -1,7 +1,7 @@
 import time
 import logging
 from datetime import datetime
-from flask import render_template, redirect, url_for, jsonify, request, send_from_directory, current_app, make_response
+from flask import render_template, redirect, url_for, jsonify, request, send_from_directory, current_app, make_response, abort
 from flask_login import current_user, login_required
 from app.blueprints.pages import pages_bp
 from app.extensions import db
@@ -672,21 +672,17 @@ def simulation_page_state(sim_id):
 @pages_bp.route('/simulations/<sim_id>/setup')
 @login_required
 def simulation_setup(sim_id):
-    """Agent selector — shown before Cycle 1 and available as ongoing management."""
-    from app.models.simulation import Simulation
-    sim = Simulation.query.filter_by(id=sim_id, user_id=current_user.id).first_or_404()
-    from app.services.agent_selector import get_selector_data, PERSONA_NAMES, _PERSONA_DEFAULTS
-    # Use cached descriptions; get_selector_data regenerates automatically when the
-    # cache is empty or the resume/expertise-zone inputs changed. Forcing regen here
-    # made every /setup load block on a Haiku call.
-    selector = get_selector_data(sim)
-    edit_mode = sim.agent_selection_confirmed_at is not None
-    return render_template(
-        'simulations/agent_selector.html',
-        selector=selector,
-        edit_mode=edit_mode,
-        persona_defaults=_PERSONA_DEFAULTS,
-    )
+    """Manage agents: shown before the first launch and for ongoing changes.
+    Stored data only, no model call (MANAGE_AGENTS_V2_PLAN.md)."""
+    from app.services.manage_agents_page import build_setup_page
+    vm = build_setup_page(sim_id, current_user)
+    if vm is None:
+        abort(404)
+    requested = request.args.get('layer', type=int)
+    open_layers = [l['n'] for l in vm['layers'] if l['unlocked']]
+    vm['current_layer'] = requested if requested in open_layers else vm['default_layer']
+    vm['state']['current_layer'] = vm['current_layer']
+    return render_template('simulations/agent_selector.html', vm=vm)
 
 
 @pages_bp.route('/simulations/<sim_id>/income')
