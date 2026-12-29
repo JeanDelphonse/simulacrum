@@ -32,11 +32,52 @@
         <p>{{ s.line }}</p>
         {% if s.key == 'schedule' %}
         <button type="button" class="gcc-link" data-dag="{{ c.id }}" aria-expanded="false" aria-controls="dag-{{ c.id }}">Show the run order</button>
+        {% elif s.key == 'harvest' %}
+        <button type="button" class="gcc-link" data-reveal="gather-{{ c.id }}" aria-expanded="false" aria-controls="gather-{{ c.id }}">Show the sources</button>
+        {% elif s.key == 'score' and c.rank %}
+        <button type="button" class="gcc-link" data-reveal="rank-{{ c.id }}" aria-expanded="false" aria-controls="rank-{{ c.id }}">Show the ranking</button>
         {% endif %}
       </li>
       {% endfor %}
     </ol>
     <div class="gcc-dag-mount" id="dag-{{ c.id }}"></div>
+
+    {# Gather: where Simi reads from, in its real state today (GCC_V2_PLAN D20) #}
+    <section class="gcc-reveal" id="gather-{{ c.id }}" hidden aria-label="Cycle {{ c.number }} sources">
+      <h3 class="gcc-sub-h">Where Simi gathers from</h3>
+      <p class="gcc-small gcc-muted">Their state today, not at the time of this cycle.</p>
+      <table class="gcc-table gcc-table-sm">
+        <thead><tr><th scope="col">Source</th><th scope="col">State</th><th scope="col">Last worked</th></tr></thead>
+        <tbody>
+          {% for k in c.connections %}
+          <tr><th scope="row">{{ k.name }}</th><td><span class="gcc-conn {{ k.state }}">{{ k.word }}</span></td><td>{{ k.last or '—' }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if c.connections | selectattr('state', 'in', ['not_connected', 'expired']) | list %}
+      <a class="gcc-btn sm" href="{{ url_for('pages.settings_integrations') }}">Manage connections</a>
+      {% endif %}
+    </section>
+
+    {# Rank: every action scored this cycle (GCC_V2_PLAN D20) #}
+    {% if c.rank %}
+    <section class="gcc-reveal" id="rank-{{ c.id }}" hidden aria-label="Cycle {{ c.number }} ranking">
+      <h3 class="gcc-sub-h">How Simi ranked this cycle's actions</h3>
+      <p class="gcc-small gcc-muted">Score is 0 to 100; higher runs first. It learns from what each action produced.</p>
+      <table class="gcc-table gcc-table-sm">
+        <thead><tr><th scope="col">Action</th><th scope="col">Layer</th><th scope="col">Score</th><th scope="col">Since last cycle</th><th scope="col">Simulated range for the layer</th></tr></thead>
+        <tbody>
+          {% for r in c.rank %}
+          <tr><th scope="row">{{ r.name }}</th><td>{{ r.layer }}</td>
+            <td><span class="gcc-score"><span class="gcc-score-bar" aria-hidden="true"><i style="width:{{ r.score }}%"></i></span>{{ r.score }}</span></td>
+            <td>{{ r.change }}</td>
+            <td>{% if r.range %}<span class="gcc-sim-tag">Simulated</span> {{ r.range }}{% else %}—{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="gcc-small gcc-muted">Simulated ranges are an estimate, not earnings or a promise. They are your simulation's estimate for the whole layer, not this action's result.</p>
+    </section>
+    {% endif %}
 
     {% if c.why %}<div class="gcc-why"><b>Why</b>{{ c.why }}</div>{% endif %}
 

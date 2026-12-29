@@ -145,6 +145,20 @@ class _Ctx:
         self._counts = None
         self._settings = None
         self._meta = None
+        self._connections = None
+        self._layer_ranges = None
+
+    @property
+    def connections(self) -> list:
+        if self._connections is None:
+            self._connections = connections(self.user.id)
+        return self._connections
+
+    @property
+    def layer_ranges(self) -> dict:
+        if self._layer_ranges is None:
+            self._layer_ranges = layer_ranges(self.sim.id)
+        return self._layer_ranges
 
     @property
     def settings(self) -> dict:
@@ -490,7 +504,7 @@ def _last_cycle(ctx: _Ctx) -> dict | None:
 def build_gcc_today(ctx: _Ctx) -> dict:
     s = ctx.settings
     text = _text(['gcc_needs_empty', 'gcc_needs_footer', 'gcc_turn_on_note', 'gcc_explore_line',
-                  'gcc_exploit_line', 'gcc_expert_empty', 'gcc_confirmed_note'])
+                  'gcc_exploit_line', 'gcc_explore_hold_line', 'gcc_expert_empty', 'gcc_confirmed_note'])
     needs = needs_you(ctx)
     n_inline = int(s['gcc_needs_inline'])
     counts = engine_counts(ctx)
@@ -512,18 +526,25 @@ def build_gcc_today(ctx: _Ctx) -> dict:
 
     confirmed = _confirmed_totals(ctx.sim.id)
     cfg, latest = ctx.config, ctx.latest
-    # The switch point the engine actually uses (layer6.determine_phase), not
-    # explore_phase_end_month, which the engine does not read (GCC_V2_PLAN open item O1).
-    end = _engine_switch_cycle() if cfg else None
+    from app.services import layer6 as _l6
+    # The member's switch wins (layer6.phase_override); otherwise the engine's own
+    # switch point. Either way, what the line says is what the next cycle will do.
+    forced = _l6.phase_override(cfg)
+    end = _engine_switch_cycle() if (cfg and not forced) else None
     cycle_n = latest.cycle_number if latest else 0
     limit = int(cfg.active_cycle_limit) if cfg else None
     phase = (latest.phase if latest else None) or 'explore'
+    if forced == 'explore':
+        line = text['gcc_explore_hold_line']
+    elif forced == 'exploit' or phase != 'explore':
+        line = text['gcc_exploit_line']
+    else:
+        line = _render(text['gcc_explore_line'], end=end or '')
     explore = {
         'cycle': cycle_n, 'limit': limit, 'end': end, 'phase_word': PHASE_WORDS.get(phase, phase),
         'pct': min(100, round(100 * cycle_n / limit)) if limit else 0,
         'switch_pct': min(100, round(100 * end / limit)) if (limit and end) else None,
-        'line': (_render(text['gcc_explore_line'], end=end or '') if phase == 'explore'
-                 else text['gcc_exploit_line']),
+        'line': line,
     }
 
     all_items = needs['drafts'] + needs['decisions'] + needs['expert']
@@ -580,6 +601,87 @@ def _confirmed_totals(sim_id: str) -> dict:
 # Activity
 # ---------------------------------------------------------------------------
 
+def connections(user_id: str) -> list:
+    """The Gather step's sources and their real state today (GCC_V2_PLAN D20).
+    Built-in services are always available; accounts the member connects show
+    Connected, Needs attention (token expired or failing) or Not connected. Advanced
+    integrations appear only once connected, as everywhere else (CONNECT-001)."""
+    from app.models.integration import UserIntegration
+    from app.services import integration_registry as reg
+    recs = {r.provider: r for r in UserIntegration.query.filter_by(user_id=user_id).all()}
+    out = []
+    for meta in reg.get_all():
+        key, tier = meta.get('key'), meta.get('tier')
+        name = meta.get('status_label') or meta.get('display_name') or key
+        if tier == reg.TIER_BROKERED:
+            out.append({'name': name, 'state': 'built_in', 'word': 'Built in', 'last': ''})
+            continue
+        rec = recs.get(reg.runtime_provider(key) or '')
+        status = rec.connection_status if rec else 'not_connected'
+        if status == 'connected' and rec.health_status not in (None, '', 'healthy'):
+            status = 'expired'
+        if tier == reg.TIER_ADVANCED and status == 'not_connected':
+            continue
+        word = {'connected': 'Connected', 'expired': 'Needs attention'}.get(status, 'Not connected')
+        out.append({'name': name, 'state': status, 'word': word,
+                    'last': _fmt_date(rec.last_api_success_at) if rec and rec.last_api_success_at else ''})
+    return out
+
+
+def layer_ranges(sim_id: str) -> dict:
+    """{layer: '$low–$high / month'} from the simulation's own income streams (model
+    estimates, always shown with the Simulated label)."""
+    from app.models.simulation import IncomeStream, SimulationLayer
+    rows = IncomeStream.query.join(SimulationLayer, IncomeStream.layer_id == SimulationLayer.id).with_entities(
+        SimulationLayer.layer_number, IncomeStream.est_monthly_low, IncomeStream.est_monthly_high).filter(
+        SimulationLayer.simulation_id == sim_id).all()
+    sums = {}
+    for n, lo, hi in rows:
+        a, b = sums.get(n, (0.0, 0.0))
+        sums[n] = (a + float(lo or 0), b + float(hi or 0))
+    return {n: '%s–%s / month' % (money(lo), money(hi)) for n, (lo, hi) in sums.items() if hi > 0}
+
+
+def _prior_scores(sim_id: str, cycles: list) -> dict:
+    """{cycle_number: {action_type: score}} for the cycle before each one given."""
+    from app.models.layer6 import Layer6ActionQueue, Layer6Cycle
+    wanted = {c.cycle_number - 1 for c in cycles if c.cycle_number and c.cycle_number > 1}
+    if not wanted:
+        return {}
+    prev = Layer6Cycle.query.with_entities(Layer6Cycle.id, Layer6Cycle.cycle_number).filter(
+        Layer6Cycle.simulation_id == sim_id, Layer6Cycle.cycle_number.in_(wanted)).all()
+    by_id = {cid: n for cid, n in prev}
+    out = {}
+    if by_id:
+        for cid, at, score in Layer6ActionQueue.query.with_entities(
+                Layer6ActionQueue.cycle_id, Layer6ActionQueue.action_type, Layer6ActionQueue.priority_score).filter(
+                Layer6ActionQueue.cycle_id.in_(list(by_id))).all():
+            d = out.setdefault(by_id[cid] + 1, {})
+            d[at] = max(d.get(at, 0.0), float(score or 0))
+    return out
+
+
+def _rank_rows(ctx: _Ctx, rows: list, prior: dict) -> list:
+    """The Rank step: every action scored this cycle, highest first, with its real
+    score (0–100), the change since the previous cycle, and the layer's simulated range."""
+    best = {}
+    for q in rows:
+        s = float(q.priority_score or 0)
+        if q.action_type not in best or s > best[q.action_type][0]:
+            best[q.action_type] = (s, q.source_layer)
+    out = []
+    for at, (s, layer) in sorted(best.items(), key=lambda kv: -kv[1][0]):
+        before = prior.get(at)
+        if before is None:
+            change = 'New'
+        else:
+            d = round(100 * s) - round(100 * before)
+            change = ('Up %d' % d) if d > 0 else ('Down %d' % -d) if d < 0 else 'Same'
+        out.append({'name': _name_for(at, ctx.meta), 'layer': layer, 'score': round(100 * s),
+                    'change': change, 'range': ctx.layer_ranges.get(layer, '')})
+    return out
+
+
 def cycle_details(ctx: _Ctx, cycles: list) -> dict:
     """{cycle_id: detail} for a page of cycles, in a fixed number of queries."""
     from app.models.agent_action import AgentAction
@@ -595,6 +697,7 @@ def cycle_details(ctx: _Ctx, cycles: list) -> dict:
     with_version = {r[0] for r in ArtifactVersion.query.with_entities(ArtifactVersion.action_id).filter(
         ArtifactVersion.action_id.in_(action_ids), ArtifactVersion.is_current.is_(True)).all()} if action_ids else set()
     videos = _run_videos(ctx.sim.id, ids)
+    priors = _prior_scores(ctx.sim.id, cycles)
     meta = ctx.meta
     out = {}
     from flask import url_for
@@ -642,7 +745,8 @@ def cycle_details(ctx: _Ctx, cycles: list) -> dict:
                        + (' and more' if len(names) > 3 else ''),
             'why': c.orchestrator_reasoning or c.user_insight or '',
             'produced': produced, 'steps': steps, 'complete': complete,
-            'video': v,
+            'video': v, 'rank': _rank_rows(ctx, rows, priors.get(c.cycle_number, {})),
+            'connections': ctx.connections,
         }
     return out
 
@@ -725,13 +829,13 @@ def build_gcc_activity(ctx: _Ctx, open_cycle: str | None = None) -> dict:
     cycles = Layer6Cycle.query.with_entities(Layer6Cycle.id, Layer6Cycle.cycle_number).filter_by(
         simulation_id=ctx.sim.id).order_by(Layer6Cycle.cycle_number.desc()).all()
     phase = (ctx.latest.phase if ctx.latest else None) or 'explore'
-    # The next cycle's phase as the engine will decide it (layer6.determine_phase: a query, no
-    # model). The old Explore/Exploit switch is not offered: it moves explore_phase_end_month,
-    # which the engine does not read (GCC_V2_PLAN open item O1).
+    # The next cycle's phase as the engine will decide it, the member's switch included
+    # (layer6.determine_phase: a query, no model).
     next_phase = phase
     if ctx.config is not None:
         from app.services import layer6 as _l6
-        next_phase = _l6.determine_phase(ctx.sim.id, (ctx.latest.cycle_number if ctx.latest else 0) + 1)
+        next_phase = _l6.determine_phase(ctx.sim.id, (ctx.latest.cycle_number if ctx.latest else 0) + 1,
+                                         ctx.config)
     return {'page': page, 'compare': [{'id': cid, 'number': n} for cid, n in cycles],
             'open_cycle': open_cycle, 'phase': phase, 'phase_word': PHASE_WORDS.get(phase, phase),
             'next_phase': next_phase, 'next_phase_word': PHASE_WORDS.get(next_phase, next_phase),

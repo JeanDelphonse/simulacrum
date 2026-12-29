@@ -161,12 +161,23 @@
       }).catch(function () { btn.disabled = false; btn.textContent = 'Load more cycles'; });
   }
 
+  /* Gather / Rank: server-rendered panels, shown and hidden in place */
+  function reveal(btn) {
+    var el = document.getElementById(btn.getAttribute('data-reveal'));
+    if (!el) return;
+    var open = btn.getAttribute('aria-expanded') !== 'true';
+    el.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.textContent = btn.textContent.replace(open ? /^Show/ : /^Hide/, open ? 'Hide' : 'Show');
+  }
+
   document.addEventListener('click', function (e) {
     var t;
     if ((t = e.target.closest('.gcc-cycle-toggle'))) {
       var li = t.closest('.gcc-cycle');
       setOpen(li, t.getAttribute('aria-expanded') !== 'true');
     } else if ((t = e.target.closest('[data-dag]'))) { toggleDag(t); }
+    else if ((t = e.target.closest('[data-reveal]'))) { reveal(t); }
     else if ((t = e.target.closest('[data-share]'))) { share(t); }
     else if ((t = e.target.closest('[data-watch]'))) { watch(t); }
     else if ((t = e.target.closest('[data-more]'))) { loadMore(t); }
@@ -217,9 +228,10 @@
   }
   function renderDiff(d) {
     var h = '<ul class="gcc-diff-cards">';
-    (d.summary_cards || []).forEach(function (c) {
+    // The platform's AI usage cost ("Cycle Cost") is not shown to members (GCC_V2_PLAN O3)
+    (d.summary_cards || []).filter(function (c) { return c.label !== 'Cycle Cost'; }).forEach(function (c) {
       var dollars = c.format === 'dollars';
-      var label = c.label === 'Cycle Cost' ? 'AI usage cost' : c.label;
+      var label = c.label;
       var cur = dollars ? '$' + (c.current || 0).toFixed(2) : (c.current || 0);
       var pri = dollars ? '$' + (c.prior || 0).toFixed(2) : (c.prior || 0);
       h += '<li><span class="gcc-small gcc-muted">' + esc(label) + '</span><b>' + esc(cur) + '</b>' +
@@ -260,4 +272,14 @@
   }
 
   /* ── Explore / focus switch (same PUT /layer6/phase) ────────────────── */
+  var tog = document.getElementById('phaseToggle');
+  if (tog) {
+    tog.addEventListener('click', function () {
+      var next = tog.getAttribute('data-phase') === 'explore' ? 'exploit' : 'explore';
+      tog.disabled = true;
+      U.api(L6 + '/phase', { method: 'PUT', body: { phase: next } }).then(function () {
+        window.location.reload();
+      }).catch(function (e) { tog.disabled = false; U.toast('Could not switch: ' + e.message); });
+    });
+  }
 })();

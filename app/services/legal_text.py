@@ -416,6 +416,8 @@ DEFAULTS = {
                          'focuses on what worked.'),
     'gcc_exploit_line': ('GCC Today: the explore/focus sentence while focusing',
                          'Simi is focusing on the approaches that worked best in your earlier cycles.'),
+    'gcc_explore_hold_line': ('GCC Today: the explore/focus sentence after "Go back to exploring"',
+                              'Simi keeps trying different approaches until you switch to focusing.'),
     'gcc_peers_note': ('GCC Map: what "Compare with peers" shows',
                        'Suggestions from your calibration circle, without names. Layers 1 and 2 only. Nothing '
                        'changes unless you accept it.'),

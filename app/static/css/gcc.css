@@ -559,3 +559,15 @@
 .gcc .escalation-table th { font-size: .8rem; color: var(--gcc-ink-2); font-weight: 700; }
 #replayNote { margin: 0 0 10px; }
 .gcc ol.gcc-how { list-style: none; padding-left: 0; }
+
+/* Gather and Rank panels in a cycle (GCC_V2_PLAN D20) */
+.gcc-reveal { margin: 14px 0 6px; padding: 14px 16px; border: 1px solid var(--gcc-rule); border-radius: 10px; background: #fff; overflow-x: auto; }
+.gcc-reveal .gcc-sub-h { margin-top: 0; }
+.gcc-table-sm th, .gcc-table-sm td { padding: 8px 10px; }
+.gcc-conn { font-weight: 700; }
+.gcc-conn.connected, .gcc-conn.built_in { color: var(--gcc-teal-text, #0B6E66); }
+.gcc-conn.expired { color: #8A5300; }
+.gcc-conn.not_connected { color: var(--gcc-ink-2); }
+.gcc-score { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.gcc-score-bar { width: 64px; height: 6px; border-radius: 3px; background: var(--gcc-alt); overflow: hidden; }
+.gcc-score-bar i { display: block; height: 100%; background: var(--gcc-blue, #2C4F7C); }

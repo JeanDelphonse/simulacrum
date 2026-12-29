@@ -3,7 +3,8 @@
 <div class="gcc-act-head">
   <div>
     <h2 class="gcc-h2">Every cycle, newest first</h2>
-    <p class="gcc-sub">This cycle: <b>{{ vm.phase_word | lower }}</b>.{% if vm.configured %} Next cycle: <b>{{ vm.next_phase_word | lower }}</b>.{% endif %}</p>
+    <p class="gcc-sub">This cycle: <b>{{ vm.phase_word | lower }}</b>.{% if vm.configured %} Next cycle: <b>{{ vm.next_phase_word | lower }}</b>.
+      <button type="button" class="gcc-link" id="phaseToggle" data-phase="{{ vm.next_phase }}">{% if vm.next_phase == 'explore' %}Switch to focusing now{% else %}Go back to exploring{% endif %}</button>{% endif %}</p>
   </div>
   {% if vm.compare | length > 1 %}
   <form class="gcc-compare" id="compareForm" aria-label="Compare two cycles">

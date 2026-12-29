@@ -409,7 +409,7 @@ def run_cycle_preview(sim_id):
 
     # ── Next cycle preview ───────────────────────────────────────────────────
     next_cycle_number = (last_cycle.cycle_number + 1) if last_cycle else 1
-    phase = determine_phase(sim_id, next_cycle_number)
+    phase = determine_phase(sim_id, next_cycle_number, cfg)
     n_to_suggest = max(1, min(8, cfg.actions_per_cycle))
 
     completed_types = {
@@ -1185,12 +1185,9 @@ def override_phase(sim_id):
     if phase not in ('explore', 'exploit'):
         return jsonify({'error': "phase must be 'explore' or 'exploit'"}), 400
 
-    if phase == 'exploit':
-        # Force end of explore phase immediately
-        cfg.explore_phase_end_month = 0
-    else:
-        # Reset back to exploration
-        cfg.explore_phase_end_month = 99
+    # determine_phase honours these two values from the next cycle on
+    from app.services.layer6 import PHASE_FORCE_EXPLOIT, PHASE_FORCE_EXPLORE
+    cfg.explore_phase_end_month = PHASE_FORCE_EXPLOIT if phase == 'exploit' else PHASE_FORCE_EXPLORE
 
     log = Layer6ExecutionLog(
         simulation_id=sim_id,
@@ -2442,6 +2439,10 @@ def cycle_diff(sim_id):
             'format': 'dollars',
         },
     ]
+    # The platform's AI usage cost is not the member's business (GCC_V2_PLAN O3):
+    # members don't get it; an advisor reading the cycle still does.
+    if sim.user_id == current_user.id:
+        summary_cards = [c for c in summary_cards if c['label'] != 'Cycle Cost']
 
     # Section 1 — Agents dispatched
     agents_dispatched = []

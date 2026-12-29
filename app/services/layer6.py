@@ -151,8 +151,36 @@ def _months_since(created_at: datetime) -> int:
 EXPLORE_CYCLES = 19
 TRANSITION_CYCLES = 3
 
+# The member's Explore/Focus switch (PUT /layer6/phase) stores its choice in
+# Layer6Config.explore_phase_end_month: 0 = focus now, 99 = keep exploring. Any
+# other value (the column default is 3, never set by a screen) means "no choice
+# made": the schedule below applies.
+PHASE_FORCE_EXPLOIT = 0
+PHASE_FORCE_EXPLORE = 99
 
-def determine_phase(simulation_id: str, cycle_number: int) -> str:
+
+def phase_override(config) -> str | None:
+    """'exploit' or 'explore' when the member has used the switch, else None."""
+    if config is None or config.explore_phase_end_month is None:
+        return None
+    end = int(config.explore_phase_end_month)
+    if end == PHASE_FORCE_EXPLOIT:
+        return 'exploit'
+    if end >= PHASE_FORCE_EXPLORE:
+        return 'explore'
+    return None
+
+
+def determine_phase(simulation_id: str, cycle_number: int, config=None) -> str:
+    """The phase for a cycle. The member's switch wins; otherwise explore for
+    EXPLORE_CYCLES cycles, shift for TRANSITION_CYCLES, then focus (re-exploring
+    if yield drops). Pass config when the caller already has it."""
+    if config is None:
+        from app.models.layer6 import Layer6Config
+        config = Layer6Config.query.filter_by(simulation_id=simulation_id).first()
+    forced = phase_override(config)
+    if forced:
+        return forced
     if cycle_number <= EXPLORE_CYCLES:
         return 'explore'
     if cycle_number <= EXPLORE_CYCLES + TRANSITION_CYCLES:
@@ -890,7 +918,7 @@ def run_orchestrator_cycle(simulation_id: str, force_rerun: bool = False) -> dic
     cycle_number = (last_cycle.cycle_number + 1) if last_cycle else 1
 
     # Determine phase using cycle-number-based 37% rule
-    phase = determine_phase(simulation_id, cycle_number)
+    phase = determine_phase(simulation_id, cycle_number, config)
 
     # Manual force-rerun dispatches every eligible agent; scheduled cycles cap at 5-8
     n_to_dispatch = 999 if force_rerun else max(5, min(8, config.actions_per_cycle))
