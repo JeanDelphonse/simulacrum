@@ -286,8 +286,8 @@ def _numbers(sim_id: str, pad_pct: int, text: dict) -> dict:
 
 
 def _prospect_tiers(sim) -> dict:
-    """The prospect-count choices of the Configure & Run panel, as /pyramid
-    gives them (SIM-REQ-PROSPECT-001); prices come from Admin pricing."""
+    """The prospect-count choices of the Configure & Run panel, as the old /pyramid endpoint
+    gave them (SIM-REQ-PROSPECT-001); prices come from Admin pricing."""
     from app.services.pricing_service import format_price_usd, get_prospect_tier_config
     cfg = get_prospect_tier_config(effective=True)
     current = sim.prospect_tier or 1

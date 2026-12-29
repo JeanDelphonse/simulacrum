@@ -127,7 +127,7 @@ Nothing links to the old anchors (`#pyr-…` and the like). The Stripe return (`
 ## Open items
 
 - **Design comparison at 1440:** waiting on the mockup file.
-- **`GET /api/simulations/<id>/pyramid` is now unused.** I propose removing it in a follow-up; it's kept for now.
+- **`GET /api/simulations/<id>/pyramid`:** removed (nothing called it after v2).
 - **Site logo contrast:** the gold "SI" fails automated contrast checks site-wide. It's a logotype, so it's exempt, but you could darken it if you want a clean 100.
 - **D9 server-side lock check:** not added. The page disables locked switches, and the endpoint behaves as it did before.
 - **Counsel review:** the `sp_*` strings are DRAFT; see `COUNSEL_REVIEW_SIMULATION_PAGE.md`.

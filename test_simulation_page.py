@@ -530,6 +530,7 @@ def main():
         check('page data for the scripts', data['sim_id'] == sim.id and 'rate_card' in data['agents']
               and data['agents']['rate_card']['state'] == 'done' and 'rate_card' in data['selection'])
         check('no calibration-summary fetch any more', '/calibration' not in html and '/pyramid' not in html)
+        check('the retired /pyramid endpoint is gone', client.get('/api/simulations/%s/pyramid' % sim.id).status_code == 404)
         r = client.get('/simulations/%s?layer=2' % sim.id).get_data(as_text=True)
         check('?layer=2 opens Layer 2', _re.findall(r'id="sp-tab-(\d)"[^>]*aria-selected="true"', r) == ['2'])
         r = client.get('/simulations/%s?tier_upgraded=2&run_agent=role_search&run_layer=3' % sim.id).get_data(as_text=True)
