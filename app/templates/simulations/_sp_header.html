@@ -1,0 +1,41 @@
+{# Simulation page v2: page header. Needs vm, can_refine. #}
+<a class="sp-back" href="{{ url_for('pages.dashboard') }}">← Dashboard</a>
+<header class="sp-head">
+  <div class="sp-head-text">
+    <h1 class="sp-title">{{ vm.sim.name }}</h1>
+    <p class="sp-meta">
+      {% if vm.sim.expertise_zone %}<span>{{ vm.sim.expertise_zone }}</span><span aria-hidden="true">·</span>{% endif %}
+      <span>Wealth simulation</span><span aria-hidden="true">·</span>
+      {% if vm.sim.complete %}<span class="sp-status sp-status-ok" id="spStatus">Complete</span>
+      {% elif vm.sim.generating %}<span class="sp-status sp-status-warn" id="spStatus">Generating</span>
+      {% else %}<span class="sp-status" id="spStatus">{{ vm.sim.status | title }}</span>{% endif %}
+      <span aria-hidden="true">·</span>
+      <span>Created {{ vm.sim.created_at.strftime('%B %d, %Y') }}</span>
+    </p>
+  </div>
+  <div class="sp-actions">
+    <button type="button" class="sp-btn sp-btn-ghost" id="spShareBtn">Share</button>
+    {% set more_export = vm.is_owner and vm.sim.complete %}
+    {% set more_manage = vm.is_owner and vm.sim.confirmed %}
+    {% set more_sme = vm.is_owner and vm.sim.complete and guide_available() %}
+    {% if more_export or more_manage or more_sme %}
+    <div class="sp-more" id="spMore">
+      <button type="button" class="sp-btn sp-btn-ghost" id="spMoreBtn" aria-haspopup="menu" aria-expanded="false"
+              aria-controls="spMoreMenu">More <span aria-hidden="true">▾</span></button>
+      <div class="sp-menu" id="spMoreMenu" role="menu" aria-labelledby="spMoreBtn" hidden>
+        {% if more_export %}<button type="button" role="menuitem" class="sp-menu-item" id="spExportBtn" tabindex="-1">Export PDF</button>{% endif %}
+        {% if more_manage %}<a role="menuitem" class="sp-menu-item" tabindex="-1" href="{{ url_for('pages.simulation_setup', sim_id=vm.sim.id) }}">Manage Agents</a>{% endif %}
+        {% if more_sme %}<a role="menuitem" class="sp-menu-item" tabindex="-1" href="{{ url_for('guide.console_page', sim=vm.sim.id) }}"
+           title="Set one goal per income layer for this simulation with Simi. Nothing changes until you approve.">Open SME Console</a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    <a class="sp-btn sp-btn-gold sp-gcc" href="{{ url_for('pages.gcc_view', sim_id=vm.sim.id) }}">Open Growth Command Center</a>
+  </div>
+</header>
+{% if vm.sim.generating %}
+<div class="sp-generating" role="status" id="spGenerating">
+  <span class="sp-spinner" aria-hidden="true"></span>
+  <span id="spGeneratingText">{{ vm.text.sp_next_generating }}</span>
+</div>
+{% endif %}

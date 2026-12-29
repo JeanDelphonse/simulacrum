@@ -30,7 +30,7 @@ NUMBER_FIELDS = (
 )
 
 TEXT_KEYS = (
-    'sp_numbers_note', 'sp_numbers_empty', 'sp_numbers_header', 'sp_opps_note',
+    'sp_numbers_note', 'sp_numbers_empty', 'sp_confidence_empty', 'sp_numbers_header', 'sp_opps_note',
     'sp_agents_approval', 'sp_bulk_confirm', 'sp_bullets_label',
     'sp_next_generating', 'sp_next_review', 'sp_next_review_btn',
     'sp_next_rate_card', 'sp_next_rate_card_btn', 'sp_next_run', 'sp_next_run_btn',
@@ -103,6 +103,15 @@ def pct(value, scale) -> float:
     if not scale or value is None:
         return 0.0
     return round(max(0.0, min(100.0, float(value) * 100.0 / float(scale))), 1)
+
+
+def _opp_bar(low, high, scale) -> dict:
+    """Bar geometry in percent of the scale. A one-sided figure draws from 0
+    (or from the low end) so a ceiling still shows; at least 1% wide."""
+    lo = pct(low, scale) if low is not None else 0.0
+    hi = pct(high, scale) if high is not None else lo
+    left = lo if low is not None else 0.0
+    return {'low': lo, 'high': hi, 'left': left, 'width': round(max(hi - left, 1.0), 1)}
 
 
 def match_agents(opp_text: str, layer_agents: list, min_score: float, limit: int) -> list:
@@ -258,7 +267,8 @@ def _numbers(sim_id: str, pad_pct: int, text: dict) -> dict:
             'low': cal.format_value(low, run.unit),
             'mid': cal.format_value(mid, run.unit),
             'high': cal.format_value(high, run.unit),
-            'bar': {'low': pct(low, scale), 'mid': pct(mid, scale), 'high': pct(high, scale)},
+            'bar': {'low': pct(low, scale), 'mid': pct(mid, scale), 'high': pct(high, scale),
+                    'width': round(max(pct(high, scale) - pct(low, scale), 1.0), 1)},
             'tier': run.confidence_tier,
             'tier_label': TIER_LABELS.get(run.confidence_tier, run.confidence_tier),
             'sources_url': ('/simulations/{}/artifacts/{}'.format(sim_id, run.action_id)
@@ -273,6 +283,23 @@ def _numbers(sim_id: str, pad_pct: int, text: dict) -> dict:
         confidence = {'tier': weakest, 'label': TIER_LABELS.get(weakest, weakest),
                       'note': text['sp_numbers_note'], 'sources_url': src}
     return {'enabled': enabled, 'has_data': bool(tiers), 'cards': cards, 'confidence': confidence}
+
+
+def _prospect_tiers(sim) -> dict:
+    """The prospect-count choices of the Configure & Run panel, as /pyramid
+    gives them (SIM-REQ-PROSPECT-001); prices come from Admin pricing."""
+    from app.services.pricing_service import format_price_usd, get_prospect_tier_config
+    cfg = get_prospect_tier_config(effective=True)
+    current = sim.prospect_tier or 1
+    counts = {1: cfg['tier1_count'], 2: cfg['tier2_count'], 3: cfg['tier3_count']}
+    prices = {1: 0, 2: cfg['tier2_price_cents'], 3: cfg['tier3_price_cents']}
+    options = []
+    for t in (1, 2, 3):
+        delta = max(0, prices[t] - prices.get(current, 0)) if t > current else 0
+        options.append({'tier': t, 'count': counts[t], 'cumulative_price_cents': prices[t],
+                        'delta_cents': delta, 'delta_usd': format_price_usd(delta) if delta else None,
+                        'is_current': t == current})
+    return {'current': current, 'options': options}
 
 
 # ---------------------------------------------------------------------------
@@ -374,6 +401,9 @@ def build_simulation_page(sim, user, requested_layer=None, can_edit: bool = None
                 'last_inputs': (last.user_inputs or {}) if last else {},
                 'artifact_id': last.id if (last and last.status == AgentAction.STATUS_COMPLETE) else None,
                 'missing_prereqs': [p for p in prereqs if p not in done],
+                'missing_labels': [agent_by_type.get(p, {}).get('label', p) for p in prereqs if p not in done],
+                'artifact_url': ('/simulations/{}/artifacts/{}'.format(sim.id, last.id)
+                                 if (last and last.status == AgentAction.STATUS_COMPLETE) else None),
             })
 
         # Recommended: on the selector's list, in this layer, not on, not locked;
@@ -397,10 +427,15 @@ def build_simulation_page(sim, user, requested_layer=None, can_edit: bool = None
         rows.sort(key=lambda r: (order[group(r)], r['label'].lower()))
 
         on = [r for r in rows if r['is_on']]
+        # Badges ignore event-triggered agents: they run when their event fires,
+        # so they must not keep a layer "unfinished" forever.
+        on_core = [r for r in on if not r['triggered']]
         states[n] = {
             'on': len(on),
             'done_on': sum(1 for r in on if r['is_done']),
             'done': sum(1 for r in rows if r['is_done']),
+            'on_core': len(on_core),
+            'done_on_core': sum(1 for r in on_core if r['is_done']),
         }
         on_by_layer[n] = len(on)
         # Event-triggered agents run when their event fires, not on a click.
@@ -416,7 +451,8 @@ def build_simulation_page(sim, user, requested_layer=None, can_edit: bool = None
         }
 
     # ---- tabs, badges, default layer ---------------------------------------
-    badges = layer_badges(states, unlocked, cfg['sp_badge_finished_rule'])
+    badges = layer_badges({k: {'on': v['on_core'], 'done_on': v['done_on_core'], 'done': v['done']}
+                           for k, v in states.items()}, unlocked, cfg['sp_badge_finished_rule'])
     available = set(layer_rows) or set(LAYERS)
     active = default_layer(requested_layer, badges, unlocked, available, cfg['sp_default_layer'])
     taglines = cfg['sp_layer_taglines']
@@ -434,8 +470,11 @@ def build_simulation_page(sim, user, requested_layer=None, can_edit: bool = None
             'locked': not unlocked.get(n, True),
             'lock_text': agent_selector.LAYER_LOCK_CONDITIONS.get(n) if not unlocked.get(n, True) else None,
             'generated': n in layer_rows,
-            'counts': {'done': st['done'], 'ready': ready_by_layer[n],
-                       'on': st['on'], 'off': sidebars[n]['total'] - st['on']},
+            # done + waiting (on, not done) + off (not on, not done) = total
+            'counts': {'done': st['done'], 'waiting': st['on'] - st['done_on'],
+                       'off': sidebars[n]['total'] - st['on'] - (st['done'] - st['done_on']),
+                       'on': st['on'], 'total': sidebars[n]['total'],
+                       'ready_to_run': ready_by_layer[n]},
             'active': n == active,
         })
 
@@ -469,7 +508,7 @@ def build_simulation_page(sim, user, requested_layer=None, can_edit: bool = None
                 'channels': split_channels(s.platform),
                 'low': s.est_monthly_low,
                 'high': s.est_monthly_high,
-                'bar': {'low': pct(s.est_monthly_low, scale), 'high': pct(s.est_monthly_high, scale)},
+                'bar': _opp_bar(s.est_monthly_low, s.est_monthly_high, scale),
                 'reasoning': s.ai_reasoning,
                 'evidence': s.deliverable_refs or [],
                 'format': ' · '.join(fmt),
@@ -481,6 +520,7 @@ def build_simulation_page(sim, user, requested_layer=None, can_edit: bool = None
             'layer': n,
             'generated': True,
             'tab': tab,
+            'short_name': tab['short_name'],
             'eyebrow': tab['tagline'],
             'icon': tab['icon'],
             'headline': summary.get('headline') or tab['short_name'],
@@ -515,6 +555,34 @@ def build_simulation_page(sim, user, requested_layer=None, can_edit: bool = None
         step['button'] = legal_text.render(raw_text[btn_key], **vals) if btn_key in raw_text else None
         next_step = step
 
+    # ---- what the browser needs: the slide-over agents, the selection the
+    # switches write back through PUT /agents, and the prospect tiers ---------
+    from app.services import integration_registry
+    from app.services.agent_registry import CONTACT_AGENTS
+    agents_js = {}
+    any_running = False
+    for n in LAYERS:
+        for r in sidebars[n]['agents']:
+            meta = agent_by_type.get(r['action_type'], {})
+            agents_js[r['action_type']] = {
+                'action_type': r['action_type'],
+                'label': r['label'],
+                'description': r['description'],
+                'layer': n,
+                'state': r['state'],
+                'run_state': r['run_state'],
+                'prompt_form': r['prompt_form'],
+                'last_inputs': r['last_inputs'] if can_edit else {},
+                'artifact_id': r['artifact_id'],
+                'contact': r['action_type'] in CONTACT_AGENTS,
+                'integrations': [integration_registry.display_name(k) for k in meta.get('integrations', [])],
+            }
+            any_running = any_running or r['run_state'] == 'running'
+
+    prospect = None
+    if can_edit:
+        prospect = _prospect_tiers(sim)
+
     return {
         'sim': {
             'id': sim.id,
@@ -523,10 +591,16 @@ def build_simulation_page(sim, user, requested_layer=None, can_edit: bool = None
             'expertise_zone': sim.expertise_zone,
             'created_at': sim.created_at,
             'generating': generating,
+            'complete': sim.status == 'complete',
+            'confirmed': sim.agent_selection_confirmed_at is not None,
             'prospect_tier': sim.prospect_tier or 1,
         },
         'is_owner': is_owner,
         'can_edit': can_edit,
+        'selection': sorted(selection),
+        'agents_js': agents_js,
+        'any_running': any_running,
+        'prospect': prospect,
         'settings': cfg,
         'text': text,
         'numbers': numbers,

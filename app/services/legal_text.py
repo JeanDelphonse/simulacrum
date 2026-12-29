@@ -344,6 +344,8 @@ DEFAULTS = {
                         'Ranges, not point estimates, each anchored to a cited source.'),
     'sp_numbers_empty': ('Simulation page: number card with no data yet (item 3)',
                          'Not enough data yet. Your Rate Card agent fills this in.'),
+    'sp_confidence_empty': ('Simulation page: confidence card with no data yet (item 3)',
+                            'No rating yet. It appears with your first numbers.'),
     'sp_numbers_header': ('Simulation page: "Your numbers" header note (item 1)', 'Estimates, not promises'),
     'sp_opps_note': ('Simulation page: opportunities card header (item 1)',
                      'Monthly income ranges are estimates, not promises · scale $0 to {scale} a month'),
@@ -399,10 +401,35 @@ def ensure_seeded() -> None:
         db.session.commit()
 
 
+def _request_cache():
+    """Per-request {key: body}: a page that repeats a text (one estimate per
+    opportunity) reads it once. Outside a request nothing is cached."""
+    try:
+        from flask import has_request_context, request
+        if not has_request_context():
+            return None
+        cache = getattr(request, '_legal_text_cache', None)
+        if cache is None:
+            cache = {}
+            setattr(request, '_legal_text_cache', cache)
+        return cache
+    except Exception:
+        return None
+
+
+def _forget(key: str) -> None:
+    cache = _request_cache()
+    if cache is not None:
+        cache.pop(key, None)
+
+
 def get(key: str, **values) -> str:
     """The current wording for ``key`` (the stored row, else the draft default)."""
     if key not in DEFAULTS:
         raise KeyError('unknown legal text key %r' % key)
+    cache = _request_cache()
+    if cache is not None and key in cache:
+        return _render(cache[key], values)
     body = DEFAULTS[key][1]
     try:
         from app.models.compliance import LegalText
@@ -411,6 +438,8 @@ def get(key: str, **values) -> str:
             body = row.body
     except Exception:            # table missing before the migration: use the draft
         logger.debug('legal_texts unavailable; using default for %s', key)
+    if cache is not None:
+        cache[key] = body
     return _render(body, values)
 
 
@@ -430,6 +459,9 @@ def bodies(keys) -> dict:
                 out[row.key] = row.body
     except Exception:
         logger.debug('legal_texts unavailable; using defaults')
+    cache = _request_cache()
+    if cache is not None:
+        cache.update(out)
     return out
 
 
@@ -457,6 +489,7 @@ def update(key: str, body: str, admin_id: str) -> None:
     old = row.body
     row.body, row.status = body, LegalText.STATUS_DRAFT
     row.version = (row.version or 1) + 1
+    _forget(key)
     row.updated_by, row.updated_at = admin_id, datetime.utcnow()
     AuditLog.log('legal_text_updated', user_id=admin_id, resource_id=row.id,
                  metadata={'key': key, 'version': row.version, 'old': old[:500], 'new': body[:500]})

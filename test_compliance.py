@@ -215,8 +215,11 @@ def main():
         page = client.get('/simulations/%s' % sim.id).get_data(as_text=True)
         check('the results page shows ranges through the component', page.count('class="est"') == 2
               and '$1,000–$2,500/mo' in page and '$3,000–$7,500/mo' in page)
-        check('…each labelled and with its basis one click away',
-              page.count(legal_text.get('estimate_label')) >= 2 and page.count('How we estimated this') == 2
+        # Simulation page v2 (counsel item 1): the estimate wording sits once in each
+        # section header instead of on every figure; the basis stays on every figure.
+        check('…labelled once per section, with each basis one click away',
+              page.count('Monthly income ranges are estimates, not promises') == 2
+              and 'class="est-label"' not in page and page.count('How we estimated this') == 2
               and 'Assumes two clients a month at market rates.' in page)
         check('…and the base-rate note on Layer 3 only', page.count('class="est-p est-base"') == 1)
         tpl = app.jinja_env.from_string("{% import 'partials/_estimate.html' as e %}{{ e.estimate(None, 4000) }}|"

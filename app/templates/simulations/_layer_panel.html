@@ -1,0 +1,66 @@
+{# Simulation page v2: one layer's tab panel. Needs vm, panel, est, can_refine.
+   All five are rendered; the tabs show one (plan D8). #}
+{% set n = panel.layer %}
+<section class="sp-panel" role="tabpanel" id="sp-panel-{{ n }}" aria-labelledby="sp-tab-{{ n }}" tabindex="0"
+         data-layer="{{ n }}"{% if not panel.tab.active %} hidden{% endif %}>
+  {% if not panel.generated %}
+  <div class="sp-card sp-empty-layer">
+    <span class="sp-layer-icon" aria-hidden="true">{{ panel.tab.icon }}</span>
+    <p>{% if vm.sim.generating %}Layer {{ n }} is being written…{% else %}Layer {{ n }} has not been generated for this simulation.{% endif %}</p>
+  </div>
+  {% else %}
+  <div class="sp-panel-grid">
+    <div class="sp-main">
+      <article class="sp-card sp-intro">
+        <div class="sp-intro-top">
+          <span class="sp-layer-icon" aria-hidden="true">{{ panel.icon }}</span>
+          <p class="sp-eyebrow sp-eyebrow-teal">Layer {{ n }}{% if panel.eyebrow %} · {{ panel.eyebrow }}{% endif %}</p>
+          <span class="sp-priority sp-priority-{{ panel.priority }}">{{ 'High priority' if panel.priority == 'high' else 'Medium priority' }}</span>
+        </div>
+        <h2 class="sp-h2 sp-intro-h">{{ panel.headline }}</h2>
+        {% if panel.bullets %}
+        <h3 class="sp-h4">{{ vm.text.sp_bullets_label }}</h3>
+        <ul class="sp-bullets">{% for b in panel.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if panel.narrative %}
+        <details class="sp-analysis">
+          <summary>Read the full analysis</summary>
+          <p>{{ panel.narrative }}</p>
+        </details>
+        {% endif %}
+      </article>
+
+      <section class="sp-card sp-opps" aria-labelledby="sp-opps-h-{{ n }}">
+        <div class="sp-opps-head">
+          <h3 class="sp-h3" id="sp-opps-h-{{ n }}">{{ panel.opportunities | length }} {{ 'opportunity' if panel.opportunities | length == 1 else 'opportunities' }}, by potential</h3>
+          <p class="sp-section-note">{% if panel.opp_scale %}{{ panel.opp_note }}{% else %}{{ legal('estimate_label') }}{% endif %}</p>
+        </div>
+        {% if panel.opportunities %}
+        <div class="sp-opp-list">
+          {% for o in panel.opportunities %}{% set opp_first = loop.first %}{% include 'simulations/_opportunity.html' %}{% endfor %}
+        </div>
+        {% else %}
+        <p class="sp-muted">No opportunities were written for this layer.</p>
+        {% endif %}
+        {% if can_refine %}
+        <div class="sp-refine">
+          <button type="button" class="sp-link-btn" data-refine="{{ n }}" aria-expanded="false"
+                  aria-controls="sp-refine-{{ n }}">Refine this layer</button>
+          <form class="sp-refine-form" id="sp-refine-{{ n }}" data-layer="{{ n }}" hidden>
+            <label for="sp-refine-in-{{ n }}">What should change? For example: focus on remote-friendly work only.</label>
+            <textarea id="sp-refine-in-{{ n }}" rows="2" required maxlength="500"></textarea>
+            <div class="sp-refine-actions">
+              <button type="submit" class="sp-btn sp-btn-teal">Refine</button>
+              <span class="sp-form-msg" role="status"></span>
+            </div>
+          </form>
+        </div>
+        {% endif %}
+      </section>
+    </div>
+    <aside class="sp-side" aria-label="Layer {{ n }} agents" id="sp-side-{{ n }}">
+      {% set sb = panel.sidebar %}{% include 'simulations/_agents_sidebar.html' %}
+    </aside>
+  </div>
+  {% endif %}
+</section>

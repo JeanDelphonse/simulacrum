@@ -31,6 +31,18 @@
   --wrap: 1180px;
   --r-ui: 12px;
   --r-btn: 8px;
+  /* Simulation page v2 (text shades meet 4.5:1 on white) */
+  --teal-text: #0B6E66;
+  --layer-blue: #2C4F7C;
+  --mint: #8ED2C6;
+  --mint-bg: #E8F6F3;
+  --gold-bg: #FBF3E2;
+  --gold-text: #7A5A12;
+  --ok-text: #15703A;
+  --ok-bg: #E6F4EA;
+  --warn-text: #8A4A06;
+  --warn-bg: #FEF3C7;
+  --danger-text: #B42318;
 
   /* Legacy names used across page templates, mapped onto the system. */
   --navy: var(--ink);

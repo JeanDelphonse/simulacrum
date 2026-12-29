@@ -376,6 +376,15 @@ def main():
         PlatformSetting.set('calibration_enabled', 'false')
         check('calibration off -> no numbers', sp.build_simulation_page(sim, owner)['numbers']['has_data'] is False)
         PlatformSetting.set('calibration_enabled', 'true')
+        bp = AgentAction(id=generate_id(), simulation_id=sim.id, layer_number=1, action_type='booking_page',
+                         status='complete', created_at=now)
+        db.session.add(bp)
+        db.session.commit()
+        tb = {t['layer']: t['badge'] for t in sp.build_simulation_page(sim, owner)['tabs']}
+        check('triggered agents waiting do not keep a layer unfinished', tb[1] == 'finished' and tb[2] == 'start'
+              and tb[3] == 'next', tb)
+        db.session.delete(bp)
+        db.session.commit()
 
         # Approvals: an escalated queue item -> GCC escalations
         cyc = Layer6Cycle(id=generate_id(), simulation_id=sim.id, cycle_number=1, cycle_started_at=now)
@@ -469,6 +478,95 @@ def main():
         from app.models.audit_log import AuditLog
         check('admin save audited', AuditLog.query.filter_by(action='sim_page_setting').count() >= 1)
         PlatformSetting.set('sp_recommended_n', '')
+
+        # --------------------------------------------------------------
+        print('\n[7b] The page')
+        import json as _json
+        import re as _re
+        stranger = mk_user('str@example.test', 'Str Example')
+        db.session.commit()
+        login(owner.id)
+        cnt = {'n': 0}
+
+        def _cq(*a, **k):
+            cnt['n'] += 1
+        event.listen(db.engine, 'before_cursor_execute', _cq)
+        r = client.get('/simulations/%s' % sim.id)
+        event.remove(db.engine, 'before_cursor_execute', _cq)
+        html = r.get_data(as_text=True)
+        check('owner: 200', r.status_code == 200, r.status_code)
+        check('page query count <= 93 (old page + its two API calls)', cnt['n'] <= 93, cnt['n'])
+        print('      queries for the page: %d' % cnt['n'])
+        check('one H1 with the name', html.count('<h1') == 1 and 'Rhea sim' in html)
+        check('tablist with five tabs', 'role="tablist"' in html and html.count('role="tab"') == 5)
+        check('five panels, one shown', html.count('role="tabpanel"') == 5)
+        sel = _re.findall(r'id="sp-tab-(\d)"[^>]*aria-selected="true"', html)
+        check('default tab is the Start here layer (L1)', sel == ['1'], sel)
+        check('layer icons kept', all(i in html for i in ('💼', '🎤', '📖', '📈', '🛡️')))
+        check('approval sentence shown', 'Turning one on lets it draft; you approve every send.' in html)
+        check('numbers header note', 'Estimates, not promises' in html)
+        check('opportunity header carries the estimate wording once per section',
+              html.count('Monthly income ranges are estimates, not promises') == 1
+              and html.count('>Estimate, not a promise</p>') == 2,   # L2, L3: no figures, plain label
+              (html.count('Monthly income ranges'), html.count('Estimate, not a promise')))
+        check('ranges through the estimate component, basis one click away',
+              html.count('class="est"') == 2 and html.count('How we estimated this') == 2)
+        check('no per-card estimate label on this page', 'class="est-label"' not in html)
+        check('switches are real switches', 'role="switch"' in html and 'aria-checked="true"' in html)
+        check('opportunity rows are buttons with aria-expanded', html.count('class="sp-opp-btn" aria-expanded="true"') == 1
+              and 'class="sp-opp-btn" aria-expanded="false"' in html)
+        check('More menu holds Export PDF and Manage Agents', 'id="spMoreMenu"' in html and 'Export PDF' in html
+              and 'Manage Agents' in html)
+        check('GCC link goes straight to gcc', '/simulations/%s/gcc' % sim.id in html)
+        check('refine form present for owner', 'data-refine="1"' in html)
+        check('Share your results kept', 'Share your results' in html)
+        data = _json.loads(_re.search(r'<script type="application/json" id="spData">(.*?)</script>', html, _re.S).group(1))
+        check('page data for the scripts', data['sim_id'] == sim.id and 'rate_card' in data['agents']
+              and data['agents']['rate_card']['state'] == 'done' and 'rate_card' in data['selection'])
+        check('no calibration-summary fetch any more', '/calibration' not in html and '/pyramid' not in html)
+        r = client.get('/simulations/%s?layer=2' % sim.id).get_data(as_text=True)
+        check('?layer=2 opens Layer 2', _re.findall(r'id="sp-tab-(\d)"[^>]*aria-selected="true"', r) == ['2'])
+        check('ungenerated layer panel has a placeholder', 'Layer 4 has not been generated' in html)
+
+        st = client.get('/simulations/%s/page-state?layer=2' % sim.id)
+        sj = st.get_json()
+        check('page-state: 200 with fragments', st.status_code == 200 and 'numbers_html' in sj and
+              'tabs_html' in sj and set(sj['sidebars']) == {'1', '2', '3'}, (st.status_code, list(sj or {})))
+        check('page-state keeps the selected tab', 'id="sp-tab-2"' in sj['tabs_html'] and
+              _re.findall(r'id="sp-tab-(\d)"[^>]*aria-selected="true"', sj['tabs_html']) == ['2'])
+        check('page-state no-store', 'no-store' in st.headers.get('Cache-Control', ''))
+        # A switch saves through the Manage Agents endpoint; page-state reflects it.
+        new_sel = list(sj['selection']) + ['linkedin_optimization']
+        pr = client.put('/api/simulations/%s/agents' % sim.id, json={'selected_agents': new_sel})
+        sj2 = client.get('/simulations/%s/page-state?layer=1' % sim.id).get_json()
+        check('switch on -> agent on in page-state', pr.status_code == 200 and 'linkedin_optimization' in sj2['selection']
+              and 'data-agent="linkedin_optimization"' in sj2['sidebars']['1'])
+        check('referral_network unlocked once LinkedIn is on',
+              _re.search(r'data-agent="referral_network".{0,200}', sj2['sidebars']['1'], _re.S) and
+              'is-locked' not in _re.search(r'<li class="([^"]*)" data-agent="referral_network"', sj2['sidebars']['1']).group(1))
+
+        login(collab.id)
+        r = client.get('/simulations/%s' % sim.id)
+        ch = r.get_data(as_text=True)
+        check('collaborator: 200, read-only', r.status_code == 200 and 'role="switch"' not in ch and 'sp-btn-gold sp-bulk' not in ch
+              and 'id="spNext"' not in ch and 'data-refine' not in ch and 'id="spMoreMenu"' not in ch, r.status_code)
+        check('collaborator page-state ok', client.get('/simulations/%s/page-state' % sim.id).status_code == 200)
+        login(stranger.id)
+        check('stranger: 403', client.get('/simulations/%s' % sim.id).status_code == 403)
+        check('stranger page-state: 403', client.get('/simulations/%s/page-state' % sim.id).status_code == 403)
+
+        fresh = Simulation(id=generate_id(), user_id=owner.id, name='Unconfirmed', status='complete', created_at=now)
+        db.session.add(fresh)
+        db.session.commit()
+        login(owner.id)
+        r = client.get('/simulations/%s' % fresh.id)
+        check('unconfirmed owner still sent to /setup', r.status_code == 302 and '/setup' in r.headers['Location'])
+        gen = Simulation(id=generate_id(), user_id=owner.id, name='Writing', status='processing', created_at=now,
+                         agent_selection_confirmed_at=now)
+        db.session.add(gen)
+        db.session.commit()
+        gh = client.get('/simulations/%s' % gen.id).get_data(as_text=True)
+        check('generating: banner + placeholders', 'id="spGenerating"' in gh and 'Layer 1 is being written' in gh)
 
         # --------------------------------------------------------------
         print('\n[8] Backfill (no model)')

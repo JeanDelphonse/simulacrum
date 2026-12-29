@@ -9,7 +9,9 @@
    Usage:
      {% import 'partials/_estimate.html' as est %}
      {{ est.estimate(stream.est_monthly_low, stream.est_monthly_high, layer=n, basis=stream.ai_reasoning) }}
-   print=True renders the basis open (exports and PDFs). #}
+   print=True renders the basis open (exports and PDFs). show_label=False drops the
+   per-figure label where the section header already carries it once (the
+   simulation page, counsel item 1 in COUNSEL_REVIEW_SIMULATION_PAGE.md). #}
 
 {% macro money(v) -%}${{ '{:,.0f}'.format(v) }}{%- endmacro %}
 
@@ -21,11 +23,11 @@
 {%- endif -%}{% if unit %}/{{ unit }}{% endif %}
 {%- endmacro %}
 
-{% macro estimate(low, high, unit='mo', layer=None, basis=None, source=None, print=False) -%}
+{% macro estimate(low, high, unit='mo', layer=None, basis=None, source=None, print=False, show_label=True) -%}
 {%- if low is not none or high is not none -%}
 <span class="est"{% if layer %} data-layer="{{ layer }}"{% endif %}>
   <span class="est-range">{{ range_text(low, high, unit) }}</span>
-  <span class="est-label">{{ legal('estimate_label') }}</span>
+  {% if show_label %}<span class="est-label">{{ legal('estimate_label') }}</span>{% endif %}
   <details class="est-basis"{% if print %} open{% endif %} onclick="event.stopPropagation()">
     <summary>How we estimated this</summary>
     <span class="est-body">

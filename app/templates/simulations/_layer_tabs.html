@@ -1,0 +1,31 @@
+{# Simulation page v2: the five layer tabs (WAI-ARIA tabs; arrow keys in
+   simulation_page.js). Needs vm. Re-rendered by /page-state. #}
+<div class="sp-tabs" role="tablist" aria-label="Income layers" id="spTablist">
+  {% for t in vm.tabs %}{% set c = t.counts %}
+  <button type="button" role="tab" class="sp-tab{{ ' is-active' if t.active }}{{ ' is-locked' if t.locked }}"
+          id="sp-tab-{{ t.layer }}" aria-controls="sp-panel-{{ t.layer }}"
+          aria-selected="{{ 'true' if t.active else 'false' }}" tabindex="{{ '0' if t.active else '-1' }}"
+          data-layer="{{ t.layer }}">
+    <span class="sp-tab-top">
+      <span class="sp-tab-icon" aria-hidden="true">{{ t.icon }}</span>
+      <span class="sp-tab-num">L{{ t.layer }}</span>
+      {% if t.badge == 'start' %}<span class="sp-badge sp-badge-start">Start here</span>
+      {% elif t.badge == 'next' %}<span class="sp-badge sp-badge-next">Next</span>{% endif %}
+      {% if t.locked %}<span class="sp-tab-lock" aria-hidden="true">🔒</span><span class="sp-sr">Locked.</span>{% endif %}
+    </span>
+    <span class="sp-tab-name">{{ t.short_name }}</span>
+    <span class="sp-seg" aria-hidden="true">
+      {% if c.total %}
+      <span class="sp-seg-done" style="flex-grow:{{ c.done }}"></span>
+      <span class="sp-seg-wait" style="flex-grow:{{ c.waiting }}"></span>
+      <span class="sp-seg-off" style="flex-grow:{{ c.off }}"></span>
+      {% endif %}
+    </span>
+    <span class="sp-tab-count">
+      {%- if t.locked and t.lock_text %}{{ t.lock_text }}
+      {%- elif c.on == 0 and c.done == 0 %}0 of {{ c.total }} agents on
+      {%- else %}{{ c.done }} done · {{ c.waiting }} ready · {{ c.off }} off{% endif -%}
+    </span>
+  </button>
+  {% endfor %}
+</div>

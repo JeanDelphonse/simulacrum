@@ -1,0 +1,41 @@
+{# Simulation page v2: one opportunity. Needs o, opp_first, panel, est, vm.
+   The first is open (exploit); the rest are one click away (explore). #}
+{% set open = opp_first %}
+{% set has_range = o.low is not none or o.high is not none %}
+<div class="sp-opp{{ ' is-open' if open }}" data-agents="{{ o.agents | join(' ') }}">
+  <h4 class="sp-opp-h">
+    <button type="button" class="sp-opp-btn" aria-expanded="{{ 'true' if open else 'false' }}" aria-controls="sp-opp-{{ o.id }}">
+      <span class="sp-opp-title">
+        <span class="sp-opp-name">{{ o.name }}</span>
+        {% if o.format %}<span class="sp-opp-format">{{ o.format }}</span>{% endif %}
+      </span>
+      <span class="sp-opp-bar" aria-hidden="true">{% if has_range %}<span style="left:{{ o.bar.left }}%;width:{{ o.bar.width }}%"></span>{% endif %}</span>
+      <span class="sp-opp-range">{% if has_range %}{{ est.range_text(o.low, o.high) }}{% else %}No estimate{% endif %}</span>
+      <span class="sp-chev" aria-hidden="true">▾</span>
+    </button>
+  </h4>
+  <div class="sp-opp-body" id="sp-opp-{{ o.id }}"{% if not open %} hidden{% endif %}>
+    {% if has_range %}<div class="sp-opp-est">{{ est.estimate(o.low, o.high, layer=panel.layer, basis=o.reasoning, show_label=False) }}</div>{% endif %}
+    {% if o.description %}<p class="sp-opp-desc">{{ o.description }}</p>{% endif %}
+    {% if o.channels %}
+    <div class="sp-sell">
+      <span class="sp-h5">Sell through</span>
+      <ul class="sp-pills">{% for ch in o.channels %}<li class="sp-pill sp-pill-mint">{{ ch }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    <div class="sp-opp-actions">
+      <button type="button" class="sp-btn sp-btn-teal" data-build="{{ panel.layer }}">Build this with agents</button>
+    </div>
+    {% if o.reasoning or o.evidence or o.format %}
+    <details class="sp-why">
+      <summary>Why we suggest it</summary>
+      {% if o.reasoning %}<p>{{ o.reasoning }}</p>{% endif %}
+      {% if o.evidence %}
+      <p class="sp-h5">Evidence from your background</p>
+      <ul class="sp-evidence">{% for ref in o.evidence %}<li>{{ ref }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if o.format %}<p class="sp-muted">{{ o.format }}</p>{% endif %}
+    </details>
+    {% endif %}
+  </div>
+</div>

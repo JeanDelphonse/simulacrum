@@ -1,0 +1,49 @@
+{# Simulation page v2: "Your numbers" + "Your next step". Needs vm. Re-rendered by
+   GET /simulations/<id>/page-state after a switch or a run. #}
+<section class="sp-numbers" aria-labelledby="spNumbersH">
+  <div class="sp-section-head">
+    <h2 class="sp-h2" id="spNumbersH">Your numbers</h2>
+    <span class="sp-section-note">{{ vm.numbers.header_note }}</span>
+  </div>
+  <div class="sp-num-grid{% if not vm.next_step %} sp-num-grid-3{% endif %}">
+    {% for c in vm.numbers.cards %}
+    <div class="sp-card sp-num">
+      <h3 class="sp-eyebrow">{{ c.label if c.has_data else ('Billable rate' if c.slot == 'rate' else 'Annual income') }}</h3>
+      {% if c.has_data %}
+      <p class="sp-num-range">{{ c.low }}–{{ c.high }}</p>
+      <div class="sp-num-bar" role="img" aria-label="Range {{ c.low }} to {{ c.high }}, middle {{ c.mid }}">
+        <span class="sp-num-rng" style="left:{{ c.bar.low }}%;width:{{ c.bar.width }}%"></span>
+        <span class="sp-num-mid" style="left:{{ c.bar.mid }}%"></span>
+      </div>
+      <p class="sp-num-sub">Middle {{ c.mid }}</p>
+      {% else %}
+      <p class="sp-num-empty">{{ c.empty_text }}</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <div class="sp-card sp-num">
+      <h3 class="sp-eyebrow">Confidence</h3>
+      {% if vm.numbers.confidence %}
+      <p class="sp-conf">{{ vm.numbers.confidence.label }}</p>
+      <p class="sp-num-sub">{{ vm.numbers.confidence.note }}</p>
+      {% if vm.numbers.confidence.sources_url %}<a class="sp-link" href="{{ vm.numbers.confidence.sources_url }}">See sources</a>{% endif %}
+      {% else %}
+      <p class="sp-num-empty">{{ vm.text.sp_confidence_empty }}</p>
+      {% endif %}
+    </div>
+    {% if vm.next_step %}{% set ns = vm.next_step %}
+    <div class="sp-card sp-next" id="spNext" data-kind="{{ ns.kind }}">
+      <h3 class="sp-eyebrow">Your next step</h3>
+      <p class="sp-next-text">{{ ns.text }}</p>
+      {% if ns.kind in ('review', 'working') and ns.url %}
+      <a class="sp-btn sp-btn-gold" href="{{ ns.url }}">{{ ns.button }}</a>
+      {% elif ns.kind == 'rate_card' %}
+      <button type="button" class="sp-btn sp-btn-gold" data-next="run" data-agent="rate_card">{{ ns.button }}</button>
+      {% elif ns.kind in ('run', 'turn_on') %}
+      <button type="button" class="sp-btn sp-btn-gold" data-next="layer" data-layer="{{ ns.layer }}"
+              data-focus="{{ 'side' if ns.kind == 'run' else 'bulk' }}">{{ ns.button }}</button>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</section>

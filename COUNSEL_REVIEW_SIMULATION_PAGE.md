@@ -124,6 +124,7 @@ bullets.
 |---|---|
 | `sp_numbers_note` | "Ranges, not point estimates, each anchored to a cited source." |
 | `sp_numbers_empty` | "Not enough data yet. Your Rate Card agent fills this in." |
+| `sp_confidence_empty` | "No rating yet. It appears with your first numbers." |
 | `sp_opps_note` | "Monthly income ranges are estimates, not promises · scale $0 to {scale} a month" |
 | `sp_agents_approval` | "Turning one on lets it draft; you approve every send." |
 | `sp_bulk_confirm` | "Turn on the recommended agents ({n})? They will draft for you; you approve every send." |

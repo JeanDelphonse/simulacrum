@@ -602,21 +602,28 @@ def simulation_confirmed(sim_id):
     return render_template('simulations/confirmed.html', simulation=sim, payment_amount=paid)
 
 
-@pages_bp.route('/simulations/<sim_id>')
-@login_required
-def simulation_view(sim_id):
+def _simulation_page_access(sim_id):
+    """(sim, is_owner, collaboration) for the owner or an accepted collaborator; 403 otherwise."""
     from app.models.simulation import Simulation
     sim = Simulation.query.get_or_404(sim_id)
-    # Allow access to owner or accepted collaborators
     from app.models.collaboration import Collaboration
     is_owner = sim.user_id == current_user.id
-    is_collab = Collaboration.query.filter_by(
+    is_collab = None if is_owner else Collaboration.query.filter_by(
         simulation_id=sim_id,
         invitee_email=current_user.email,
     ).filter(Collaboration.accepted_at.isnot(None), Collaboration.revoked_at.is_(None)).first()
     if not is_owner and not is_collab:
         from flask import abort
         abort(403)
+    return sim, is_owner, is_collab
+
+
+@pages_bp.route('/simulations/<sim_id>')
+@login_required
+def simulation_view(sim_id):
+    """The member's simulation page (SIMULATION_PAGE_V2_PLAN.md): one view-model,
+    stored data only, no model call."""
+    sim, is_owner, is_collab = _simulation_page_access(sim_id)
 
     # Show agent selector for new simulations that haven't confirmed yet.
     # Guard: only intercept owner, complete sim, no cycles started.
@@ -628,9 +635,36 @@ def simulation_view(sim_id):
         if not has_cycles:
             return redirect(url_for('pages.simulation_setup', sim_id=sim_id))
 
-    layers = sorted(sim.layers, key=lambda l: l.layer_number)
-    return render_template('simulations/detail.html', simulation=sim, layers=layers,
-                           is_owner=is_owner)
+    from app.services.simulation_page import build_simulation_page
+    vm = build_simulation_page(sim, current_user, requested_layer=request.args.get('layer'), can_edit=is_owner)
+    can_refine = is_owner or bool(is_collab and is_collab.permission_level == 'editor')
+    return render_template('simulations/detail.html', vm=vm, can_refine=can_refine)
+
+
+@pages_bp.route('/simulations/<sim_id>/page-state')
+@login_required
+def simulation_page_state(sim_id):
+    """The live parts of the simulation page, re-rendered after a switch, a run or
+    while an agent runs: numbers + next step, tabs, each layer's agents sidebar,
+    and the agent data the Configure & Run panel reads. Read-only."""
+    sim, is_owner, _collab = _simulation_page_access(sim_id)
+    from app.services.simulation_page import build_simulation_page
+    vm = build_simulation_page(sim, current_user, requested_layer=request.args.get('layer'), can_edit=is_owner)
+    sidebars = {}
+    for panel in vm['layers']:
+        if panel.get('generated'):
+            sidebars[panel['layer']] = render_template('simulations/_agents_sidebar.html', vm=vm,
+                                                       n=panel['layer'], sb=panel['sidebar'])
+    resp = jsonify({
+        'numbers_html': render_template('simulations/_numbers.html', vm=vm),
+        'tabs_html': render_template('simulations/_layer_tabs.html', vm=vm),
+        'sidebars': sidebars,
+        'selection': vm['selection'],
+        'agents': vm['agents_js'],
+        'any_running': vm['any_running'],
+    })
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
 
 
 @pages_bp.route('/simulations/<sim_id>/setup')

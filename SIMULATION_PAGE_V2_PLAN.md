@@ -255,3 +255,24 @@ Collaborators (view only) don't get the card: every target is owner-only.
 - Count strings reworded to read correctly for 1 or many ("Review drafts (N)", "Agents ready to run in Layer X: N.").
 - Confidence card shows the weakest tier among the shown numbers (never overstates).
 - Query count: 14 per build on a fresh simulation, 10 with work in progress (baseline 93 per visit).
+
+## Phase 3 notes (2026-12-28)
+
+- `detail.html` rewritten as a shell + partials `_sp_header`, `_numbers`, `_layer_tabs`, `_layer_panel`,
+  `_opportunity`, `_agents_sidebar`; `static/css/simulation_page.css`; `static/js/simulation_page.js`;
+  `static/js/agent_run.js` (Configure & Run moved out; "Deploys to" from agents.json integrations).
+- Switches and "Turn on the N recommended" save through `PUT /api/simulations/<id>/agents` (the Manage
+  Agents edit-mode endpoint), then re-render the live parts from a new read-only
+  `GET /simulations/<id>/page-state` (owner or collaborator; HTML fragments rendered from the same partials).
+- Running agents: the page refreshes page-state every 10 s while any runs (was `/pyramid`).
+- Generating: recover call + poll `/api/simulations/<id>` every 3 s, reload as layers arrive (sse.js targeted
+  an old structure; it stays for the resume page).
+- `legal_text.get` caches per request (one query per key per page, was one per call).
+- `_estimate.html` gains `show_label` (default True everywhere else); this page shows the label once per
+  section header; `test_compliance.py` assertion updated to that rule.
+- Badges ignore event-triggered agents (they would keep a layer unfinished forever). Triggered agents keep
+  their manual Run button (the old page allowed it).
+- New draft string `sp_confidence_empty`.
+- Deleted: `simulations/_calibration_summary.html` (only this page used it; `/calibration` endpoint kept).
+  Now unused, kept: `GET /api/simulations/<id>/pyramid` (listed for removal in the report).
+- Query count: page 41 (was 93 incl. /pyramid + /calibration); view-model build 16–20.

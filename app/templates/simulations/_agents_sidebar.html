@@ -1,0 +1,55 @@
+{# Simulation page v2: "Layer N agents". Needs vm, n, sb. Re-rendered by /page-state.
+   Switches and the bulk button write through PUT /api/simulations/<id>/agents,
+   the endpoint Manage Agents saves with. #}
+<div class="sp-card sp-side-card" data-layer="{{ n }}">
+  <div class="sp-side-head">
+    <h3 class="sp-h3">Layer {{ n }} agents</h3>
+    <span class="sp-side-count">{{ sb.on }} of {{ sb.total }} on</span>
+  </div>
+  <p class="sp-side-note">{{ sb.approval_note }}</p>
+  {% if vm.can_edit and sb.recommended_ids %}
+  <button type="button" class="sp-btn sp-btn-gold sp-bulk" data-layer="{{ n }}"
+          data-agents="{{ sb.recommended_ids | join(' ') }}" data-confirm="{{ sb.bulk_confirm }}">Turn on the {{ sb.recommended_ids | length }} recommended</button>
+  {% endif %}
+  <ul class="sp-agents">
+    {% for a in sb.agents %}
+    <li class="sp-agent{{ ' is-locked' if a.locked }}{{ ' is-on' if a.is_on }}" data-agent="{{ a.action_type }}">
+      <div class="sp-agent-ctl">
+        {% if a.locked %}
+        <span class="sp-lock-ic" aria-hidden="true">🔒</span>
+        {% elif vm.can_edit %}
+        <button type="button" role="switch" class="sp-switch" aria-checked="{{ 'true' if a.is_on else 'false' }}"
+                aria-label="{{ a.label }}" data-agent="{{ a.action_type }}"
+                {% if a.always_on %}disabled aria-describedby="sp-ao-{{ a.action_type }}"{% endif %}><span aria-hidden="true"></span></button>
+        {% else %}
+        <span class="sp-onoff">{{ 'On' if a.is_on else 'Off' }}</span>
+        {% endif %}
+      </div>
+      <div class="sp-agent-text">
+        <p class="sp-agent-name">
+          <span>{{ a.label }}</span>
+          {% if a.recommended %}<span class="sp-pill sp-pill-gold">Recommended</span>{% endif %}
+          {% if a.always_on %}<span class="sp-pill" id="sp-ao-{{ a.action_type }}">Always on</span>{% endif %}
+          <span class="sp-pill sp-pill-teal sp-for" hidden>For this opportunity</span>
+        </p>
+        {% if a.description %}<p class="sp-agent-desc">{{ a.description }}</p>{% endif %}
+        {% if a.locked %}
+        <p class="sp-agent-lock">{{ a.lock_text or 'Locked' }}</p>
+        {% else %}
+        <p class="sp-agent-state">
+          {% if a.artifact_url %}<a class="sp-link" href="{{ a.artifact_url }}">View result</a>{% endif %}
+          {% if a.run_state == 'running' %}<span class="sp-chip sp-chip-run">Running…</span>
+          {% elif a.run_state == 'needs_prereq' %}
+          <span class="sp-chip">Needs {{ a.missing_labels | join(' and ') }} to run first</span>
+          {% elif a.is_on and vm.can_edit %}
+          <button type="button" class="sp-chip-btn" data-run="{{ a.action_type }}"
+                  aria-label="{{ 'Run again' if a.is_done else 'Run' }}: {{ a.label }}">{{ 'Run again' if a.is_done else 'Run' }}</button>
+          {% endif %}
+        </p>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if vm.is_owner %}<a class="sp-link sp-manage" href="{{ url_for('pages.simulation_setup', sim_id=vm.sim.id) }}">Manage all agents</a>{% endif %}
+</div>
