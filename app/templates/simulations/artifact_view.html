@@ -243,7 +243,7 @@
 }
 .co-card:hover { box-shadow: 0 2px 8px rgba(15,23,42,.07); }
 .co-card.sent  { border-left: 4px solid #16a34a; }
-.co-card.skipped { border-left: 4px solid #94a3b8; opacity: .7; }
+.co-card.skipped { border-left: 4px solid #94a3b8; background: #f8fafc; }
 .co-card.draft { border-left: 4px solid #0d8395; }
 
 .co-card-head {
@@ -252,7 +252,7 @@
 }
 .co-avatar {
   width: 40px; height: 40px; border-radius: 50%;
-  background: #e0f2fe; color: #0284c7;
+  background: #e0f2fe; color: #075985;
   display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 15px; flex-shrink: 0;
 }
@@ -263,9 +263,9 @@
   font-size: 11px; font-weight: 700; text-transform: uppercase;
   letter-spacing: .05em; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
 }
-.co-badge-draft   { background: #e0f7fa; color: #0d8395; }
+.co-badge-draft   { background: #e0f7fa; color: #0a6873; }
 .co-badge-sent    { background: #dcfce7; color: #166534; }
-.co-badge-skipped { background: #f1f5f9; color: #64748b; }
+.co-badge-skipped { background: #f1f5f9; color: #475569; }
 .co-expand-icon { color: var(--mute); font-size: 18px; transition: transform .15s; }
 .co-expand-icon.open { transform: rotate(180deg); }
 
@@ -278,7 +278,7 @@
 }
 .co-dossier-toggle {
   background: none; border: none; cursor: pointer;
-  font-size: 13px; color: #0d8395; padding: 0; text-decoration: underline;
+  font-size: 13px; color: #0a6873; padding: 0; text-decoration: underline;
   margin-bottom: 8px; display: block;
 }
 .co-dossier { display: none; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
@@ -321,13 +321,13 @@
 .co-btn-send:hover:not(:disabled) { background: #1e3760; }
 .co-btn-skip   { background: #fff; border-color: #e2e8f0; color: #64748b; }
 .co-btn-skip:hover:not(:disabled) { background: #f1f5f9; }
-.co-btn-edit   { background: #fff; border-color: #e2e8f0; color: #0d8395; }
+.co-btn-edit   { background: #fff; border-color: #e2e8f0; color: #0a6873; }
 .co-btn-edit:hover:not(:disabled) { background: #ecfeff; }
-.co-btn-save-edit { background: #0d8395; border-color: #0d8395; color: #fff; }
+.co-btn-save-edit { background: #0a6873; border-color: #0a6873; color: #fff; }
 .co-btn-save-edit:hover:not(:disabled) { background: #0a6b7a; }
 .co-btn-cancel-edit { background: #fff; border-color: #e2e8f0; color: #64748b; }
 .co-card-msg { margin-left: auto; font-size: 13px; color: #64748b; }
-.co-card-msg.ok  { color: #16a34a; }
+.co-card-msg.ok  { color: #15803d; }
 .co-card-msg.err { color: #dc2626; }
 
 .co-sent-note {
