@@ -498,15 +498,17 @@ def main():
               set(disp.get('agents') or []) == {'role_search', 'cold_email_campaign', 'income_allocation'},
               disp.get('agents'))
         PlatformSetting.set('world_enabled', 'true')
-        gcc = client.get('/simulations/%s/gcc?tab=network' % sim.id).get_data(as_text=True)
+        # GCC v2: the World replay lives on Agents → Map
+        MAP = '/simulations/%s/gcc?tab=agents&view=map' % sim.id
+        gcc = client.get(MAP).get_data(as_text=True)
         check('GCC loads the World replay when World and videos are on', 'world_replay.js' in gcc
-              and 'openWorldReplay' in gcc)
+              and 'id="mapReplay"' in gcc)
         PlatformSetting.set('world_enabled', 'false')
-        gcc = client.get('/simulations/%s/gcc?tab=network' % sim.id).get_data(as_text=True)
+        gcc = client.get(MAP).get_data(as_text=True)
         check('no World replay when the World is off', 'world_replay.js' not in gcc)
         PlatformSetting.set('world_enabled', 'true')
         rvc.set('rv_enabled', False, admin.id)
-        gcc = client.get('/simulations/%s/gcc?tab=network' % sim.id).get_data(as_text=True)
+        gcc = client.get(MAP).get_data(as_text=True)
         check('no World replay when Run Videos is off', 'world_replay.js' not in gcc)
         rvc.set('rv_enabled', True, admin.id)
 

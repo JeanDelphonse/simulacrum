@@ -620,34 +620,30 @@ def main():
 
     # ── Routing and rendering (§4) ──────────────────────────────────────────
     section('Entry points and routing (§4)')
-    page = client.get('/simulations/{}/gcc?tab=network'.format(sim_id))
+    # GCC v2 (GCC_V2_PLAN.md): the World is Agents → Map, the list is Agents → How Simi runs;
+    # the old ?tab=network links redirect there with their other parameters.
+    MAP = '/simulations/{}/gcc?tab=agents&view=map'.format(sim_id)
+    page = client.get(MAP)
     html = page.get_data(as_text=True)
-    check('the gcc network tab renders', page.status_code == 200, page.status_code)
+    check('the Agents map renders', page.status_code == 200, page.status_code)
     check('the world is on the page', 'id="wewRoot"' in html)
-    check('the legacy list is still on the page', 'anv-modal-overlay' in html)
-    check('the World / List toggle is present',
-          'id="wewViewWorld"' in html and 'id="wewViewList"' in html)
-    check('the world script is loaded', 'wealth_world.js' in html)
-    check('the scope control offers configured, your agents and all',
-          all(('value="%s"' % v) in html for v in ('configured', 'selected', 'all')))
-    # Scoped to the scope select's own markup: the layer selector has a
-    # value="all" option of its own, earlier in the page.
-    _scope_block = html[html.index('id="wewScopeSel"'):]
-    _scope_block = _scope_block[:_scope_block.index('</select>')]
-    check('the scope control leads with the active set',
-          _scope_block.index('value="selected"') < _scope_block.index('value="configured"')
-          < _scope_block.index('value="all"'), _scope_block.replace('\n', ' '))
-    check('the scope control is a select, not the old two-way button',
-          'id="wewScopeSel"' in html and 'id="wewScope"' not in html)
-    check('the template knows the world is enabled', 'WORLD_ENABLED = true' in html)
+    check('the Table / Map / How Simi runs switch is present',
+          all(('view=%s' % v) in html for v in ('table', 'map', 'how')))
+    check('the scope control offers your agents and all',
+          'data-scope="mine"' in html and 'data-scope="all"' in html)
+    check('the scope leads with your agents', html.index('data-scope="mine"') < html.index('data-scope="all"'))
+    how = client.get('/simulations/{}/gcc?tab=agents&view=how'.format(sim_id)).get_data(as_text=True)
+    check('the system graph is still on How Simi runs', 'anv-modal-overlay' in how)
 
-    check('?view=list is a valid entry point',
-          client.get('/simulations/{}/gcc?tab=network&view=list'.format(sim_id)).status_code == 200)
+    r = client.get('/simulations/{}/gcc?tab=network&view=list'.format(sim_id))
+    check('?tab=network&view=list redirects to How Simi runs',
+          r.status_code == 302 and r.headers['Location'].endswith('tab=agents&view=how'), r.headers.get('Location'))
+    r = client.get('/simulations/{}/gcc?tab=network&agent=booking_page'.format(sim_id))
+    check('?agent=<key> deep link is kept',
+          r.status_code == 302 and 'agent=booking_page' in r.headers['Location'])
     check('?agent=<key> deep-link loads',
-          client.get('/simulations/{}/gcc?tab=network&agent=booking_page'.format(sim_id))
-          .status_code == 200)
-    check('?layer=L2 focus loads',
-          client.get('/simulations/{}/gcc?tab=network&layer=L2'.format(sim_id)).status_code == 200)
+          client.get(MAP + '&agent=booking_page').status_code == 200)
+    check('?layer=L2 focus loads', client.get(MAP + '&layer=L2').status_code == 200)
     check('the legacy /layer6 URL still redirects',
           client.get('/simulations/{}/layer6'.format(sim_id)).status_code == 301)
 
@@ -659,10 +655,10 @@ def main():
 
     res = client.get('/api/simulations/{}/world'.format(sim_id))
     check('the endpoint refuses when the world is off', res.status_code == 403, res.status_code)
-    html = client.get('/simulations/{}/gcc?tab=network'.format(sim_id)).get_data(as_text=True)
-    check('the page falls back to the legacy tab only',
-          'id="wewRoot"' not in html and 'anv-modal-overlay' in html)
-    check('the world script is not shipped when disabled', 'wealth_world.js' not in html)
+    html = client.get('/simulations/{}/gcc?tab=agents&view=map'.format(sim_id)).get_data(as_text=True)
+    check('the page falls back to the Table, without the Map',
+          'id="wewRoot"' not in html and '<table class="gcc-table">' in html and 'view=map' not in html)
+    check('the world script is not shipped when disabled', 'world_replay.js' not in html)
 
     with app.app_context():
         from app.models.platform_settings import PlatformSetting

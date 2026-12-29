@@ -383,9 +383,9 @@ def main():
         db.session.commit()
         det = client.get('/simulations/%s' % sim_b.id).get_data(as_text=True)
         check('the simulation page opens it for that simulation', ('/guide?sim=%s' % sim_b.id) in det and 'Open SME Console' in det, det[:0])
-        gcc = client.get('/simulations/%s/gcc?tab=journey' % sim_b.id)
+        gcc = client.get('/simulations/%s/gcc?tab=today' % sim_b.id)   # GCC v2: Journey is now Today
         gtxt = gcc.get_data(as_text=True)
-        check("the GCC Journey tab opens it for that simulation", gcc.status_code == 200
+        check("the GCC Today tab opens it for that simulation", gcc.status_code == 200
               and ('/guide?sim=%s' % sim_b.id) in gtxt and 'Open SME Console' in gtxt, gcc.status_code)
 
         print('\n10. Admin')

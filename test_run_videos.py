@@ -496,11 +496,12 @@ def main():
 
         # ------------------------------------------------------------------
         print('\n[6] Cycle page hook and admin page')
-        r = client.get('/simulations/%s/gcc' % sim.id)
+        # GCC v2: cycles live on the Activity tab (/gcc with no tab redirects to Today)
+        r = client.get('/simulations/%s/gcc?tab=activity' % sim.id)
         html = r.get_data(as_text=True)
         check('cycle page loads the storyboard when on', r.status_code == 200 and 'run_storyboard.js' in html, r.status_code)
         rvc.set('rv_enabled', False, admin.id)
-        html = client.get('/simulations/%s/gcc' % sim.id).get_data(as_text=True)
+        html = client.get('/simulations/%s/gcc?tab=activity' % sim.id).get_data(as_text=True)
         check('cycle page omits it when off', 'run_storyboard.js' not in html)
         rvc.set('rv_enabled', True, admin.id)
 

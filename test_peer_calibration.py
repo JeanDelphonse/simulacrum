@@ -706,13 +706,15 @@ def main():
 
     # ── The surfaces (PRD §5, §9) ───────────────────────────────────────────
     section('The surfaces')
-    html = client.get('/simulations/{}/gcc?tab=network'.format(sim_id)).get_data(as_text=True)
-    check('the World ships the Peers toggle', 'id="wewPeers"' in html)
-    check('it is off by default', 'id="wewPeers" aria-pressed="false"' in html
-          or 'aria-pressed="false"' in html)
-    check('the circle corner element is on the stage', 'id="wewCircle"' in html)
-    check('the peer legend is present but hidden until the view is on',
-          'id="wewPeerLegend"' in html and 'display:none' in html)
+    # GCC v2: the World is Agents → Map; peers are its "Compare with peers" toggle
+    html = client.get('/simulations/{}/gcc?tab=agents&view=map'.format(sim_id)).get_data(as_text=True)
+    check('the Map ships the Peers toggle', 'id="mapPeers"' in html)
+    check('it is off by default', 'id="mapPeers" aria-pressed="false"' in html)
+    check('the peer note is present but hidden until the view is on',
+          'id="mapPeersNote"' in html and 'id="mapPeersNote" hidden' in html)
+    check('the old ?tab=network&peers=1 link lands on the Map with peers on',
+          client.get('/simulations/{}/gcc?tab=network&peers=1'.format(sim_id)).headers.get('Location', '')
+          .endswith('tab=agents&view=map&peers=1'))
 
     html = client.get('/settings/visibility').get_data(as_text=True)
     check('Simulation Visibility carries the Peer Calibration panel',

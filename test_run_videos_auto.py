@@ -224,7 +224,7 @@ def main():
         check('member notified when the video is ready', len(n) == 1 and n[0].title == 'Your cycle %s video is ready' % cyc_n,
               [x.title for x in n])
         check('notice links to the cycle card, never to the file',
-              n[0].cta_url == '/simulations/%s/gcc?tab=cycle&cycle=%s' % (sim.id, claimed.cycle_id)
+              n[0].cta_url == '/simulations/%s/gcc?tab=activity&cycle=%s' % (sim.id, claimed.cycle_id)
               and '/rv/' not in (n[0].cta_url + n[0].body), n[0].cta_url)
         check('notice text has no contact details', 'Dana' not in n[0].body and 'harborline' not in n[0].body.lower())
         rvc.set('rv_notify_ready', False, admin.id)
@@ -275,8 +275,8 @@ def main():
 
         # ------------------------------------------------------------------
         print('\n[6] Deep link, admin page, cron script')
-        html = client.get('/simulations/%s/gcc?tab=cycle&cycle=%s' % (sim.id, mv.id)).get_data(as_text=True)
-        check('GCC page opens the linked cycle', "get('cycle')" in html and 'toggleCycleRow' in html)
+        html = client.get('/simulations/%s/gcc?tab=activity&cycle=%s' % (sim.id, mv.id)).get_data(as_text=True)
+        check('GCC page opens the linked cycle', ('openCycle: "%s"' % mv.id) in html and 'gcc_activity.js' in html)
         login(admin.id)
         html = client.get('/admin/run-videos').get_data(as_text=True)
         check('admin page shows the automatic settings', 'rv_auto_max_per_run' in html and 'rv_auto_lookback_days' in html

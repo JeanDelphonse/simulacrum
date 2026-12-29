@@ -402,7 +402,7 @@ def main():
         db.session.commit()
         ns = sp.build_simulation_page(sim, owner)['next_step']
         check('escalation -> review in GCC', ns['kind'] == 'review' and ns['n'] == 1 and
-              ns['url'] == '/simulations/%s/gcc?tab=escalations' % sim.id and ns['button'] == 'Review drafts (1)', ns)
+              ns['url'] == '/simulations/%s/gcc?tab=today#needs-you' % sim.id and ns['button'] == 'Review drafts (1)', ns)
         plan = AgentPlan(id=generate_id(), agent_key='booking_page', simulation_id=sim.id, status='proposed')
         old = AgentPlan(id=generate_id(), agent_key='booking_page', simulation_id=sim.id, status='superseded')
         db.session.add_all([plan, old])
