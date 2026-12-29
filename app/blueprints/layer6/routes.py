@@ -903,6 +903,23 @@ def list_escalations(sim_id):
     return jsonify(enriched), 200
 
 
+_HANDLED_WORDS = {
+    'dispatched': 'already approved and running',
+    'complete': 'already approved and done',
+    'rejected': 'already rejected',
+    'failed': 'already tried, and it failed',
+    'queued': 'back in the queue for a later cycle',
+}
+
+
+def _already_handled(item):
+    """409 for a decision someone (or another tab) already made, saying what happened,
+    so the page can refresh instead of showing a bare "not found"."""
+    words = _HANDLED_WORDS.get(item.status, 'already handled')
+    return jsonify({'error': 'already_handled', 'status': item.status,
+                    'message': 'This was %s. The list will refresh.' % words}), 409
+
+
 @layer6_bp.route('/<sim_id>/layer6/escalations/<escalation_id>/approve', methods=['POST'])
 @login_required
 def approve_escalation(sim_id, escalation_id):
@@ -912,8 +929,10 @@ def approve_escalation(sim_id, escalation_id):
         return err, code
 
     item = Layer6ActionQueue.query.filter_by(id=escalation_id, simulation_id=sim_id).first()
-    if not item or item.status != Layer6ActionQueue.STATUS_ESCALATED:
+    if not item:
         return jsonify({'error': 'Escalated action not found'}), 404
+    if item.status != Layer6ActionQueue.STATUS_ESCALATED:
+        return _already_handled(item)
 
     item.status = Layer6ActionQueue.STATUS_DISPATCHED
     item.dispatched_at = datetime.utcnow()
@@ -960,8 +979,10 @@ def reject_escalation(sim_id, escalation_id):
         return err, code
 
     item = Layer6ActionQueue.query.filter_by(id=escalation_id, simulation_id=sim_id).first()
-    if not item or item.status != Layer6ActionQueue.STATUS_ESCALATED:
+    if not item:
         return jsonify({'error': 'Escalated action not found'}), 404
+    if item.status != Layer6ActionQueue.STATUS_ESCALATED:
+        return _already_handled(item)
 
     item.status = Layer6ActionQueue.STATUS_REJECTED
 

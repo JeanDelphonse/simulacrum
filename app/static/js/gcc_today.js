@@ -30,8 +30,17 @@
     }
   }
   function fail(li, e) {
+    var m = li.querySelector('.gcc-item-msg');
+    if (m) m.classList.add('gcc-err');
+    // Already decided elsewhere (another tab, or a cycle that ran since this page loaded):
+    // say what happened and reload, rather than leave stale buttons.
+    if (e && (e.status === 409 || e.status === 404)) {
+      if (m) m.textContent = (e.data && e.data.message) || 'This was already handled. The list will refresh.';
+      setTimeout(function () { window.location.reload(); }, 1800);
+      return;
+    }
     li.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
-    var m = li.querySelector('.gcc-item-msg'); if (m) m.textContent = e.message || 'That did not work. Please try again.';
+    if (m) m.textContent = e.message || 'That did not work. Please try again.';
   }
 
   function act(btn) {

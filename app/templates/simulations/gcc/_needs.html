@@ -7,7 +7,7 @@
     <span class="gcc-item-kind">
       {%- if r.kind in ('plan_step', 'variants') or (r.kind == 'item' and r.item_type in ('social_post_approval', 'agent_approval_required')) -%}Draft to approve
       {%- elif r.kind == 'rec' -%}Expert suggestion
-      {%- elif r.update -%}Update
+      {%- elif r.is_update -%}Update
       {%- else -%}Decision{%- endif -%}
     </span>
     {% if r.agent %}<span>{{ r.agent }}{% if r.kind == 'rec' and not r.one_click %} · advice only{% endif %}</span>{% endif %}

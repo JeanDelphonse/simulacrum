@@ -300,7 +300,7 @@ def needs_you(ctx: _Ctx, limit: int | None = None) -> dict:
         elif item.urgency_tier in (ActionItem.TIER_CRITICAL, ActionItem.TIER_ACTION):
             decisions.append(row)
         else:
-            row['update'] = True
+            row['is_update'] = True   # not 'update': Jinja would read dict.update
             updates.append(row)
 
     try:

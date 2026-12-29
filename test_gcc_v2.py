@@ -286,6 +286,9 @@ def main():
         check('Today: footer wording', "Nothing is sent without your approval." in html)
         check('Today: an informational item is labelled Update, not Decision',
               re.search(r'gcc-item-kind">\s*Update\s*<', html) is not None)
+        kinds = re.findall(r'gcc-item-kind">\s*([^<]*?)\s*<', html)
+        check('Today: escalations are labelled Decision, only the informational item says Update',
+              kinds.count('Update') == 1 and kinds.count('Decision') >= 3, kinds)
         check('Today: the explore line uses the engine switch point (cycle 20)',
               'From cycle 20 it focuses on what worked.' in visible(html))
         check('expert card: role from the expert zone', 'Product strategy expert' in visible(html))
@@ -685,6 +688,40 @@ def main():
             check('Admin setting %s exists' % key, key in spec)
         bodies = legal_text.bodies(['gcc_simulated_label', 'gcc_simulated_note', 'gcc_needs_footer'])
         check('wording comes from legal_text', bodies['gcc_simulated_label'] == 'Simulated')
+
+        # ------------------------------------------------------------------
+        print('\n[12] A decision already handled says so, and the page refreshes')
+        import threading as _th
+        _real_thread = _th.Thread
+
+        class _NoThread:
+            def __init__(self, *a, **k): pass
+            def start(self): pass
+        _th.Thread = _NoThread   # the approve endpoint starts the send in a thread; not under test here
+        try:
+            esc = Layer6ActionQueue.query.filter_by(simulation_id=busy.id, status='escalated').first()
+            base = '/api/simulations/%s/layer6/escalations/%s/' % (busy.id, esc.id)
+            r1 = client.post(base + 'approve')
+            check('first Approve succeeds', r1.status_code == 200, r1.status_code)
+            r2 = client.post(base + 'approve')
+            d2 = r2.get_json() or {}
+            check('second Approve: 409 already_handled, not "not found"',
+                  r2.status_code == 409 and d2.get('error') == 'already_handled' and d2.get('status') == 'dispatched',
+                  (r2.status_code, d2))
+            check('it says what happened in plain words', 'already approved' in (d2.get('message') or ''), d2)
+            r3 = client.post(base + 'reject')
+            check('Reject after Approve: also 409', r3.status_code == 409, r3.status_code)
+            r4 = client.post('/api/simulations/%s/layer6/escalations/nope/approve' % busy.id)
+            check('a missing item is still 404', r4.status_code == 404, r4.status_code)
+        finally:
+            _th.Thread = _real_thread
+        today_js = open('app/static/js/gcc_today.js', encoding='utf-8').read()
+        check('Today: a stale decision shows the message in error style and reloads',
+              'e.status === 409' in today_js and "classList.add('gcc-err')" in today_js
+              and 'window.location.reload()' in today_js)
+        run_js = shell[shell.index("'/layer6/run'"):shell.index('function saveSettings')]
+        check('Run cycle reloads this page on success, skip and error (no jump to Activity)',
+              run_js.count('window.location.reload()') == 3 and "tabUrl('activity'" not in run_js)
 
     print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))
     if FAIL:

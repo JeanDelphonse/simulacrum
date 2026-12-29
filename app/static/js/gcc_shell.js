@@ -81,20 +81,21 @@
     btn.addEventListener('click', function () {
       if (btn.disabled) return;
       btn.disabled = true;
-      var label = btn.textContent;
       btn.textContent = 'Running…';
       api(API + '/layer6/run', { method: 'POST' }).then(function (d) {
         if (d && d.skipped) {
-          toast(d.reason || d.message || 'This cycle was skipped. Nothing new to run yet.');
-          btn.disabled = false; btn.textContent = label;
+          toast((d.reason || d.message || 'This cycle was skipped. Nothing new to run yet.') + ' Refreshing…');
+          setTimeout(function () { window.location.reload(); }, 2500);
           return;
         }
-        var q = {};
-        if (d && d.id) q.cycle = d.id;
-        window.location.href = tabUrl('activity', q);
+        // Refresh this page (same tab and #anchor) so Needs you, the counts and the last cycle are current
+        toast(d && d.cycle_number ? 'Cycle ' + d.cycle_number + ' finished. Refreshing…' : 'Cycle finished. Refreshing…');
+        setTimeout(function () { window.location.reload(); }, 600);
       }).catch(function (e) {
-        toast('Could not run a cycle: ' + e.message);
-        btn.disabled = false; btn.textContent = label;
+        // The cycle may still have run (a slow request can time out at the gateway),
+        // so refresh either way rather than leave decisions that may be out of date.
+        toast('Could not confirm the cycle: ' + e.message + ' Refreshing…');
+        setTimeout(function () { window.location.reload(); }, 2500);
       });
     });
   })();
