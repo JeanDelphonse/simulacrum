@@ -431,6 +431,10 @@ def refine_layer(sim_id, layer_num):
         # Update layer record
         layer.ai_narrative = new_data.get('ai_narrative', layer.ai_narrative)
         layer.priority_score = new_data.get('priority_score', layer.priority_score)
+        # Simulation page v2: a refined layer gets a fresh summary, or none (the
+        # page then falls back to the new narrative) so stale bullets never stay.
+        from app.services import layer_summary
+        layer.analysis = layer_summary.for_layer(new_data)
 
         # Replace income streams
         for stream in layer.income_streams:

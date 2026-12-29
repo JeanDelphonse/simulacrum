@@ -16,6 +16,7 @@ def generate_simulation_task(self, simulation_id: str):
     from app.models.simulation import Simulation, SimulationLayer, IncomeStream
     from app.models.resume import Resume
     from app.services.claude import generate_simulation_layer
+    from app.services import layer_summary
 
     try:
         sim = Simulation.query.get(simulation_id)
@@ -116,6 +117,7 @@ def generate_simulation_task(self, simulation_id: str):
                     ai_narrative=layer_data.get('ai_narrative', ''),
                     priority_score=layer_data.get('priority_score'),
                 )
+                sim_layer.analysis = layer_summary.for_layer(layer_data)
                 db.session.add(sim_layer)
                 db.session.flush()
 

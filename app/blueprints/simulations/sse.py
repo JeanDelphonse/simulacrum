@@ -23,6 +23,7 @@ def start_generation_if_needed(simulation_id: str, app_obj):
     with app_obj.app_context():
         from app.extensions import db
         from app.models.simulation import Simulation, SimulationLayer, IncomeStream
+        from app.services import layer_summary
         from app.models.resume import Resume
         from flask import current_app as _app
 
@@ -117,6 +118,7 @@ def start_generation_if_needed(simulation_id: str, app_obj):
                     ai_narrative=layer_data.get('ai_narrative', ''),
                     priority_score=layer_data.get('priority_score'),
                 )
+                sim_layer.analysis = layer_summary.for_layer(layer_data)
                 db.session.add(sim_layer)
                 db.session.flush()
 

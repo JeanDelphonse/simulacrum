@@ -129,8 +129,26 @@ class SimulationLayer(db.Model):
     income_type = db.Column(db.String(100), nullable=True)
     ai_narrative = db.Column(db.Text, nullable=True)
     priority_score = db.Column(db.Float, nullable=True)
+    # Simulation page v2 (sql/098): {"headline", "bullets", "source"} as JSON.
+    # Written at generation / refine / backfill only; read via .analysis.
+    _analysis_bullets = db.Column('analysis_bullets', db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    @property
+    def analysis(self) -> dict:
+        """The stored summary, or {} when none (or unreadable)."""
+        if not self._analysis_bullets:
+            return {}
+        try:
+            data = json.loads(self._analysis_bullets)
+        except (TypeError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    @analysis.setter
+    def analysis(self, value) -> None:
+        self._analysis_bullets = json.dumps(value) if value else None
 
     # Relationships
     income_streams = db.relationship('IncomeStream', backref='layer', lazy='select',
@@ -144,6 +162,8 @@ class SimulationLayer(db.Model):
             'income_type': self.income_type,
             'ai_narrative': self.ai_narrative,
             'priority_score': self.priority_score,
+            'analysis_headline': self.analysis.get('headline') or '',
+            'analysis_bullets': list(self.analysis.get('bullets') or []),
             'income_streams': [s.to_dict() for s in self.income_streams],
         }
 

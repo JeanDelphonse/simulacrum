@@ -251,6 +251,10 @@ def generate_simulation_layer(
         from app.services import legal_text as _legal
         fintech_note = _legal.get('l5_agent_rules', referral=_legal.get('l5_referral_adviser'))
 
+    # Simulation page v2: the layer headline + bullets come back in the same call.
+    from app.services import layer_summary, sim_page_config
+    summary_fields = layer_summary.prompt_fields(int(sim_page_config.get('sp_bullets_count')))
+
     prompt = f"""You are a career wealth strategist. Generate Layer {layer_number} of a 5-layer wealth simulation for a professional.
 
 EXPERTISE ZONE: {expertise_zone}
@@ -271,7 +275,7 @@ Return ONLY a JSON object with no markdown fences:
   "income_type": "{income_type}",
   "ai_narrative": "2-3 sentence strategic overview of why this layer matters for this specific person",
   "priority_score": 0.0-1.0 float indicating urgency/impact,
-  "income_streams": [
+{summary_fields}  "income_streams": [
     {{
       "name": "specific stream name",
       "description": "what it is and how it works for this person",

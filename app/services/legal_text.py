@@ -339,6 +339,37 @@ DEFAULTS = {
         'Copy it from the cycle card. It works for {days} days, and you can turn it off there at any time.'),
     'rv_member_intro': ('Run videos: member line, intro (M1)', "Here's what my agents did in cycle {n}."),
     'rv_member_back': ('Run videos: member line, what came back (M3)', '{replies} replies came back{booking_clause}.'),
+    # Simulation page v2 (COUNSEL_REVIEW_SIMULATION_PAGE.md, DRAFT)
+    'sp_numbers_note': ('Simulation page: under the confidence card (item 3)',
+                        'Ranges, not point estimates, each anchored to a cited source.'),
+    'sp_numbers_empty': ('Simulation page: number card with no data yet (item 3)',
+                         'Not enough data yet. Your Rate Card agent fills this in.'),
+    'sp_numbers_header': ('Simulation page: "Your numbers" header note (item 1)', 'Estimates, not promises'),
+    'sp_opps_note': ('Simulation page: opportunities card header (item 1)',
+                     'Monthly income ranges are estimates, not promises · scale $0 to {scale} a month'),
+    'sp_agents_approval': ('Simulation page: agents sidebar (item 4)',
+                           'Turning one on lets it draft; you approve every send.'),
+    'sp_bulk_confirm': ('Simulation page: confirm "Turn on the N recommended" (item 4)',
+                        'Turn on the recommended agents ({n})? They will draft for you; you approve every send.'),
+    'sp_bullets_label': ('Simulation page: layer bullets heading (item 6)', 'Why this layer fits you'),
+    'sp_next_generating': ('Simulation page: next step, still generating (item 5)', 'Your simulation is being written.'),
+    'sp_next_review': ('Simulation page: next step, drafts waiting (item 5)',
+                       'Drafts waiting for your approval: {n}.'),
+    'sp_next_review_btn': ('Simulation page: next step button, drafts waiting (item 5)', 'Review drafts ({n})'),
+    'sp_next_rate_card': ('Simulation page: next step, no numbers yet (item 5)',
+                          'Run your Rate Card to see your numbers.'),
+    'sp_next_rate_card_btn': ('Simulation page: next step button, no numbers yet (item 5)', 'Run your Rate Card'),
+    'sp_next_run': ('Simulation page: next step, agents ready (item 5)',
+                    'Agents ready to run in Layer {layer}: {n}.'),
+    'sp_next_run_btn': ('Simulation page: next step button, agents ready (item 5)', 'Go to Layer {layer}'),
+    'sp_next_turn_on': ('Simulation page: next step, layer has no agents on (item 5)',
+                        'Turn on Layer {layer} agents.'),
+    'sp_next_turn_on_btn': ('Simulation page: next step button, layer has no agents on (item 5)',
+                            'Choose Layer {layer} agents'),
+    'sp_next_working': ('Simulation page: next step, nothing waiting (item 5)',
+                        'Your agents are working. See what they did.'),
+    'sp_next_working_btn': ('Simulation page: next step button, nothing waiting (item 5)',
+                            'Open Growth Command Center'),
 }
 
 
@@ -381,6 +412,25 @@ def get(key: str, **values) -> str:
     except Exception:            # table missing before the migration: use the draft
         logger.debug('legal_texts unavailable; using default for %s', key)
     return _render(body, values)
+
+
+def render(body: str, **values) -> str:
+    return _render(body or '', values)
+
+
+def bodies(keys) -> dict:
+    """{key: unrendered current wording} for many keys in one query (pages
+    that show many strings); fill with render(body, **values)."""
+    keys = [k for k in keys if k in DEFAULTS]
+    out = {k: DEFAULTS[k][1] for k in keys}
+    try:
+        from app.models.compliance import LegalText
+        for row in LegalText.query.filter(LegalText.key.in_(keys)).all():
+            if row.body:
+                out[row.key] = row.body
+    except Exception:
+        logger.debug('legal_texts unavailable; using defaults')
+    return out
 
 
 def all_rows() -> list:

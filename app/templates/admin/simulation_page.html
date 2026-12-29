@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block title %}Simulation Page — Admin{% endblock %}
+{% block head %}
+<meta name="robots" content="noindex">
+<style>
+/* Admin > Simulation Page. Light admin palette, matched to run_videos/admin.html. */
+.sp-page { max-width: 1280px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.sp-sub { font-size: .85rem; color: #6b7280; margin: 0 0 1.25rem; max-width: 85ch; line-height: 1.6; }
+.sp-h2 { font-size: 1rem; font-weight: 700; color: #0f172a; margin: 1.6rem 0 .6rem; }
+.sp-set { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: .9rem 1.1rem; margin-bottom: .6rem;
+  display: grid; grid-template-columns: 1fr 280px; gap: 1rem; align-items: start; }
+.sp-set .k { font-size: .9rem; font-weight: 600; color: #0f172a; }
+.sp-set .k code { font-size: .7rem; color: #6b7280; background: #f3f4f6; border-radius: 3px; padding: .05em .35em; margin-left: .35rem; }
+.sp-set .h { font-size: .8rem; color: #6b7280; line-height: 1.55; margin-top: .2rem; }
+.sp-set .d { font-size: .72rem; color: #6b7280; margin-top: .3rem; }
+.sp-set input[type=number], .sp-set select, .sp-set textarea {
+  width: 100%; box-sizing: border-box; border: 1px solid #d1d5db; border-radius: 7px; padding: .45rem .6rem; font-size: .88rem; font-family: inherit; }
+.sp-set textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; min-height: 10rem; }
+.sp-btn { font-size: .85rem; font-weight: 600; padding: .5rem 1rem; border-radius: 7px; border: 1px solid #6ee7b7;
+  background: #fff; color: #047857; cursor: pointer; font-family: inherit; }
+.sp-msg { font-size: .85rem; margin-left: .75rem; }
+.sp-msg.err { color: #b91c1c; }
+.sp-msg.ok { color: #047857; }
+@media (max-width: 760px) { .sp-set { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sp-page">
+  {% from 'partials/_admin_subnav.html' import admin_subnav %}
+  {{ admin_subnav('simulation_page') }}
+  <p class="sp-sub">Counts, scales and rules for the member's simulation page. Wording that counsel reviews
+    (estimate labels, the approval sentence, next-step text) lives in
+    <a href="{{ url_for('compliance.admin_legal_text') }}">Legal Text</a> under the <code>sp_</code> keys.</p>
+
+  <h2 class="sp-h2">Settings</h2>
+  <form id="spSettings">
+    {% for s in settings %}
+    <div class="sp-set">
+      <div>
+        <div class="k">{{ s.label }}<code>{{ s.key }}</code></div>
+        {% if s.help %}<div class="h">{{ s.help }}</div>{% endif %}
+      </div>
+      <div>
+        {% if s.type == 'bool' %}
+        <label style="font-size:.85rem"><input type="checkbox" name="{{ s.key }}" {{ 'checked' if s.value }}> On</label>
+        {% elif s.type == 'choice' %}
+        <select name="{{ s.key }}">{% for c in s.choices %}<option value="{{ c }}" {{ 'selected' if c == s.value }}>{{ c }}</option>{% endfor %}</select>
+        {% elif s.type in ('int', 'float') %}
+        <input type="number" name="{{ s.key }}" value="{{ s.value }}" min="{{ s.range[0] }}" max="{{ s.range[1] }}" step="{{ '1' if s.type == 'int' else 'any' }}">
+        {% elif s.json %}
+        <textarea name="{{ s.key }}" data-json="1" spellcheck="false">{{ s.json }}</textarea>
+        {% endif %}
+        {% if not s.json %}<div class="d">Default: {{ s.default }}</div>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+    <button class="sp-btn" type="submit">Save settings</button>
+    <span class="sp-msg" id="spMsg" role="status"></span>
+  </form>
+</div>
+<script>
+(function () {
+  var form = document.getElementById('spSettings');
+  var msg = document.getElementById('spMsg');
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var settings = {};
+    var bad = null;
+    form.querySelectorAll('[name]').forEach(function (f) {
+      if (f.type === 'checkbox') { settings[f.name] = f.checked; return; }
+      if (f.dataset.json) {
+        try { settings[f.name] = JSON.parse(f.value); } catch (err) { bad = f.name; }
+        return;
+      }
+      settings[f.name] = f.value;
+    });
+    if (bad) { msg.textContent = bad + ' is not valid JSON.'; msg.className = 'sp-msg err'; return; }
+    var btn = form.querySelector('button[type=submit]');
+    if (btn.disabled) { return; }
+    btn.disabled = true;
+    msg.textContent = 'Saving…'; msg.className = 'sp-msg';
+    fetch('/api/admin/simulation-page/settings', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ settings: settings })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) { throw new Error(d.error || 'Could not save.'); }
+        msg.textContent = 'Saved.'; msg.className = 'sp-msg ok';
+        setTimeout(function () { location.reload(); }, 600);
+      });
+    }).catch(function (err) { msg.textContent = err.message; msg.className = 'sp-msg err'; btn.disabled = false; });
+  });
+})();
+</script>
+{% endblock %}

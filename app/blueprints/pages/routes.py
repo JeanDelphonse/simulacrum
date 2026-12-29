@@ -1,7 +1,7 @@
 import time
 import logging
 from datetime import datetime
-from flask import render_template, redirect, url_for, jsonify, request, send_from_directory, current_app
+from flask import render_template, redirect, url_for, jsonify, request, send_from_directory, current_app, make_response
 from flask_login import current_user, login_required
 from app.blueprints.pages import pages_bp
 from app.extensions import db
@@ -1265,6 +1265,46 @@ def admin_calibration_view():
         from flask import abort
         abort(403)
     return render_template('admin/calibration.html')
+
+
+@pages_bp.route('/admin/simulation-page')
+@login_required
+def admin_simulation_page_view():
+    """Admin > Simulation page settings (SIMULATION_PAGE_V2_PLAN.md section 4)."""
+    if not current_user.is_admin:
+        from flask import abort
+        abort(403)
+    from app.services import sim_page_config
+    resp = make_response(render_template('admin/simulation_page.html', settings=sim_page_config.rows()))
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
+
+
+@pages_bp.route('/api/admin/simulation-page/settings', methods=['GET', 'PUT'])
+@login_required
+def admin_simulation_page_settings():
+    if not current_user.is_admin:
+        return jsonify({'error': 'Forbidden'}), 403
+    from app.services import sim_page_config as spc
+    if request.method == 'PUT':
+        data = (request.get_json(silent=True) or {}).get('settings')
+        if not isinstance(data, dict) or not data:
+            return jsonify({'error': 'Send a settings object'}), 400
+        current = spc.all_settings()
+        errors = {}
+        for key, value in data.items():
+            try:
+                if key in current and current[key] == spc._validate(key, value):
+                    continue
+                spc.set(key, value, current_user.id)
+            except (spc.SimPageConfigError, KeyError) as exc:
+                errors[key] = str(exc)
+        if errors:
+            return jsonify({'error': '; '.join(errors.values()), 'errors': errors,
+                            'settings': spc.rows()}), 400
+    resp = jsonify({'settings': spc.rows()})
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
 
 
 @pages_bp.route('/admin/observability')
