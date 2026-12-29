@@ -89,6 +89,9 @@ _SPEC = {
                         'How long after the last keystroke a leading signal saves.'),
     'gcc_last_cycle_items': ('int', 6, (1, 50), 'GCC: completed actions listed for the last cycle',
                              'How many of the last cycle\'s completed actions Today lists.'),
+    'gcc_run_poll_seconds': ('int', 5, (2, 120), 'GCC: how often running agents refresh (seconds)',
+                             'While an agent is starting, running or waiting its turn, the GCC checks its status '
+                             'this often and updates it in place. Nothing is checked when no agent is running.'),
 }
 
 DEFAULTS = {k: v[1] for k, v in _SPEC.items()}

@@ -76,6 +76,25 @@
       {% else %}
       <p class="gcc-empty">Nothing finished in this cycle yet.</p>
       {% endif %}
+      {% if c.steps %}
+      <section class="gcc-mysteps" aria-labelledby="myStepsTitle" data-steps-cycle="{{ c.id }}">
+        <div class="gcc-row between">
+          <h3 class="gcc-sub-h" id="myStepsTitle">Your steps for this cycle</h3>
+          <span class="gcc-small gcc-muted" id="myStepsProgress" aria-live="polite"></span>
+        </div>
+        <p class="gcc-small gcc-muted">Things you can do yourself to help. Your ticks are saved on this device only.</p>
+        <ul class="gcc-checklist">
+          {% for st in c.steps %}
+          <li><label><input type="checkbox" data-step="{{ loop.index0 }}"> <span>{{ st }}</span></label></li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+      {% set failed = c.runs | selectattr('group', 'equalto', 'failed') | list %}
+      {% set running = c.runs | selectattr('active') | list %}
+      {% if failed or running %}
+      <p class="gcc-small gcc-runs-note" style="margin:.75rem 0 0">{% if running %}{{ running | length }} agent{{ '' if running | length == 1 else 's' }} still running. {% endif %}{% if failed %}<span class="gcc-err">{{ failed | length }} failed or stopped.</span> {% endif %}<a href="{{ url_for('pages.gcc_view', sim_id=sim.id, tab='activity') }}">{% if failed %}Retry in Activity{% else %}Follow them in Activity{% endif %}</a></p>
+      {% endif %}
       <p style="margin:.75rem 0 0"><a href="{{ url_for('pages.gcc_view', sim_id=sim.id, tab='activity') }}">See every cycle in Activity</a></p>
       {% else %}
       <h2 id="lastTitle">Last cycle</h2>
@@ -166,5 +185,5 @@ window.GCC_TODAY = {
 };
 </script>
 <script src="{{ url_for('static', filename='js/gcc_agents_toggle.js') }}?v=20261229a"></script>
-<script src="{{ url_for('static', filename='js/gcc_today.js') }}?v=20261229a"></script>
+<script src="{{ url_for('static', filename='js/gcc_today.js') }}?v=20261229c"></script>
 {% endblock %}

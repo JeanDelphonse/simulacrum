@@ -1,5 +1,6 @@
 {# One cycle in Activity: a real disclosure button and its detail. The latest cycle renders
    expanded; earlier ones expand in place to the same detail (gcc_activity.js). #}
+{% from "simulations/gcc/_run.html" import run_cell %}
 {% macro cycle_card(c, sim, expanded=False, run_videos_on=False, map_replay=False) %}
 <li class="gcc-cycle" id="cycle-{{ c.id }}" data-cycle="{{ c.id }}">
   <button type="button" class="gcc-cycle-toggle" aria-expanded="{{ 'true' if expanded else 'false' }}" aria-controls="cycBody-{{ c.id }}">
@@ -81,17 +82,14 @@
 
     {% if c.why %}<div class="gcc-why"><b>Why</b>{{ c.why }}</div>{% endif %}
 
-    <h3 class="gcc-sub-h">What it produced</h3>
-    {% if c.produced %}
-    <ul class="gcc-produced">
-      {% for p in c.produced %}
-      <li><span class="name">{{ p.name }}</span>
-        {% if p.open_url %}<a class="gcc-btn sm" href="{{ p.open_url }}">Open<span class="gcc-sr"> {{ p.name }}</span></a>
-        <a class="gcc-btn sm" href="{{ p.pdf_url }}">PDF<span class="gcc-sr"> of {{ p.name }}</span></a>
-        {% else %}<span class="gcc-small gcc-muted">No document</span>{% endif %}</li>
+    <h3 class="gcc-sub-h">Agents in this cycle</h3>
+    {% if c.runs %}
+    <ul class="gcc-produced gcc-runs">
+      {% for v in c.runs %}
+      <li><span class="name">{{ v.name }}</span>{{ run_cell(v) }}</li>
       {% endfor %}
     </ul>
-    {% else %}<p class="gcc-empty">Nothing finished in this cycle.</p>{% endif %}
+    {% else %}<p class="gcc-empty">No agents ran in this cycle.</p>{% endif %}
 
     {% if run_videos_on %}<div class="gcc-rsb" id="rsb-{{ c.id }}"></div>{% endif %}
     <div class="gcc-sections" id="cycDetail-{{ c.id }}" data-loaded="false" aria-live="polite"></div>

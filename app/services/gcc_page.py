@@ -436,6 +436,7 @@ def build_gcc_header(ctx: _Ctx, tab: str) -> dict:
                      'Resume your schedule in Settings to run a cycle' if cfg else
                      'Set up your schedule in Settings first'),
         'tabs': tabs, 'tab': tab, 'needs_total': needs['total'],
+        'run_poll_ms': int(ctx.settings['gcc_run_poll_seconds']) * 1000,
         'config': cfg.to_dict() if cfg else None,
     }
 
@@ -498,7 +499,7 @@ def _last_cycle(ctx: _Ctx) -> dict | None:
     return {'id': c.id, 'number': c.cycle_number, 'when': _fmt_dt(c.cycle_started_at),
             'agents_ran': detail['agents_ran'], 'why': c.user_insight or c.orchestrator_reasoning or '',
             'produced': detail['produced'][:limit], 'more': max(0, len(detail['produced']) - limit),
-            'steps': steps}
+            'steps': steps, 'runs': detail['runs']}
 
 
 def build_gcc_today(ctx: _Ctx) -> dict:
@@ -718,6 +719,7 @@ def cycle_details(ctx: _Ctx, cycles: list) -> dict:
                                  'open_url': url_for('artifact_view.page_full_view', sim_id=ctx.sim.id,
                                                      artifact_id=a.id) if has else None,
                                  'pdf_url': url_for('artifact_view.api_export_pdf', artifact_id=a.id) if has else None})
+        runs = list(queue_runs(ctx, rows, actions, with_version).values())
         escalated = sum(1 for q in rows if q.status == Layer6ActionQueue.STATUS_ESCALATED)
         done = sum(1 for q in rows if q.status == Layer6ActionQueue.STATUS_COMPLETE)
         complete = c.cycle_completed_at is not None
@@ -744,7 +746,7 @@ def cycle_details(ctx: _Ctx, cycles: list) -> dict:
                        + ((' · ' + ', '.join(n.lower() if i else n for i, n in enumerate(names[:3]))) if names else '')
                        + (' and more' if len(names) > 3 else ''),
             'why': c.orchestrator_reasoning or c.user_insight or '',
-            'produced': produced, 'steps': steps, 'complete': complete,
+            'produced': produced, 'runs': runs, 'steps': steps, 'complete': complete,
             'video': v, 'rank': _rank_rows(ctx, rows, priors.get(c.cycle_number, {})),
             'connections': ctx.connections,
         }
@@ -935,6 +937,134 @@ STATUS_WORDS = {'done': 'Done', 'queued': 'Queued', 'waiting': 'Waiting on anoth
                 'needs': 'Needs details', 'auto': 'Starts on its own', 'off': 'Off', 'locked': 'Locked'}
 
 
+# ---------------------------------------------------------------------------
+# Agent runs: status, controls and results (brought back from the old Journey tab)
+# ---------------------------------------------------------------------------
+
+RUN_WORDS = {'pending': 'Starting soon', 'in_progress': 'Running', 'waiting': 'Waiting its turn',
+             'complete': 'Finished', 'failed': 'Failed', 'cancelled': 'Stopped',
+             'escalated': 'Waiting for you', 'rejected': 'You said no', 'none': 'Not run yet'}
+# The filter group each run status belongs to (Agents -> Table filters).
+RUN_GROUPS = {'pending': 'running', 'in_progress': 'running', 'waiting': 'running', 'complete': 'finished',
+              'failed': 'failed', 'cancelled': 'failed', 'escalated': 'running', 'rejected': 'finished',
+              'none': 'notrun'}
+RUN_FILTERS = (('all', 'All'), ('running', 'Running or waiting'), ('finished', 'Finished'),
+               ('failed', 'Failed or stopped'), ('notrun', 'Not run yet'))
+ACTIVE_RUNS = {'pending', 'in_progress', 'waiting'}
+# A cycle's queue entry with no agent run yet (layer6 queue statuses).
+_QUEUE_RUN = {'dispatched': 'waiting', 'escalated': 'escalated', 'rejected': 'rejected', 'failed': 'failed',
+              'complete': 'complete'}
+
+
+def run_view(key: str, status: str, action_id: str | None, has_doc: bool, name: str, sim_id: str) -> dict:
+    """What one agent run shows: its status in words, the buttons that apply, and its result.
+    The buttons call the existing stop/restart endpoints; Start and Retry are a restart."""
+    from flask import url_for
+    controls = []
+    if action_id:
+        if status == 'in_progress':
+            controls = [('stop', 'Stop'), ('restart', 'Restart')]
+        elif status == 'pending':
+            controls = [('stop', 'Stop'), ('restart', 'Start now')]
+        elif status in ('failed', 'cancelled'):
+            controls = [('restart', 'Retry')]
+    done = status == 'complete' and action_id and has_doc
+    return {
+        'key': key, 'status': status, 'word': RUN_WORDS.get(status, status.replace('_', ' ')),
+        'group': RUN_GROUPS.get(status, 'finished'), 'active': status in ACTIVE_RUNS,
+        'action_id': action_id, 'name': name,
+        'controls': [{'act': a, 'label': lbl} for a, lbl in controls],
+        'open_url': url_for('artifact_view.page_full_view', sim_id=sim_id, artifact_id=action_id) if done else None,
+        'pdf_url': url_for('artifact_view.api_export_pdf', artifact_id=action_id) if done else None,
+    }
+
+
+def _with_docs(action_ids) -> set:
+    from app.models.artifact import ArtifactVersion
+    ids = [i for i in action_ids if i]
+    if not ids:
+        return set()
+    return {r[0] for r in ArtifactVersion.query.with_entities(ArtifactVersion.action_id).filter(
+        ArtifactVersion.action_id.in_(ids), ArtifactVersion.is_current.is_(True)).all()}
+
+
+def latest_runs(ctx: _Ctx, action_types=None) -> dict:
+    """{action_type: run_view} for the newest run of each agent ("Not run yet" when none)."""
+    from app.models.agent_action import AgentAction
+    from app.services.agent_registry import resolve_alias
+    from app.models.layer6 import Layer6ActionQueue
+    newest = {}
+    for aid, at, st, when in AgentAction.query.with_entities(AgentAction.id, AgentAction.action_type,
+                                                             AgentAction.status, AgentAction.created_at).filter_by(
+            simulation_id=ctx.sim.id).order_by(AgentAction.created_at.desc()).all():
+        key = resolve_alias(at)
+        if key not in newest:
+            newest[key] = (aid, st, when)
+    # Sent to run in the latest cycle but not started yet: waiting its turn, as Activity says.
+    if ctx.latest:
+        for at, when in Layer6ActionQueue.query.with_entities(Layer6ActionQueue.action_type,
+                                                              Layer6ActionQueue.created_at).filter(
+                Layer6ActionQueue.cycle_id == ctx.latest.id,
+                Layer6ActionQueue.status == Layer6ActionQueue.STATUS_DISPATCHED,
+                Layer6ActionQueue.agent_action_id.is_(None)).all():
+            key = resolve_alias(at)
+            prev = newest.get(key)
+            if not prev or (when and prev[2] and when > prev[2]):
+                newest[key] = (None, 'waiting', when)
+    docs = _with_docs([v[0] for v in newest.values()])
+    out = {}
+    for at in (action_types if action_types is not None else newest.keys()):
+        aid, st, _ = newest.get(at, (None, 'none', None))
+        out[at] = run_view('t:' + at, st, aid, aid in docs, _name_for(at, ctx.meta), ctx.sim.id)
+    return out
+
+
+def queue_runs(ctx: _Ctx, queue_rows: list, actions: dict | None = None, docs: set | None = None) -> dict:
+    """{queue_id: run_view} for a cycle's entries that were sent to run (not the ranked-only ones)."""
+    from app.models.agent_action import AgentAction
+    from app.models.layer6 import Layer6ActionQueue
+    rows = [q for q in queue_rows if q.status != Layer6ActionQueue.STATUS_QUEUED]
+    if actions is None:
+        ids = [q.agent_action_id for q in rows if q.agent_action_id]
+        actions = {a.id: a for a in AgentAction.query.filter(AgentAction.id.in_(ids)).all()} if ids else {}
+    if docs is None:
+        docs = _with_docs(actions.keys())
+    out = {}
+    for q in rows:
+        a = actions.get(q.agent_action_id) if q.agent_action_id else None
+        if a:
+            st, aid = a.status, a.id
+        else:
+            st, aid = _QUEUE_RUN.get(q.status, q.status), None
+        out[q.id] = run_view('q:' + q.id, st, aid, bool(aid and aid in docs), _name_for(q.action_type, ctx.meta),
+                             ctx.sim.id)
+    return out
+
+
+def run_cells(ctx: _Ctx, keys) -> dict:
+    """Fresh run views for the keys a page shows ('t:<action_type>' or 'q:<queue id>'), for the
+    poll that keeps statuses current while agents run. Clears dead runs first, as Journey did."""
+    from app.models.layer6 import Layer6ActionQueue
+    try:
+        from app.services.layer6 import recover_stale_dispatches
+        recover_stale_dispatches(ctx.sim.id)
+    except Exception:
+        logger.warning('GCC: stale run recovery failed for %s', ctx.sim.id, exc_info=True)
+    keys = [k for k in keys if isinstance(k, str)][:500]
+    types = [k[2:] for k in keys if k.startswith('t:')]
+    qids = [k[2:] for k in keys if k.startswith('q:')]
+    out = {}
+    if types:
+        for at, v in latest_runs(ctx, types).items():
+            out[v['key']] = v
+    if qids:
+        rows = Layer6ActionQueue.query.filter(Layer6ActionQueue.simulation_id == ctx.sim.id,
+                                              Layer6ActionQueue.id.in_(qids)).all()
+        for v in queue_runs(ctx, rows).values():
+            out[v['key']] = v
+    return out
+
+
 def value_text(node: dict) -> str:
     """The simulated value of one agent, per month (GCC_V2_PLAN D8)."""
     role = node.get('role')
@@ -999,6 +1129,7 @@ def agent_rows(ctx: _Ctx, with_details: bool = True, scope: str = 'mine') -> lis
             logger.warning('GCC: missing details check failed', exc_info=True)
     ran = _last_ran(ctx.sim.id)
     produced = _produced(ctx.sim.id) if with_details else {}
+    runs = latest_runs(ctx) if with_details else {}
     from flask import url_for
     used_by = {}
     for e in world.get('edges', []):
@@ -1042,6 +1173,7 @@ def agent_rows(ctx: _Ctx, with_details: bool = True, scope: str = 'mine') -> lis
             'lock_condition': n.get('lock_condition') or '',
             'produced_url': (url_for('artifact_view.page_full_view', sim_id=ctx.sim.id, artifact_id=produced[at])
                              if at in produced else None),
+            'run': (runs.get(at) or run_view('t:' + at, 'none', None, False, '', ctx.sim.id)) if with_details else None,
         })
     return rows
 
@@ -1098,6 +1230,10 @@ def build_gcc_agents(ctx: _Ctx, view: str, world_on: bool = True, replay_on: boo
         mine = [r for r in rows if r['active'] and not r['triggered']]
         out['rows'] = [r for r in mine]
         out['all_rows'] = rows
+        groups = [r['run']['group'] for r in mine if r.get('run')]
+        out['run_filters'] = [{'key': k, 'label': lbl, 'n': len(groups) if k == 'all' else groups.count(k)}
+                              for k, lbl in RUN_FILTERS]
+        out['runs_active'] = any(r['run']['active'] for r in mine if r.get('run'))
         out['banners'] = blocked_banners(rows)
         out['suggestion'] = suggested_step(ctx)
         layers = []

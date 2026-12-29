@@ -157,6 +157,7 @@
           row.parentNode.insertBefore(li, row);
         });
         row.remove();
+        if (window.GCCRuns) window.GCCRuns.schedule();
         if (first) first.querySelector('.gcc-cycle-toggle').focus();
       }).catch(function () { btn.disabled = false; btn.textContent = 'Load more cycles'; });
   }

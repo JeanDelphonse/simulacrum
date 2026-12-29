@@ -730,6 +730,86 @@ def main():
         check('Run cycle reloads this page on success, skip and error (no jump to Activity)',
               run_js.count('window.location.reload()') == 3 and "tabUrl('activity'" not in run_js)
 
+        # ------------------------------------------------------------------
+        print('\n[13] Agent runs: status, Stop / Retry, filters, live refresh, your steps')
+        runs = make_sim('Run Tester', ['rate_card', 'booking_page', 'cold_email_campaign', 'consulting_outreach',
+                                       'linkedin_optimization'], done=[('rate_card', 1)], cycles=1)
+        rcyc = Layer6Cycle.query.filter_by(simulation_id=runs.id).first()
+        rcyc.cycle_steps = json.dumps(['Reply to the two warm leads from Tuesday', 'Add your postal address'])
+        mk = {}
+        for at, ln, st in (('cold_email_campaign', 1, 'failed'), ('consulting_outreach', 1, 'in_progress'),
+                           ('booking_page', 1, 'cancelled')):
+            a = AgentAction(id=generate_id(), simulation_id=runs.id, layer_number=ln, action_type=at, status=st,
+                            created_at=now - timedelta(minutes=5))
+            db.session.add(a)
+            db.session.flush()
+            mk[at] = a
+            db.session.add(Layer6ActionQueue(simulation_id=runs.id, cycle_id=rcyc.id, source_layer=ln,
+                                             action_type=at, priority_score=0.6, status='dispatched',
+                                             agent_action_id=a.id))
+        waiting_q = Layer6ActionQueue(simulation_id=runs.id, cycle_id=rcyc.id, source_layer=1,
+                                      action_type='linkedin_optimization', priority_score=0.4, status='dispatched')
+        db.session.add(waiting_q)
+        db.session.commit()
+
+        r, html = page(runs, '?tab=agents&view=table')
+        vis = visible(html)
+        check('Table: a Latest run column', '>Latest run<' in html)
+        check('Table: failed run says Failed with Retry',
+              re.search(r'gcc-runst failed">Failed<', html) is not None
+              and 'data-run-act="restart" data-action="%s">Retry' % mk['cold_email_campaign'].id in html)
+        check('Table: running run has Stop and Restart',
+              'data-run-act="stop" data-action="%s">Stop' % mk['consulting_outreach'].id in html
+              and 'data-run-act="restart" data-action="%s">Restart' % mk['consulting_outreach'].id in html)
+        check('Table: stopped run says Stopped with Retry', 'gcc-runst cancelled">Stopped<' in html)
+        check('Table: finished run links its result', re.search(r'gcc-runst complete">Finished<\s*</span>\s*<a class="gcc-btn sm" href="[^"]*/artifacts?/', html) is not None
+              or ('gcc-runst complete">Finished<' in html and 'PDF<span class="gcc-sr"> of' in html))
+        check('Table: an agent sent to run but not started says Waiting its turn, as Activity does',
+              re.search(r'data-run-key="t:linkedin_optimization"[^>]*>\s*<span class="gcc-runst waiting">Waiting its turn<', html) is not None)
+        check('Table: filters with counts', all(x in vis for x in ('All 5', 'Running or waiting 2', 'Finished 1',
+                                                                  'Failed or stopped 2', 'Not run yet 0')), vis[:400])
+        r, qh = page(busy, '?tab=agents&view=table')
+        check('Table: an agent that never ran says Not run yet, with no buttons',
+              re.search(r'gcc-runst none">Not run yet</span>\s*</div>', qh) is not None)
+        check('Table: rows carry their filter group', html.count('data-run-row="failed"') == 2)
+
+        r, ahtml = page(runs, '?tab=activity')
+        check('Activity: "Agents in this cycle" lists every run', 'Agents in this cycle' in ahtml
+              and 'data-run-key="q:%s"' % waiting_q.id in ahtml)
+        check('Activity: a dispatched entry with no run yet is "Waiting its turn", no buttons',
+              re.search(r'data-run-key="q:%s"[^>]*>\s*<span class="gcc-runst waiting">Waiting its turn</span>\s*</div>'
+                        % waiting_q.id, ahtml) is not None)
+        check('Activity: Retry on the failed run in the cycle',
+              'data-run-act="restart" data-action="%s">Retry' % mk['cold_email_campaign'].id in ahtml)
+
+        keys = 't:consulting_outreach,q:%s,t:rate_card' % waiting_q.id
+        rr = client.get('/simulations/%s/gcc/runs?keys=%s' % (runs.id, keys))
+        d = rr.get_json() or {}
+        check('runs endpoint: a cell per key, active while something runs',
+              rr.status_code == 200 and set(d.get('cells', {})) == set(keys.split(',')) and d.get('active') is True, d)
+        check('runs endpoint: cell carries its filter group',
+              d['cells']['t:rate_card']['group'] == 'finished' and 'Finished' in d['cells']['t:rate_card']['html'])
+        rr = client.get('/simulations/%s/gcc/runs?keys=t:rate_card' % theirs.id)
+        check('runs endpoint: someone else\'s simulation is 403', rr.status_code == 403, rr.status_code)
+        rs = client.post('/api/simulations/%s/agents/%s/stop' % (runs.id, mk['consulting_outreach'].id))
+        check('Stop goes through the existing endpoint', rs.status_code == 200, rs.status_code)
+        g.pop('_gcc_ctx', None)
+        d = client.get('/simulations/%s/gcc/runs?keys=t:consulting_outreach' % runs.id).get_json()
+        cell = d['cells']['t:consulting_outreach']
+        check('after Stop: the cell says Stopped and offers Retry',
+              'Stopped' in cell['html'] and '>Retry' in cell['html'] and cell['group'] == 'failed', cell)
+
+        r, thtml = page(runs, '?tab=today')
+        check('Today: your steps for this cycle, as checkboxes',
+              'Your steps for this cycle' in thtml and thtml.count('data-step=') == 2
+              and 'Reply to the two warm leads from Tuesday' in thtml)
+        check('Today: failed runs point to Retry in Activity', 'Retry in Activity' in thtml)
+        js = open('app/static/js/gcc_runs.js', encoding='utf-8').read()
+        check('gcc_runs.js: polls only while a run is active, at the admin interval',
+              'anyActive()' in js and 'G.runPollMs' in js and 'setTimeout(refresh, POLL)' in js)
+        check('poll interval is an admin setting', 'gcc_run_poll_seconds' in sim_page_config.all_settings())
+        check('no model call for runs', not calls, len(calls))
+
     print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))
     if FAIL:
         print('FAILED:', *FAIL, sep='\n  ')

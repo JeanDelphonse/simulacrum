@@ -123,4 +123,28 @@
         .catch(function (e) { notNow.disabled = false; U.toast(e.message); });
     });
   }
+
+  /* Your steps for this cycle: ticks kept on this device per cycle, as the old Journey tab did */
+  (function () {
+    var box = document.querySelector('[data-steps-cycle]');
+    if (!box) return;
+    var key = 'gcc_steps_' + box.getAttribute('data-steps-cycle');
+    var boxes = Array.prototype.slice.call(box.querySelectorAll('input[data-step]'));
+    var ticked = [];
+    try { ticked = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { ticked = []; }
+    var prog = document.getElementById('myStepsProgress');
+    function show() {
+      var n = boxes.filter(function (b) { return b.checked; }).length;
+      if (prog) prog.textContent = n === boxes.length ? 'All done' : n + ' of ' + boxes.length + ' done';
+    }
+    boxes.forEach(function (b) {
+      b.checked = ticked.indexOf(+b.getAttribute('data-step')) !== -1;
+      b.addEventListener('change', function () {
+        var on = boxes.filter(function (x) { return x.checked; }).map(function (x) { return +x.getAttribute('data-step'); });
+        try { localStorage.setItem(key, JSON.stringify(on)); } catch (e) { /* private mode: ticks last this visit */ }
+        show();
+      });
+    });
+    show();
+  })();
 })();

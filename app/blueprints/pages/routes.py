@@ -2013,6 +2013,25 @@ def gcc_cycles_fragment(sim_id):
                            run_videos_on=rv, map_replay=rv and bool(world_service.setting('world_enabled')))
 
 
+@pages_bp.route('/simulations/<sim_id>/gcc/runs')
+@login_required
+def gcc_runs(sim_id):
+    """Fresh status cells for the agent runs a GCC page shows (?keys=t:<agent>,q:<queue id>),
+    polled by gcc_runs.js while any of them is starting, running or waiting its turn.
+    Reads stored records only; no model call."""
+    from flask import abort, get_template_attribute
+    from app.models.simulation import Simulation
+    from app.services import gcc_page
+    sim = Simulation.query.get_or_404(sim_id)
+    if sim.user_id != current_user.id:
+        abort(403)
+    keys = [k for k in (request.args.get('keys') or '').split(',') if k]
+    views = gcc_page.run_cells(gcc_page.context(sim, current_user), keys)
+    cell = get_template_attribute('simulations/gcc/_run.html', 'run_cell')
+    return jsonify({'cells': {k: {'html': str(cell(v)), 'group': v['group']} for k, v in views.items()},
+                    'active': any(v['active'] for v in views.values())})
+
+
 @pages_bp.route('/simulations/<sim_id>/gcc/suggestion/dismiss', methods=['POST'])
 @login_required
 def gcc_dismiss_suggestion(sim_id):

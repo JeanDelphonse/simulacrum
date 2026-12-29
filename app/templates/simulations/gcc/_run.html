@@ -1,0 +1,12 @@
+{# One agent run: its status, the buttons that apply to it, and its result (gcc_page.run_view).
+   Shared by Agents -> Table and each cycle in Activity; gcc_runs.js swaps it in place while
+   agents run. Stop/Start/Restart/Retry call the existing stop and restart endpoints. #}
+{% macro run_cell(v) %}
+<div class="gcc-run" data-run-key="{{ v.key }}" data-run-group="{{ v.group }}" data-run-active="{{ 'true' if v.active else 'false' }}">
+  <span class="gcc-runst {{ v.status }}">{{ v.word }}</span>
+  {% if v.open_url %}<a class="gcc-btn sm" href="{{ v.open_url }}">Open<span class="gcc-sr"> {{ v.name }}</span></a>
+  <a class="gcc-btn sm" href="{{ v.pdf_url }}">PDF<span class="gcc-sr"> of {{ v.name }}</span></a>{% endif %}
+  {% for c in v.controls %}<button type="button" class="gcc-btn sm{% if c.act == 'restart' %} navy{% endif %}" data-run-act="{{ c.act }}" data-action="{{ v.action_id }}">{{ c.label }}<span class="gcc-sr"> {{ v.name }}</span></button>
+  {% endfor %}
+</div>
+{% endmacro %}
