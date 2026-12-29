@@ -189,6 +189,83 @@ def main():
         check('send-time content reads the current artifact version (page edits count)',
               svc._lookup_cold_email_content(co.id, rachel.id, 1) == ('Edited on the artifact page', 'New text'))
 
+        print('\n[7] Consulting Outreach writes its follow-ups')
+        import types
+        import app.services.consulting_outreach_service as cos
+        seen = {}
+
+        class _Msgs:
+            def __init__(self, text):
+                self.text = text
+
+            def create(self, **kw):
+                seen.update(kw)
+                return types.SimpleNamespace(content=[types.SimpleNamespace(text=self.text)])
+
+        def _gen(text):
+            import anthropic
+            real_cls = anthropic.Anthropic
+            anthropic.Anthropic = lambda **k: types.SimpleNamespace(messages=_Msgs(text))
+            try:
+                pr = types.SimpleNamespace(first_name='Sam', last_name='Okafor', job_title='COO',
+                                           company_name='Okafor Example', display_name='Sam Okafor')
+                return cos._generate_one_email(pr, {}, {'first_name': 'Rhea', 'positioning': 'Ops advisor'},
+                                               'k', 'model')
+            finally:
+                anthropic.Anthropic = real_cls
+
+        out = _gen(json.dumps({'subject': 'Your ops hiring', 'body': 'Hi Sam,\n\nFirst.',
+                               'personalization_signal_used': 'x', 'signal_category': 'hiring_signals',
+                               'followups': [{'body': 'Hi Sam,\n\nSecond angle.'}, {'body': 'Hi Sam,\n\nLast note.'},
+                                             {'body': 'one too many'}]}))
+        prompt = seen['messages'][0]['content']
+        n_ups = len(cos._followup_steps())
+        check('the prompt asks for one follow-up per scheduled follow-up step, with timing',
+              n_ups == 2 and 'Also write 2 short follow-up' in prompt and 'Follow-up 2: about 5 days' in prompt
+              and '"followups": [{"body": "..."}, {"body": "..."}]' in prompt, prompt[-900:])
+        check('the prompt forbids invented facts in follow-ups', 'Never invent facts' in prompt)
+        check('the call has room for the follow-ups', seen['max_tokens'] > 700, seen.get('max_tokens'))
+        check('extra follow-ups are dropped, the rest kept in order',
+              [f['body'] for f in out['followups']] == ['Hi Sam,\n\nSecond angle.', 'Hi Sam,\n\nLast note.'], out)
+        check('a reply without follow-ups still works (empty list)',
+              _gen(json.dumps({'subject': 's', 'body': 'b'}))['followups'] == [])
+        check('a failed call falls back with no follow-ups', _gen('not json')['followups'] == [])
+        check('a blank follow-up stops the list (keeps step numbers aligned)',
+              cos._clean_followups([{'body': 'a'}, {'body': ' '}, {'body': 'c'}], 2) == [{'body': 'a'}])
+
+        sam = Contact(id=generate_id(), user_id=u.id, first_name='Sam', last_name='Okafor',
+                      email='sam@okafor.example', company_name='Okafor Example')
+        db.session.add(sam)
+        db.session.commit()
+        co2 = AgentAction(id=generate_id(), simulation_id=sim.id, layer_number=1, action_type='consulting_outreach',
+                          status='complete', created_at=now)
+        co2.artifact = json.dumps({'agent': 'consulting_outreach', 'prospects': [
+            {'first_name': 'Sam', 'last_name': 'Okafor', 'email': sam.email, 'crm_contact_id': sam.id,
+             'email_draft': dict(out)}]})
+        db.session.add(co2)
+        db.session.commit()
+        svc.create_steps_from_artifact(co2.id, sim.id, 'consulting_outreach', co2.artifact)
+        ss = {x.step_number: x for x in ActionStep.query.filter_by(agent_action_id=co2.id).all()}
+        check('follow-up steps carry the written messages',
+              'Second angle.' in ss[2].payload.get('html_body', '') and 'Last note.' in ss[3].payload.get('html_body', '')
+              and ss[3].subject == 'Re: Your ops hiring', {k: v.payload for k, v in ss.items()})
+        r3 = step_edit_service.step_row(ss[3], {sam.id: sam})
+        check('Coming up shows them as written (no "didn\'t write" note)', not r3.get('no_message'), r3)
+        check('the editor opens with the follow-up text', 'Last note.' in step_edit_service.detail(ss[3])['body'])
+        check('send-time lookup finds a follow-up by step number',
+              svc._lookup_cold_email_content(co2.id, sam.id, 2) == ('Re: Your ops hiring', 'Hi Sam,\n\nSecond angle.'))
+        sent = {}
+        oes.send_outreach_email = lambda **k: (sent.update(k), {'status': 'sent'})[1]
+        try:
+            svc._execute_email_step(ss[2], ss[2].payload, 'simi@simisi.example', 'Rhea')
+        finally:
+            oes.send_outreach_email = real
+        check('the runner sends the written follow-up',
+              sent.get('subject') == 'Re: Your ops hiring' and 'Second angle.' in sent.get('html_body', ''), sent)
+        from app.services import artifact_actions
+        md = artifact_actions.to_markdown(co2.artifact)
+        check('exports and read-only views list the follow-ups', 'Last note.' in md and 'Re: Your ops hiring' in md, md[-400:])
+
     print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))
     if FAIL:
         print('FAILED:\n  ' + '\n  '.join(FAIL))

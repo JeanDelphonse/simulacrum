@@ -137,12 +137,28 @@ def _campaign_html(data: dict) -> str:
         name = esc(('%s %s' % (p.get('first_name') or '', p.get('last_name') or '')).strip())
         meta = esc(' · '.join(x for x in (p.get('job_title'), p.get('company_name')) if x))
         parts.append('<h3>%s</h3><p class="meta">%s</p>' % (name, meta))
-        steps = p.get('sequence') or ([p['email_draft']] if p.get('email_draft') else [])
+        steps = _email_steps(p)
         for n, step in enumerate(steps, 1):
             parts.append('<p class="step">Email %d — <b>%s</b></p><p>%s</p>' % (
                 n, esc(step.get('subject') or ''),
                 esc(step.get('body') or '').replace('\n', '<br>')))
     return '\n'.join(parts)
+
+
+def _email_steps(prospect: dict) -> list:
+    """A prospect's emails in send order: cold_email_campaign keeps a sequence;
+    consulting_outreach keeps email_draft plus its follow-ups (thread replies)."""
+    if prospect.get('sequence'):
+        return prospect['sequence']
+    draft = prospect.get('email_draft')
+    if not isinstance(draft, dict):
+        return []
+    steps = [draft]
+    subject = (draft.get('subject') or '').strip()
+    for f in draft.get('followups') or []:
+        if isinstance(f, dict) and (f.get('body') or '').strip():
+            steps.append({'subject': ('Re: ' + subject) if subject else '', 'body': f['body']})
+    return steps
 
 
 # ---------------------------------------------------------------------------
@@ -212,7 +228,7 @@ def _md_dict_item(d: dict, depth: int, n: int) -> list:
     lines = ['%s %s' % (h, title), '']
     if meta:
         lines += ['*%s*' % meta, '']
-    steps = d.get('sequence') or ([d['email_draft']] if isinstance(d.get('email_draft'), dict) else [])
+    steps = _email_steps(d)
     for k, v in d.items():
         if k in _SKIP_KEYS or k in ('first_name', 'last_name', 'job_title', 'company_name', 'sequence', 'email_draft'):
             continue

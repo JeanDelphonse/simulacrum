@@ -290,6 +290,10 @@
 .co-signal-val.empty { color: var(--mute); font-style: italic; }
 
 .co-email-block { margin-top: 4px; }
+.co-followup { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 9px 12px; margin-bottom: 8px; }
+.co-followup-head { font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 6px; }
+.co-followup-body { font-size: 14px; color: #0f172a; line-height: 1.6; white-space: pre-wrap; }
+.co-followup-note { font-size: 12px; color: #475569; margin: 2px 0 8px; }
 .co-subject-input, .co-body-input {
   width: 100%; background: #f8fafc; border: 1px solid #e2e8f0;
   border-radius: 6px; padding: 9px 12px; font-family: inherit;
@@ -607,6 +611,23 @@ textarea.av-param-input { resize: vertical; min-height: 60px; }
     document.getElementById('coProgress').textContent     = (sent+skipped)+' of '+total+' resolved';
   }
 
+  // Follow-ups Consulting Outreach wrote with the first email. They go out as
+  // replies in the same thread, only if the person hasn't replied; the member
+  // changes or stops each one from GCC > Activity > Coming up.
+  function followupsHtml(em) {
+    const ups = (Array.isArray(em.followups) ? em.followups : []).filter(f => f && (f.body||'').trim());
+    if (!ups.length) return '';
+    let h = '<div class="co-section-label">Follow-ups (sent only if there is no reply)</div>';
+    ups.forEach((f, i) => {
+      h += '<div class="co-email-block co-followup">'
+        + '<div class="co-followup-head">Follow-up '+(i+1)+(em.subject?' &middot; Re: '+esc(em.subject):'')+'</div>'
+        + '<div class="co-followup-body">'+esc(f.body)+'</div>'
+        + '</div>';
+    });
+    h += '<div class="co-followup-note">To change or stop a follow-up, open the GCC, Activity tab, Coming up.</div>';
+    return h;
+  }
+
   function buildCard(p, idx) {
     const card = document.createElement('div');
     const status = p.send_status || 'draft';
@@ -667,6 +688,7 @@ textarea.av-param-input { resize: vertical; min-height: 60px; }
           +'<textarea class="co-body-input" id="coBodyTa'+idx+'"'
             +' placeholder="Email body"'+(rdonly?' readonly':'')+'>'+esc(em.body||'')+'</textarea>'
         +'</div>'
+        +followupsHtml(em)
         +actionsHtml
       +'</div>';
     return card;
@@ -1235,6 +1257,13 @@ textarea.av-param-input { resize: vertical; min-height: 60px; }
         html += '<div style="font-size:12px;color:#64748b;margin-bottom:6px;"><strong style="color:#475569;">Subject:</strong> ' + esc(p.email_draft.subject || '') + '</div>';
         html += '<div style="font-size:13px;color:#334155;line-height:1.65;white-space:pre-wrap;">' + esc(p.email_draft.body || '') + '</div>';
         html += '</div>';
+        (Array.isArray(p.email_draft.followups) ? p.email_draft.followups : []).forEach(function(f, fi) {
+          if (!f || !(f.body || '').trim()) return;
+          html += '<div style="border-top:1px solid #f1f5f9;padding:12px 16px;">';
+          html += '<div style="font-size:11px;font-weight:700;color:#6d28d9;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px;">Follow-up ' + (fi + 1) + ' &middot; only if no reply</div>';
+          html += '<div style="font-size:13px;color:#334155;line-height:1.65;white-space:pre-wrap;">' + esc(f.body) + '</div>';
+          html += '</div>';
+        });
       }
       html += '</div>';
     });

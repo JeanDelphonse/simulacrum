@@ -319,6 +319,15 @@ def _draft(contact_data: dict) -> dict:
     return d if isinstance(d, dict) else {}
 
 
+def _followup_body(contact_data: dict, step_num: int) -> str:
+    """consulting_outreach: email_draft.followups[0] is step 2, [1] is step 3, ..."""
+    ups = _draft(contact_data).get('followups')
+    if not isinstance(ups, list) or step_num < 2 or step_num - 2 >= len(ups):
+        return ''
+    item = ups[step_num - 2]
+    return (item.get('body') or '').strip() if isinstance(item, dict) else ''
+
+
 def _first_subject(data: dict, contact_data: dict) -> str:
     sequence = contact_data.get('sequence') or []
     if sequence:
@@ -368,6 +377,10 @@ def _build_payload(step_def: dict, data: dict, contact_data: dict) -> dict:
         # consulting_outreach: the one email the agent wrote for this person
         payload['subject']   = _draft(contact_data).get('subject', '')
         payload['html_body'] = _draft(contact_data).get('body', '')
+    elif step_num >= 2 and _followup_body(contact_data, step_num):
+        # consulting_outreach: the follow-up the agent wrote with the first email
+        payload['subject']   = _build_subject(step_def, step_num, data, contact_data)
+        payload['html_body'] = _followup_body(contact_data, step_num)
     else:
         # Other agents: embed from data.emails (step 1 only)
         contact_idx = contact_data.get('contact_index', 0)
@@ -636,7 +649,8 @@ def _lookup_cold_email_content(action_id: str, contact_id: str, step_number: int
     (so edits made on the artifact page count), else the agent's original:
       cold_email_campaign  prospect.sequence[step_number - 1]
       consulting_outreach  prospect.email_draft for step 1; a follow-up gets
-                           "Re: <first subject>" and no body (the agent writes none)
+                           "Re: <first subject>" and email_draft.followups[step-2]
+                           (empty for runs from before the agent wrote follow-ups)
     Returns ('', '') when the artifact can't be read or the person isn't found.
     """
     import json as _json
@@ -670,7 +684,8 @@ def _lookup_cold_email_content(action_id: str, contact_id: str, step_number: int
             draft = _draft(prospect)
             if step_number == 1:
                 return draft.get('subject', ''), draft.get('body', '')
-            return ('Re: ' + draft['subject']) if draft.get('subject') else '', ''
+            return (('Re: ' + draft['subject']) if draft.get('subject') else '',
+                    _followup_body(prospect, step_number))
     except Exception as exc:
         logger.warning('_lookup_cold_email_content failed for action %s: %s', action_id, exc)
     return '', ''

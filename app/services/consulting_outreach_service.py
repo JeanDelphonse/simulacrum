@@ -70,9 +70,63 @@ Public pain points (do NOT mention Glassdoor, Reddit, or any negative source —
 - Stay consistent with the offer and pricing in the campaign brief; never quote a price it does not contain
 - Subject line: personal, non-deceptive, no "Re:", "Fwd:", or false urgency
 - Tone: {tone}
-
+{followup_rules}
 Return ONLY this JSON (no extra keys):
-{{"subject": "...", "body": "...", "personalization_signal_used": "one sentence", "signal_category": "linkedin_activity|company_news|mutual_connections|conferences_events|hiring_signals|public_pain_points"}}"""
+{{"subject": "...", "body": "...", "personalization_signal_used": "one sentence", "signal_category": "linkedin_activity|company_news|mutual_connections|conferences_events|hiring_signals|public_pain_points"{followup_json}}}"""
+
+_FOLLOWUP_RULES = """
+=== FOLLOW-UPS ===
+Also write {count} short follow-up email(s), sent only if {prospect_first_name} has not replied:
+{schedule}
+- Each follow-up is a reply in the same thread (the subject is set for you, so write only the body)
+- Under 90 words; briefly refer back to the first email, do not repeat it
+- Add one new, honest angle drawn ONLY from the positioning, campaign brief and personalization context above
+- Never invent facts, results, clients, numbers or claims that are not in the material above
+- Same single call to action; no guilt, no false urgency, no "just bumping this"
+- The last follow-up closes the loop politely and leaves the door open
+"""
+
+
+def _followup_steps():
+    """Follow-up steps the step engine will schedule for consulting_outreach."""
+    from app.services.action_step_service import AGENT_STEP_CONFIG
+    steps = (AGENT_STEP_CONFIG.get('consulting_outreach') or {}).get('steps') or []
+    return [s for s in steps if s.get('step_number', 1) > 1
+            and s.get('step_type') == 'email_followup']
+
+
+def _followup_prompt_parts(prospect_first_name):
+    """(rules text, JSON shape text, count) for the follow-ups this agent schedules."""
+    ups = _followup_steps()
+    if not ups:
+        return '', '', 0
+    schedule = '\n'.join(
+        '- Follow-up %d: about %s after the first email' % (
+            i + 1, _days(s.get('delay_hours') or 0))
+        for i, s in enumerate(ups))
+    rules = _FOLLOWUP_RULES.format(count=len(ups), prospect_first_name=prospect_first_name,
+                                   schedule=schedule)
+    shape = ', "followups": [%s]' % ', '.join('{"body": "..."}' for _ in ups)
+    return rules, shape, len(ups)
+
+
+def _days(hours):
+    d = round(hours / 24)
+    return '%d day%s' % (d, '' if d == 1 else 's') if d >= 1 else '%d hours' % hours
+
+
+def _clean_followups(raw, count):
+    """Keep at most `count` non-empty {body} items; anything else becomes []."""
+    if not isinstance(raw, list):
+        return []
+    out = []
+    for item in raw[:count]:
+        body = item.get('body') if isinstance(item, dict) else item
+        body = body.strip() if isinstance(body, str) else ''
+        if not body:
+            break          # keep positions aligned with step numbers
+        out.append({'body': body})
+    return out
 
 
 # ── Web search helper ─────────────────────────────────────────────────────────
@@ -233,7 +287,10 @@ def _generate_one_email(prospect, ctx, user_info, api_key, sonnet_model):
     }
     tone = tone_map.get(user_info.get('tone', 'balanced'), user_info.get('tone', 'balanced'))
 
+    followup_rules, followup_json, followup_count = _followup_prompt_parts(prospect.first_name)
     prompt = _EMAIL_PROMPT.format(
+        followup_rules=followup_rules,
+        followup_json=followup_json,
         user_first_name=user_info['first_name'],
         prospect_first_name=prospect.first_name,
         prospect_last_name=prospect.last_name,
@@ -259,14 +316,17 @@ def _generate_one_email(prospect, ctx, user_info, api_key, sonnet_model):
     try:
         resp = client.messages.create(
             model=sonnet_model,
-            max_tokens=700,
+            # room for the first email plus each short follow-up
+            max_tokens=700 + 300 * followup_count,
             system=_EMAIL_SYSTEM,
             messages=[{'role': 'user', 'content': prompt}],
         )
         raw = resp.content[0].text.strip()
         if raw.startswith('```'):
             raw = raw.split('\n', 1)[1].rsplit('```', 1)[0].strip()
-        return json.loads(raw)
+        draft = json.loads(raw)
+        draft['followups'] = _clean_followups(draft.get('followups'), followup_count)
+        return draft
     except Exception as exc:
         logger.warning('Email generation failed for %s: %s', prospect.display_name, exc)
         return {
@@ -274,6 +334,7 @@ def _generate_one_email(prospect, ctx, user_info, api_key, sonnet_model):
             'body': '',
             'personalization_signal_used': 'Fallback — generation error',
             'signal_category': 'none',
+            'followups': [],
         }
 
 
