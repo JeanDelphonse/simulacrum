@@ -612,3 +612,11 @@
 .gcc-up-form textarea { line-height: 1.5; resize: vertical; }
 .gcc-up-form input:focus-visible, .gcc-up-form textarea:focus-visible { outline: 3px solid var(--gcc-teal); outline-offset: 1px; border-color: var(--gcc-navy); }
 .gcc-up-form input[type="datetime-local"] { max-width: 280px; }
+
+/* Activity: Coming up opens on request */
+.gcc-coming-toggle { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 .25rem 0 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--gcc-navy); cursor: pointer; }
+.gcc-coming-toggle .gcc-chev { transition: transform .15s; transform: rotate(-90deg); }
+.gcc-coming-toggle[aria-expanded="true"] .gcc-chev { transform: none; }
+.gcc-coming-toggle:focus-visible { outline: 3px solid var(--gcc-teal); outline-offset: 2px; border-radius: 6px; }
+.gcc-coming-line { margin: 0 0 4px; color: var(--gcc-ink-2); }
+@media (prefers-reduced-motion: reduce) { .gcc-coming-toggle .gcc-chev { transition: none; } }

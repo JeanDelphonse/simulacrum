@@ -49,8 +49,7 @@
       }
       var proc = d.steps_processed || [], up = d.steps_upcoming || [];
       if (up.length) {
-        h += section('Coming up', up.length, '<ul class="gcc-upcoming">' + up.map(upcomingItem).join('') + '</ul>' +
-          '<p class="gcc-small gcc-muted">You can change or stop any of these before they send.</p>');
+        h += comingUp(cid, up);
       }
       if (proc.length) {
         h += section('Steps done or skipped', proc.length, '<ul>' + proc.map(function (s) {
@@ -100,6 +99,28 @@
       '<div class="gcc-small gcc-muted">' + esc(s.agent_label || '') + (s.condition ? (s.agent_label ? ' · ' : '') + esc(s.condition) : '') + '</div>' +
       (s.wont_send ? '<p class="gcc-small gcc-err">Won\'t send: ' + esc(s.wont_send) + '</p>' : '');
   }
+  // Coming up starts closed: a one-line summary of the next send, opened only when needed.
+  function comingUp(cid, up) {
+    var next = up[0], warn = up.filter(function (s) { return s.wont_send; }).length;
+    var line = 'Next: ' + esc(next.type_word) + (next.to_name ? ' to ' + esc(next.to_name) : '') + ' · ' +
+      esc(next.when_words) + (up.length > 1 ? ' · and ' + (up.length - 1) + ' more' : '');
+    return '<section class="gcc-section gcc-coming">' +
+      '<h4><button type="button" class="gcc-coming-toggle" aria-expanded="false" aria-controls="upBody-' + esc(cid) + '">' +
+      '<svg class="gcc-chev" width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+      'Coming up <span class="gcc-muted">(' + up.length + ')</span></button></h4>' +
+      '<p class="gcc-small gcc-coming-line">' + line +
+      (warn ? ' · <span class="gcc-err">' + warn + ' won\'t send</span>' : '') + '</p>' +
+      '<div id="upBody-' + esc(cid) + '" hidden><ul class="gcc-upcoming">' + up.map(upcomingItem).join('') + '</ul>' +
+      '<p class="gcc-small gcc-muted">You can change or stop any of these before they send.</p></div></section>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.gcc-coming-toggle');
+    if (!b) return;
+    var open = b.getAttribute('aria-expanded') !== 'true';
+    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    document.getElementById(b.getAttribute('aria-controls')).hidden = !open;
+    b.closest('.gcc-coming').querySelector('.gcc-coming-line').hidden = open;
+  });
   function upcomingItem(s) {
     return '<li class="gcc-up" data-step="' + esc(s.id) + '">' +
       '<div class="gcc-up-sum">' + upcomingSummary(s) + '</div>' +

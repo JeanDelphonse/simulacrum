@@ -909,7 +909,10 @@ def main():
         check('upcoming-step setting exists', 'gcc_step_body_max_chars' in sim_page_config.all_settings())
         js = open('app/static/js/gcc_activity.js', encoding='utf-8').read()
         check('Activity JS: Coming up, edit, and a two-press Don\'t send',
-              "section('Coming up'" in js and "method: 'PATCH'" in js and "data-sure" in js)
+              'function comingUp(' in js and "method: 'PATCH'" in js and "data-sure" in js)
+        check('Activity JS: Coming up starts closed with a one-line summary of the next send',
+              'class="gcc-coming-toggle" aria-expanded="false"' in js and "'\" hidden><ul class=\"gcc-upcoming\">'" in js
+              and "'Next: '" in js)
 
     print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))
     if FAIL:
