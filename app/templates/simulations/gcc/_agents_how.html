@@ -1,0 +1,41 @@
+{# Agents → How Simi runs: the loop in four steps, plain labels with the code as a chip.
+   The full system graph is the existing agent_network.js, mounted only when opened. #}
+<div class="gcc-orc-banner">
+  <div>
+    <b>Orchestrator <span class="gcc-code">ORC</span></b>
+    <p>Runs the loop, picks the order, hands off to you when a decision is needed.</p>
+  </div>
+  <p>{% if vm.latest_cycle %}Cycle {{ vm.latest_cycle.number }} {{ 'complete' if vm.latest_cycle.complete else 'running' }} · {{ header.next_label | replace('Next cycle ', 'next ') }}{% else %}No cycles yet{% endif %}</p>
+</div>
+
+<ol class="gcc-how" aria-label="The four steps of a cycle">
+  {% for col in vm.columns %}
+  <li class="gcc-how-col">
+    <h3>{{ loop.index }} · {{ col.title }}</h3>
+    <ul>
+      {% for it in col['items'] %}
+      <li>
+        <span class="gcc-tick {{ 'on' if it.ticked }}" aria-hidden="true">{{ '✓' if it.ticked else '' }}</span>
+        <div>
+          <b>{{ it.label }}</b>
+          <span>{{ it.purpose }}</span>
+          <div>{% for code in it.codes %}<span class="gcc-code">{{ code }}</span> {% endfor %}<span class="gcc-sr">{{ 'ran this cycle' if it.ticked else 'did not run this cycle' }}</span></div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </li>
+  {% endfor %}
+</ol>
+<p class="gcc-loop">What it learns feeds the next cycle's ranking.</p>
+
+<div class="gcc-disclosure">
+  <button type="button" class="gcc-btn" id="graphToggle" aria-expanded="false" aria-controls="graphMount">
+    <span>Show the full system graph ({{ vm.total_agents }} agents)</span>
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+  </button>
+  <div class="gcc-graph" id="graphMount" hidden>
+    <p class="gcc-small gcc-muted">Every part of the system and how they connect. Filter by tier, zoom, reset, or compare two cycles with Diff.</p>
+    {% with all_cycles=vm.all_cycles %}{% include "simulations/_agent_network.html" %}{% endwith %}
+  </div>
+</div>

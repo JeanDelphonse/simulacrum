@@ -1,0 +1,71 @@
+{% extends "simulations/gcc/base.html" %}
+{% block gcc_body %}
+<div class="gcc-act-head">
+  <div>
+    <h2 class="gcc-h2">Every cycle, newest first</h2>
+    <p class="gcc-sub">This cycle: <b>{{ vm.phase_word | lower }}</b>.{% if vm.configured %} Next cycle: <b>{{ vm.next_phase_word | lower }}</b>.{% endif %}</p>
+  </div>
+  {% if vm.compare | length > 1 %}
+  <form class="gcc-compare" id="compareForm" aria-label="Compare two cycles">
+    <label class="gcc-field">Compare
+      <select id="cmpCurrent">{% for c in vm.compare %}<option value="{{ c.id }}" {% if loop.first %}selected{% endif %}>Cycle {{ c.number }}</option>{% endfor %}</select>
+    </label>
+    <label class="gcc-field">with
+      <select id="cmpPrior">{% for c in vm.compare %}<option value="{{ c.id }}" {% if loop.index == 2 %}selected{% endif %}>Cycle {{ c.number }}</option>{% endfor %}</select>
+    </label>
+    <button type="submit" class="gcc-btn">Show changes</button>
+  </form>
+  {% endif %}
+</div>
+
+<section class="gcc-card gcc-diff" id="diffPanel" hidden aria-labelledby="diffTitle" tabindex="-1">
+  <div class="gcc-row between">
+    <h2 id="diffTitle">What changed</h2>
+    <button type="button" class="gcc-btn sm" id="diffClose">Close</button>
+  </div>
+  <div id="diffBody" aria-live="polite"></div>
+</section>
+
+{% if vm.page['items'] %}
+{% if run_videos_on or map_replay %}<p class="gcc-small gcc-muted" id="replayNote">Watch replay: {{ vm.text.gcc_replay_note | lower }}</p>{% endif %}
+<ul class="gcc-cycles" id="cycleList">
+  {% with page=vm.page, open_cycle=vm.open_cycle %}{% include "simulations/gcc/_cycles_page.html" %}{% endwith %}
+</ul>
+{% else %}
+<div class="gcc-card">
+  <p class="gcc-empty">No cycles yet. {% if header.configured %}Your first cycle runs on your schedule, or press Run cycle now.{% else %}Set up your schedule to start.{% endif %}</p>
+</div>
+{% endif %}
+
+{# The run-order DAG: one instance, moved into the cycle that asks for it (orchestrator_diagram.js). #}
+<div class="orch-park" id="orchPark" aria-hidden="true">
+  <div class="orch-panel" id="panel-schedule">
+    <div class="dag-controls" role="group" aria-label="Show layers">
+      <button type="button" class="layer-btn layer-btn-active" data-layer="all" id="dagFilterAll">All layers</button>
+      {% for n in range(1, 6) %}<button type="button" class="layer-btn" data-layer="{{ n }}" id="dagFilterL{{ n }}">Layer {{ n }}</button>{% endfor %}
+      <button type="button" class="dag-reset-btn" id="dagResetView">Reset view</button>
+    </div>
+    <div id="dagContainer">
+      <svg id="dagSvg" role="img" aria-label="Run order of this cycle's actions, by layer"></svg>
+      <div id="dagFallback"></div>
+    </div>
+    <div id="dagTooltip"></div>
+    <div class="escalation-label" id="escalation-list-label" style="display:none">Waiting for your decision</div>
+    <div id="escalation-list"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block gcc_scripts %}
+<script>
+window.GCC_ACTIVITY = {
+  openCycle: {{ vm.open_cycle | tojson }},
+  cyclesUrl: {{ url_for('pages.gcc_cycles_fragment', sim_id=sim.id) | tojson }},
+  d3: {{ url_for('static', filename='js/d3.min.js') | tojson }},
+  diagram: {{ (url_for('static', filename='js/orchestrator_diagram.js') ~ '?v=20261229a') | tojson }},
+  runVideos: {{ 'true' if run_videos_on else 'false' }}
+};
+</script>
+{% if run_videos_on %}<link rel="stylesheet" href="{{ url_for('static', filename='css/run_storyboard.css') }}?v=20261229"><script src="{{ url_for('static', filename='js/run_storyboard.js') }}?v=20261229"></script>{% endif %}
+<script src="{{ url_for('static', filename='js/gcc_activity.js') }}?v=20261229a"></script>
+{% endblock %}

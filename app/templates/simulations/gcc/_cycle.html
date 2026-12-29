@@ -1,0 +1,59 @@
+{# One cycle in Activity: a real disclosure button and its detail. The latest cycle renders
+   expanded; earlier ones expand in place to the same detail (gcc_activity.js). #}
+{% macro cycle_card(c, sim, expanded=False, run_videos_on=False, map_replay=False) %}
+<li class="gcc-cycle" id="cycle-{{ c.id }}" data-cycle="{{ c.id }}">
+  <button type="button" class="gcc-cycle-toggle" aria-expanded="{{ 'true' if expanded else 'false' }}" aria-controls="cycBody-{{ c.id }}">
+    <span class="gcc-num" aria-hidden="true">{{ c.number }}</span>
+    <span class="gcc-cycle-line"><b>Cycle {{ c.number }} · {{ c.when }}</b><span>{{ c.summary }}{% if c.escalated %} · {{ c.escalated }} waiting for you{% endif %}</span></span>
+    {% if c.phase_word %}<span class="gcc-phase">{{ c.phase_word }}</span>{% endif %}
+    <svg class="gcc-chev" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <div class="gcc-cycle-body" id="cycBody-{{ c.id }}" {% if not expanded %}hidden{% endif %}>
+    <div class="gcc-cycle-bar">
+      {% if run_videos_on and c.video and c.video.ready %}
+      <button type="button" class="gcc-btn sm navy" data-watch="{{ c.id }}" aria-describedby="replayNote">Watch replay{% if c.video.duration %} · {{ c.video.duration }}{% endif %}</button>
+      {% if map_replay %}<a class="gcc-btn sm" href="{{ url_for('pages.gcc_view', sim_id=sim.id, tab='agents', view='map', replay=c.id) }}">Replay on the map</a>{% endif %}
+      {% elif map_replay %}
+      <a class="gcc-btn sm navy" aria-describedby="replayNote" href="{{ url_for('pages.gcc_view', sim_id=sim.id, tab='agents', view='map', replay=c.id) }}">Watch replay{% if c.video and c.video.duration %} · {{ c.video.duration }}{% endif %}</a>
+      {% endif %}
+      <button type="button" class="gcc-btn sm" data-share="{{ c.id }}">Share</button>
+      <span class="gcc-small gcc-muted">{{ c.agents_ran }} agent{{ '' if c.agents_ran == 1 else 's' }} ran · {{ c.done }} done</span>
+    </div>
+    <p class="gcc-small gcc-muted gcc-share-out" role="status"></p>
+
+    <ol class="gcc-steps" aria-label="What the orchestrator did">
+      {% for s in c.steps %}
+      <li class="gcc-step">
+        <div class="gcc-step-top">
+          <span class="gcc-tick {% if s.warn %}warn{% elif s.done %}on{% endif %}" aria-hidden="true">{% if s.warn %}!{% elif s.done %}✓{% else %}{{ s.n }}{% endif %}</span>
+          {{ s.n }} {{ s.title }}
+          <span class="gcc-sr">{% if s.warn %}needs you{% elif s.done %}done{% else %}not done{% endif %}</span>
+        </div>
+        <p>{{ s.line }}</p>
+        {% if s.key == 'schedule' %}
+        <button type="button" class="gcc-link" data-dag="{{ c.id }}" aria-expanded="false" aria-controls="dag-{{ c.id }}">Show the run order</button>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    <div class="gcc-dag-mount" id="dag-{{ c.id }}"></div>
+
+    {% if c.why %}<div class="gcc-why"><b>Why</b>{{ c.why }}</div>{% endif %}
+
+    <h3 class="gcc-sub-h">What it produced</h3>
+    {% if c.produced %}
+    <ul class="gcc-produced">
+      {% for p in c.produced %}
+      <li><span class="name">{{ p.name }}</span>
+        {% if p.open_url %}<a class="gcc-btn sm" href="{{ p.open_url }}">Open<span class="gcc-sr"> {{ p.name }}</span></a>
+        <a class="gcc-btn sm" href="{{ p.pdf_url }}">PDF<span class="gcc-sr"> of {{ p.name }}</span></a>
+        {% else %}<span class="gcc-small gcc-muted">No document</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="gcc-empty">Nothing finished in this cycle.</p>{% endif %}
+
+    {% if run_videos_on %}<div class="gcc-rsb" id="rsb-{{ c.id }}"></div>{% endif %}
+    <div class="gcc-sections" id="cycDetail-{{ c.id }}" data-loaded="false" aria-live="polite"></div>
+  </div>
+</li>
+{% endmacro %}

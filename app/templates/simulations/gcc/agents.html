@@ -1,0 +1,65 @@
+{% extends "simulations/gcc/base.html" %}
+{% block gcc_body %}
+<div class="gcc-viewbar">
+  <div>
+    {% if vm.view == 'how' %}
+    <h2 class="gcc-h2">How Simi runs</h2>
+    <p class="gcc-sub">The loop behind every cycle, in plain words.</p>
+    {% else %}
+    <h2 class="gcc-h2">Your {{ vm.rows | length }} active agent{{ '' if vm.rows | length == 1 else 's' }}</h2>
+    <div class="gcc-layer-counts" aria-label="Active agents per layer">
+      {% for l in vm.counts.layers | reverse %}<span>Layer {{ l.layer }} · {{ l.on }}</span>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  <div class="gcc-row">
+    <nav class="gcc-switch" aria-label="Agents view">
+      <ul>{% for v in vm.views %}<li><a href="{{ url_for('pages.gcc_view', sim_id=sim.id, tab='agents', view=v.key) }}"{% if v.current %} aria-current="page"{% endif %}>{{ v.label }}</a></li>{% endfor %}</ul>
+    </nav>
+    <a class="gcc-btn" href="{{ url_for('pages.simulation_setup', sim_id=sim.id) }}">Manage agents</a>
+  </div>
+</div>
+
+{% if not vm.world_ok and vm.view != 'how' %}
+<div class="gcc-card"><p class="gcc-empty">Your agents appear here once your simulation is ready.</p></div>
+{% elif vm.view == 'table' %}
+  {% include "simulations/gcc/_agents_table.html" %}
+{% elif vm.view == 'map' %}
+  {% include "simulations/gcc/_agents_map.html" %}
+{% else %}
+  {% include "simulations/gcc/_agents_how.html" %}
+{% endif %}
+{% endblock %}
+
+{% block gcc_scripts %}
+{% if vm.view in ('table', 'map') and vm.world_ok %}
+<script>
+window.GCC_AGENTS = {
+  view: {{ vm.view | tojson }},
+  selection: {{ vm.selection | tojson }},
+  rows: {{ vm.all_rows | tojson }},
+  latestCycle: {{ vm.latest_cycle | tojson }},
+  simulatedLabel: {{ vm.text.gcc_simulated_label | tojson }},
+  simulatedNote: {{ vm.text.gcc_simulated_note | tojson }},
+  turnOnNote: {{ vm.text.gcc_turn_on_note | tojson }},
+  setupUrl: {{ url_for('pages.simulation_setup', sim_id=sim.id) | tojson }}
+};
+</script>
+<script src="{{ url_for('static', filename='js/gcc_agents_toggle.js') }}?v=20261229a"></script>
+<script src="{{ url_for('static', filename='js/gcc_agents.js') }}?v=20261229a"></script>
+{% if vm.view == 'map' %}
+{% if vm.replay_on %}<script src="{{ url_for('static', filename='js/world_replay.js') }}?v=20261229a"></script>{% endif %}
+<script src="{{ url_for('static', filename='js/gcc_map.js') }}?v=20261229a"></script>
+{% endif %}
+{% elif vm.view == 'how' %}
+<script>
+window.GCC_CODE_LABELS = {{ code_labels | tojson }};
+window.GCC_HOW = {
+  d3: {{ url_for('static', filename='js/d3.min.js') | tojson }},
+  scripts: [{{ (url_for('static', filename='js/agent_network.js') ~ '?v=20261229a') | tojson }},
+            {{ (url_for('static', filename='js/swimlane.js') ~ '?v=20261229a') | tojson }}]
+};
+</script>
+<script src="{{ url_for('static', filename='js/gcc_how.js') }}?v=20261229a"></script>
+{% endif %}
+{% endblock %}

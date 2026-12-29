@@ -1,0 +1,83 @@
+{# Agents → Map: the five-lane board over the World data (GCC_V2_PLAN D2). gcc_map.js gives it
+   the WealthWorldReplay interface, so the existing world_replay.js plays cycles on it. #}
+{% set t = vm.text %}
+{% set mine_n = vm.rows | length %}
+<div id="wewRoot" class="gcc-map" data-scope="mine">
+  <div class="wew-bar" role="toolbar" aria-label="Map tools">
+    <div class="gcc-scope" role="group" aria-label="Which agents to show">
+      <button type="button" data-scope="mine" aria-pressed="true">My {{ mine_n }} agent{{ '' if mine_n == 1 else 's' }}</button>
+      <button type="button" data-scope="all" aria-pressed="false">All {{ vm.total_agents }}</button>
+    </div>
+    <label class="gcc-sr" for="mapLayer">Show layer</label>
+    <select id="mapLayer">
+      <option value="">All layers</option>
+      {% for l in vm.lanes %}<option value="{{ l.layer }}">Layer {{ l.layer }} · {{ l.name }}</option>{% endfor %}
+    </select>
+    <button type="button" class="gcc-btn sm" id="mapPeers" aria-pressed="false">Compare with peers</button>
+    <span class="sp"></span>
+    {% if vm.latest_cycle and vm.replay_on %}
+    <button type="button" class="gcc-btn sm navy" id="mapReplay" data-cycle="{{ vm.latest_cycle.id }}">Replay cycle {{ vm.latest_cycle.number }}</button>
+    {% endif %}
+  </div>
+  <p class="gcc-sr" id="mapAnnounce" aria-live="polite"></p>
+  {% if vm.replay_on %}<p class="gcc-msg" id="mapReplayMsg" role="status" hidden></p>{% endif %}
+
+  <div class="gcc-board no-panel" id="agentsBoard">
+    <div style="min-width:0">
+      <div class="gcc-orc" id="wewOrc"><b>Orchestrator</b> picks the order each cycle and hands off to you when a decision is needed.</div>
+      <div class="gcc-lanes">
+        {% for lane in vm.lanes %}
+        {% if not lane.unlocked %}
+        <section class="gcc-lane locked" data-layer="{{ lane.layer }}" aria-label="Layer {{ lane.layer }}, locked">
+          <div class="gcc-lane-head"><b><span aria-hidden="true">{{ lane.icon }}</span> Layer {{ lane.layer }}</b><span>{{ lane.name }}</span></div>
+          <p class="gcc-lane-lock">Locked · {{ lane.lock_condition or 'Opens later' }}</p>
+        </section>
+        {% else %}
+        <section class="gcc-lane" data-layer="{{ lane.layer }}" aria-labelledby="lane{{ lane.layer }}">
+          <div class="gcc-lane-head">
+            <b id="lane{{ lane.layer }}"><span aria-hidden="true">{{ lane.icon }}</span> Layer {{ lane.layer }}</b>
+            <span>{{ lane.name }}</span>
+            <span>{{ lane.on }} on</span>
+            <span><span class="gcc-sim-tag">{{ t.gcc_simulated_label }}</span> {{ lane.total_text }}</span>
+          </div>
+          <div>
+            <ul class="gcc-cards">
+              {% for c in lane.cards %}
+              <li data-agent-li="{{ c.action_type }}" class="{{ 'is-mine' if c.active or c.suggested else 'is-other' }}" {% if not (c.active or c.suggested) %}hidden{% endif %}>
+                {% if c.needs_prev %}<span class="gcc-needed" aria-hidden="true">needed by →</span>{% endif %}
+                <button type="button" class="gcc-agent{% if not c.active %} is-off{% endif %}{% if c.suggested %} is-suggested{% endif %}"
+                        id="wewN_{{ c.action_type }}" data-agent="{{ c.action_type }}" aria-pressed="false" aria-controls="agentPanel">
+                  <span class="nm">{{ c.name }}</span>
+                  {% if c.suggested %}<span class="gcc-status suggested">Suggested</span>
+                  {% else %}<span class="gcc-status {{ c.status }}">{{ c.status_text }}</span>{% endif %}
+                  <span class="val"><span class="gcc-sim-tag">{{ t.gcc_simulated_label }}</span> {{ c.value_text }}</span>
+                  <span class="gcc-peer-badge" data-peer-badge hidden></span>
+                </button>
+                {% if c.suggested %}
+                <span class="gcc-sugg-act" data-msg-box>
+                  <button type="button" class="gcc-btn sm gold" data-turn-on="{{ c.action_type }}">Turn it on</button>
+                  <span class="gcc-msg gcc-small" role="status"></span>
+                </span>
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% if lane.auto %}<p class="gcc-auto-line">Also on, starting on their own: {{ lane.auto | join(', ') }}</p>{% endif %}
+          </div>
+        </section>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    {% include "simulations/gcc/_agent_panel.html" %}
+  </div>
+
+  <div class="gcc-legend" aria-label="Legend">
+    <span class="gcc-status done">Done</span>
+    <span class="gcc-status queued">Queued</span>
+    <span class="gcc-status waiting">Waiting</span>
+    <span class="gcc-status suggested">Suggested</span>
+    <span>{{ t.gcc_layer_totals_note }} {{ t.gcc_simulated_label }}: {{ t.gcc_simulated_note }}.</span>
+  </div>
+  <p class="gcc-small gcc-muted gcc-peers-note" id="mapPeersNote" hidden>{{ t.gcc_peers_note }}</p>
+</div>

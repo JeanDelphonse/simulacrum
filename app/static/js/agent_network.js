@@ -143,7 +143,7 @@
 
     _svg = d3.select(container).append('svg')
       .attr('width', W).attr('height', H)
-      .attr('role', 'img')
+      .attr('role', 'group')
       .attr('aria-label', 'Agent Network Visualization');
 
     // Defs
@@ -297,16 +297,24 @@
         .attr('stroke-dasharray', dashArr)
         .attr('opacity', opacity);
 
-      // Label
+      // Label. On the GCC the plain label from the one code map leads and the code
+      // follows (GCC_V2_PLAN §7); elsewhere the code alone, as before.
+      const plain = (window.GCC_CODE_LABELS || {})[n.id];
+      // The name starts with the visible text (label, then code), so speech input matches it
+      if (plain) g.attr('aria-label', plain + ' ' + n.id);
       if (!n.sub) {
-        g.append('text').attr('class', 'anv-node-label')
+        const t = g.append('text').attr('class', 'anv-node-label')
           .attr('dy', r + 14)
           .attr('text-anchor', 'middle')
           .attr('fill', '#94a3b8')
           .attr('font-size', '10px')
           .attr('font-family', 'system-ui,sans-serif')
           .attr('pointer-events', 'none')
-          .text(n.id);
+          .text(plain || n.id);
+        if (plain) {
+          t.append('tspan').attr('class', 'anv-node-code').attr('x', 0).attr('dy', '1.2em')
+            .attr('font-size', '8.5px').text(' ' + n.id);
+        }
       }
 
       // Sub-node: label inside
@@ -346,6 +354,13 @@
           .attr('fill', '#fff').attr('font-size', '8px').attr('font-weight', '700')
           .attr('pointer-events', 'none')
           .text(n.badge_count > 9 ? '9+' : String(n.badge_count));
+      }
+      // On the GCC the badge is said in the name rather than read out as a stray character
+      if (plain) {
+        g.selectAll('.anv-badge-text').attr('aria-hidden', 'true').text(function () { return ' ' + this.textContent; });
+        if (n.status === 'escalated' && n.badge_count > 0) g.attr('aria-label', plain + ' ' + n.id + ' ' + (n.badge_count > 9 ? '9+' : n.badge_count) + ' waiting for you');
+        else if (n.status === 'complete') g.attr('aria-label', plain + ' ' + n.id + ', done');
+        else if (n.status === 'error') g.attr('aria-label', plain + ' ' + n.id + ', error');
       }
 
       // Locked overlay for FIN when fintech off
@@ -1194,6 +1209,10 @@
     document.addEventListener('keydown', ev => {
       const modal = document.getElementById('anv-modal');
       if (!modal || !modal.classList.contains('open')) return;
+      // Shown inline on the GCC (not as a modal): only act while focus is inside the
+      // graph, and never take keys from a form field.
+      if (modal.closest('.gcc-graph') && !modal.contains(document.activeElement)) return;
+      if (ev.target && ev.target.closest && ev.target.closest('input, textarea, select, [contenteditable="true"]')) return;
 
       if (ev.key === 'Escape') {
         const insp = document.getElementById('anv-inspector');

@@ -1,0 +1,110 @@
+{# Layer 6 schedule and approval settings — same fields and endpoints as before
+   (/layer6/setup, /layer6/config, /layer6/pause|resume, /layer6/suggest on request). #}
+{% set cfg = layer6_config %}
+<div class="l6s-overlay" id="l6sOverlay">
+  <div class="l6s-modal" id="l6sModal" role="dialog" aria-modal="true" aria-labelledby="l6sTitle">
+    <div class="l6s-header">
+      <div>
+        <h2 class="l6s-title" id="l6sTitle">{% if cfg %}Schedule and approvals{% else %}Set up your schedule{% endif %}</h2>
+        <p class="l6s-subtitle">Set your limits. Simi only acts within them.</p>
+      </div>
+      <button type="button" class="l6s-close" id="l6sClose" aria-label="Close">&times;</button>
+    </div>
+    <div class="l6s-body">
+      {% if not cfg %}
+      <div class="l6s-section">
+        <p class="l6s-help">Not sure? Simi can suggest settings from your simulation. Nothing is saved until you press Start.</p>
+        <div><button type="button" class="gcc-btn sm" id="l6sSuggestBtn">Suggest settings for me</button></div>
+        <div class="l6s-suggest-note" id="l6sSuggestNote" role="status"></div>
+      </div>
+      {% else %}
+      <div class="l6s-status-bar">
+        <b id="l6sStatusText">{% if cfg.is_active %}Running{% else %}Paused{% endif %}</b>
+        <span class="l6s-help">Runs {{ cfg.cadence | replace('_', ' ') }}</span>
+        <button type="button" class="gcc-btn sm" id="l6sPauseBtn" data-active="{{ 'true' if cfg.is_active else 'false' }}">{% if cfg.is_active %}Pause{% else %}Resume{% endif %}</button>
+      </div>
+      {% endif %}
+
+      <div class="l6s-section">
+        <div class="l6s-section-label">Schedule</div>
+        <div class="l6s-field">
+          <label for="l6sCadence">How often a cycle runs</label>
+          <select id="l6sCadence">
+            <option value="daily" {% if cfg and cfg.cadence == 'daily' %}selected{% endif %}>Daily</option>
+            <option value="every_3_days" {% if cfg and cfg.cadence == 'every_3_days' %}selected{% endif %}>Every 3 days</option>
+            <option value="weekly" {% if cfg and cfg.cadence == 'weekly' %}selected{% endif %}>Weekly</option>
+          </select>
+        </div>
+        <div class="l6s-field">
+          <label for="l6sActionsPerCycle">Most actions per cycle</label>
+          <input type="number" id="l6sActionsPerCycle" min="1" max="10" value="{{ cfg.actions_per_cycle if cfg else 3 }}">
+        </div>
+      </div>
+
+      <div class="l6s-section">
+        <div class="l6s-section-label">Spending</div>
+        <div class="l6s-field">
+          <label for="l6sSpendCeiling">Most an agent may spend in a cycle (USD)</label>
+          <input type="number" id="l6sSpendCeiling" min="0" step="5" value="{{ cfg.spend_ceiling | int if cfg else 0 }}" aria-describedby="l6sSpendHelp">
+          <small id="l6sSpendHelp">0 means only services you have already paid for.</small>
+        </div>
+      </div>
+
+      <div class="l6s-section">
+        <div class="l6s-section-label">Contacts</div>
+        <div class="l6s-field">
+          <label for="l6sContactScope">Which contacts Simi may use</label>
+          <select id="l6sContactScope">
+            <option value="uploaded_only" {% if cfg and cfg.contact_scope == 'uploaded_only' %}selected{% endif %}>Only lists I uploaded</option>
+            <option value="linkedin_connections" {% if cfg and cfg.contact_scope == 'linkedin_connections' %}selected{% endif %}>My LinkedIn connections</option>
+            <option value="any_researched" {% if cfg and cfg.contact_scope == 'any_researched' %}selected{% endif %}>Any researched prospect</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="l6s-section">
+        <div class="l6s-section-label" id="l6sTrustLabel">How much Simi asks you first</div>
+        {% set tl = cfg.trust_level if cfg and cfg.trust_level else 'review_all' %}
+        <div class="l6s-trust" role="radiogroup" aria-labelledby="l6sTrustLabel">
+          {% for level, label, desc in [
+            ('review_all', 'Review all', 'Every action needs your approval. The default.'),
+            ('balanced', 'Balanced', 'You pre-approve email; bookings and publishing still ask you.'),
+            ('full_auto', 'Full auto', 'You pre-approve every channel.'),
+          ] %}
+          <label><input type="radio" name="l6sTrustLevel" value="{{ level }}" {% if tl == level %}checked{% endif %}><b>{{ label }}</b>{{ desc }}</label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="l6s-section">
+        <div class="l6s-section-label">Channel approvals</div>
+        <p class="l6s-help">Off means agents draft and you approve each send. Turn a channel on only if you want its emails sent without asking you each time. Every email still carries an unsubscribe link and your mailing address.</p>
+        {% set ch = cfg.channel_approvals if cfg and cfg.channel_approvals else {} %}
+        <div class="l6s-toggle-row"><label for="l6sChEmail">Send outreach emails without asking me</label><input type="checkbox" id="l6sChEmail" {% if ch.get('email', False) %}checked{% endif %}></div>
+        <div class="l6s-toggle-row"><label for="l6sChFunnel">Send email-funnel steps without asking me</label><input type="checkbox" id="l6sChFunnel" {% if ch.get('email_funnels', False) %}checked{% endif %}></div>
+        <div class="l6s-toggle-row"><label for="l6sChCalendar">Book calendar slots without asking me</label><input type="checkbox" id="l6sChCalendar" {% if ch.get('calendar', False) %}checked{% endif %}></div>
+        <div class="l6s-toggle-row"><label for="l6sChContent">Publish content without asking me</label><input type="checkbox" id="l6sChContent" {% if ch.get('content', False) %}checked{% endif %}></div>
+      </div>
+
+      <div class="l6s-section">
+        <div class="l6s-section-label">Never do these</div>
+        {% set blocked = cfg.blocked_actions if cfg and cfg.blocked_actions else [] %}
+        <div class="l6s-toggle-row"><label for="l6sBlkTax">Tax or entity advice</label><input type="checkbox" id="l6sBlkTax" {% if 'tax' in blocked %}checked{% endif %}></div>
+        <div class="l6s-toggle-row"><label for="l6sBlkInvest">Investment or regular-investing actions</label><input type="checkbox" id="l6sBlkInvest" {% if 'invest' in blocked %}checked{% endif %}></div>
+        <div class="l6s-toggle-row"><label for="l6sBlkSocial">Social media publishing</label><input type="checkbox" id="l6sBlkSocial" {% if 'social' in blocked %}checked{% endif %}></div>
+        <div class="l6s-toggle-row"><label for="l6sBlkColdEmail">Cold outreach campaigns</label><input type="checkbox" id="l6sBlkColdEmail" {% if 'cold_email' in blocked %}checked{% endif %}></div>
+      </div>
+
+      <div class="l6s-section">
+        <div class="l6s-section-label">Testing</div>
+        <div class="l6s-toggle-row"><label for="l6sSandboxEmail">Send all outreach to {{ current_user.email }} instead of the real contact</label><input type="checkbox" id="l6sSandboxEmail" {% if cfg and cfg.sandbox_email_routing %}checked{% endif %}></div>
+        <p class="l6s-help">Use this to try a sequence before it goes to anyone else.</p>
+      </div>
+      <div class="l6s-msg" id="l6sMsg" role="status"></div>
+    </div>
+    <div class="l6s-foot">
+      <button type="button" class="gcc-btn" id="l6sCancel">Cancel</button>
+      <button type="button" class="gcc-btn navy" id="l6sSaveBtn">{% if cfg %}Save changes{% else %}Start{% endif %}</button>
+    </div>
+  </div>
+</div>

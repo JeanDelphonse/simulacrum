@@ -1,0 +1,22 @@
+{# The agent detail panel shared by Table and Map; gcc_agents.js fills it from GCC_AGENTS.rows. #}
+<aside class="gcc-panel" id="agentPanel" hidden aria-labelledby="apName" tabindex="-1" data-msg-box>
+  <div class="gcc-row between">
+    <h3 id="apName"></h3>
+    <button type="button" class="gcc-btn sm icon" id="apClose" aria-label="Close agent details">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <p class="gcc-small gcc-muted" id="apDesc"></p>
+  <dl class="gcc-kv">
+    <dt>Layer</dt><dd id="apLayer"></dd>
+    <dt>Status</dt><dd id="apStatus"></dd>
+    <dt>Produced</dt><dd id="apProduced"></dd>
+    <dt>Uses</dt><dd id="apUses"></dd>
+    <dt>Feeds</dt><dd id="apFeeds"></dd>
+    <dt>Last ran</dt><dd id="apRan"></dd>
+    <dt>Value</dt><dd id="apValue"></dd>
+  </dl>
+  <div class="gcc-row" id="apActions"></div>
+  <p class="gcc-msg gcc-small" role="status"></p>
+  <div class="gcc-peer" id="apPeers" hidden></div>
+</aside>

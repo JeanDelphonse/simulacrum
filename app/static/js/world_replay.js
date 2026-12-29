@@ -7,7 +7,7 @@
  *
  * Data: the owner-only storyboard API (the same script the cycle card and the
  * video use). Opened from the cycle card ("Replay on World") or with
- * ?tab=network&replay=<cycle_id>.
+ * ?tab=agents&view=map&replay=<cycle_id> (the old ?tab=network&replay= redirects there).
  */
 (function () {
   'use strict';
@@ -146,7 +146,9 @@
 
   var current = null;
 
-  function start(cycleId, apiBase) {
+  // onEmpty (optional): called with the response when there is nothing to play
+  // (before_launch, settling, quiet, ...), so the page can say why.
+  function start(cycleId, apiBase, onEmpty) {
     if (current) current.close();
     var tries = 0;
     (function wait() {
@@ -158,10 +160,10 @@
       fetch(apiBase + '/cycles/' + encodeURIComponent(cycleId) + '/run-video', { credentials: 'same-origin' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
-          if (!d || !d.scenes || !d.scenes.length) return;
+          if (!d || !d.scenes || !d.scenes.length) { if (onEmpty) onEmpty(d || {}); return; }
           current = new Replay(cycleId, d);
         })
-        .catch(function () { /* replay is optional */ });
+        .catch(function () { if (onEmpty) onEmpty({}); });
     })();
   }
 

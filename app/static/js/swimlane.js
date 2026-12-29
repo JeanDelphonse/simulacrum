@@ -18,6 +18,25 @@
     5: 'L5 · Wealth',
   };
 
+  // ── Theme ──────────────────────────────────────────────────────────────────
+  // Dark by default (the advisor view); light inside the Growth Command Center
+  // (GCC_V2_PLAN: light theme everywhere), with larger text and navy labels.
+  const DARK = {
+    bg: '#060e1c', bgAlt: '#0a1626', rule: '#1a2535', divider: '#1e293b', edge: '#2d3f55',
+    node: '#111827', nodeLine: '#1e293b', label: '#cbd5e1', sub: '#475569', queued: '#94a3b8',
+    done: null, laneSubA: 0.7, fsLabel: 7.5, fsSub: 6.5, fsLane: 8.5, fsLaneSub: 7.5,
+    tipBg: '#0f172a', tipLine: '#1e293b', tipText: '#cbd5e1', tipHead: '#f1f5f9', tipMuted: '#64748b',
+    tipShadow: '0 8px 24px rgba(0,0,0,.5)', empty: '#475569', emptyHead: '#64748b'
+  };
+  const LIGHT = {
+    bg: '#FFFFFF', bgAlt: '#F5F7FA', rule: '#D5DBE4', divider: '#B8C2D0', edge: '#5B6576',
+    node: '#FFFFFF', nodeLine: '#B8C2D0', label: '#0D1B3E', sub: '#46526B', queued: '#46526B',
+    done: '#0D1B3E', laneSubA: 1, fsLabel: 9.5, fsSub: 8.5, fsLane: 11, fsLaneSub: 9.5,
+    tipBg: '#FFFFFF', tipLine: '#D5DBE4', tipText: '#0D1B3E', tipHead: '#0D1B3E', tipMuted: '#46526B',
+    tipShadow: '0 8px 24px rgba(13,27,62,.15)', empty: '#46526B', emptyHead: '#0D1B3E'
+  };
+  let P = DARK;
+
   // ── Dimensions ─────────────────────────────────────────────────────────────
   const NODE_W = 72, NODE_H = 42;
   const LANE_H = 110, LABEL_W = 94;
@@ -27,13 +46,17 @@
     const c = LAYER_COLORS[layer];
     if (status === 'complete')                         return _hexAlpha(c, 0.32);
     if (status === 'dispatched' || status === 'in_progress') return _hexAlpha(c, 0.55);
-    return '#111827'; // queued / unknown
+    if (P === LIGHT) {
+      if (status === 'complete') return _hexAlpha(c, 0.12);
+      if (status === 'dispatched' || status === 'in_progress') return _hexAlpha(c, 0.22);
+    }
+    return P.node; // queued / unknown
   }
   function _nodeStroke(status, layer) {
     const c = LAYER_COLORS[layer];
     if (status === 'complete' || status === 'dispatched' || status === 'in_progress') return c;
     if (status === 'queued') return _hexAlpha(c, 0.45);
-    return '#1e293b';
+    return P.nodeLine;
   }
   function _nodeStrokeW(status) {
     if (status === 'dispatched' || status === 'in_progress') return 2.5;
@@ -232,11 +255,12 @@
       : containerId;
     if (!el) return;
     _container = el;
+    P = el.closest && el.closest('.gcc-graph') ? LIGHT : DARK;
 
     _svg    = null;
     _dagCache = {};
     _visible  = [];
-    el.innerHTML = '<div style="color:#475569;padding:2rem;text-align:center;font-size:.8rem">Loading…</div>';
+    el.innerHTML = '<div style="color:' + P.empty + ';padding:2rem;text-align:center;font-size:.8rem">Loading…</div>';
 
     if (typeof d3 === 'undefined') { _renderFallback(el); return; }
 
@@ -250,9 +274,9 @@
     if (_visible.length === 0) {
       const focus = _layerFocus();
       el.innerHTML = [
-        '<div style="color:#475569;padding:3rem 2rem;text-align:center">',
-        '<div style="font-size:1.4rem;margin-bottom:.5rem">\uD83E\uDD16</div>',
-        '<div style="font-size:.82rem;font-weight:600;color:#64748b">',
+        '<div style="color:' + P.empty + ';padding:3rem 2rem;text-align:center">',
+        P === LIGHT ? '' : '<div style="font-size:1.4rem;margin-bottom:.5rem">\uD83E\uDD16</div>',
+        '<div style="font-size:.82rem;font-weight:600;color:' + P.emptyHead + '">',
         focus ? ('No active agents on layer ' + focus) : 'No active agents yet',
         '</div>',
         '<div style="font-size:.75rem;margin-top:.35rem">',
@@ -321,7 +345,7 @@
       .attr('width', '100%')
       .attr('height', H)
       .attr('viewBox', `0 0 ${W} ${H}`)
-      .style('background', '#060e1c')
+      .style('background', P.bg)
       .style('display', 'block');
 
     _svg = svg;
@@ -354,7 +378,7 @@
   function _drawLanes(svg, W, H, activeLayers) {
     activeLayers.forEach((layer, laneIdx) => {
       const y    = laneIdx * LANE_H;
-      const fill = laneIdx % 2 === 0 ? '#060e1c' : '#0a1626';
+      const fill = laneIdx % 2 === 0 ? P.bg : P.bgAlt;
       const col  = LAYER_COLORS[layer];
 
       svg.append('rect').attr('x', 0).attr('y', y)
@@ -362,7 +386,7 @@
 
       svg.append('line')
         .attr('x1', 0).attr('y1', y).attr('x2', W).attr('y2', y)
-        .attr('stroke', '#1a2535').attr('stroke-width', 0.5);
+        .attr('stroke', P.rule).attr('stroke-width', 0.5);
 
       // Label column tint
       svg.append('rect').attr('x', 0).attr('y', y)
@@ -373,22 +397,22 @@
       svg.append('text')
         .attr('x', LABEL_W / 2).attr('y', y + LANE_H / 2 - 7)
         .attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
-        .attr('font-size', '8.5px').attr('font-weight', '800').attr('fill', col)
+        .attr('font-size', P.fsLane + 'px').attr('font-weight', '800').attr('fill', P === LIGHT ? P.label : col)
         .text(parts[0]);
       svg.append('text')
         .attr('x', LABEL_W / 2).attr('y', y + LANE_H / 2 + 8)
         .attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
-        .attr('font-size', '7.5px').attr('fill', _hexAlpha(col, 0.7))
+        .attr('font-size', P.fsLaneSub + 'px').attr('fill', P === LIGHT ? P.sub : _hexAlpha(col, P.laneSubA))
         .text(parts[1] || '');
     });
 
     svg.append('line')
       .attr('x1', LABEL_W).attr('y1', 0).attr('x2', LABEL_W).attr('y2', H)
-      .attr('stroke', '#1e293b').attr('stroke-width', 1);
+      .attr('stroke', P.divider).attr('stroke-width', 1);
 
     svg.append('line')
       .attr('x1', 0).attr('y1', H).attr('x2', W).attr('y2', H)
-      .attr('stroke', '#1a2535').attr('stroke-width', 0.5);
+      .attr('stroke', P.rule).attr('stroke-width', 0.5);
   }
 
   // ── Edges ──────────────────────────────────────────────────────────────────
@@ -401,7 +425,7 @@
       .attr('id', 'sl-arrow').attr('viewBox', '0 0 8 8')
       .attr('refX', 6).attr('refY', 4)
       .attr('markerWidth', 5).attr('markerHeight', 5).attr('orient', 'auto')
-      .append('path').attr('d', 'M0,0 L8,4 L0,8 Z').attr('fill', '#2d3f55');
+      .append('path').attr('d', 'M0,0 L8,4 L0,8 Z').attr('fill', P.edge);
 
     const edgeG = svg.append('g').attr('class', 'sl-edges').attr('pointer-events', 'none');
 
@@ -413,7 +437,7 @@
       const midY = (s.y + NODE_H / 2 + t.y - NODE_H / 2) / 2;
       edgeG.append('path')
         .attr('d', `M ${s.x} ${s.y + NODE_H / 2} C ${s.x} ${midY}, ${t.x} ${midY}, ${t.x} ${t.y - NODE_H / 2}`)
-        .attr('fill', 'none').attr('stroke', '#2d3f55').attr('stroke-width', 1)
+        .attr('fill', 'none').attr('stroke', P.edge).attr('stroke-width', 1)
         .attr('stroke-dasharray', '5 4').attr('opacity', 0.55)
         .attr('marker-end', 'url(#sl-arrow)');
     });
@@ -427,7 +451,7 @@
       const midX = (x1 + x2) / 2, arcY = s.y - 28;
       edgeG.append('path')
         .attr('d', `M ${x1} ${s.y} C ${midX} ${arcY}, ${midX} ${arcY}, ${x2} ${t.y}`)
-        .attr('fill', 'none').attr('stroke', '#2d3f55').attr('stroke-width', 1).attr('opacity', 0.35);
+        .attr('fill', 'none').attr('stroke', P.edge).attr('stroke-width', 1).attr('opacity', 0.35);
     });
   }
 
@@ -448,19 +472,19 @@
       g.append('rect')
         .attr('class', 'sl-rect')
         .attr('width', NODE_W).attr('height', NODE_H).attr('rx', 5)
-        .attr('fill', '#111827').attr('stroke', _hexAlpha(LAYER_COLORS[agent.layer], 0.4))
+        .attr('fill', P.node).attr('stroke', _hexAlpha(LAYER_COLORS[agent.layer], 0.4))
         .attr('stroke-width', 1.5);
 
       g.append('text').attr('class', 'sl-label')
         .attr('x', NODE_W / 2).attr('y', NODE_H / 2 - 6)
         .attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
-        .attr('font-size', '7.5px').attr('font-weight', '600').attr('fill', '#cbd5e1')
+        .attr('font-size', P.fsLabel + 'px').attr('font-weight', '600').attr('fill', P.label)
         .text(_trunc(agent.label, 14));
 
       g.append('text')
         .attr('x', NODE_W / 2).attr('y', NODE_H / 2 + 8)
         .attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
-        .attr('font-size', '6.5px').attr('fill', '#475569')
+        .attr('font-size', P.fsSub + 'px').attr('fill', P.sub)
         .text(_trunc(agent.sub, 16));
 
       g.on('mouseover', ev => _showTip(ev, agent))
@@ -489,7 +513,7 @@
         .attr('stroke-dasharray', _nodeDash(status));
 
       _svg.select(`.sl-node[data-id="${agent.id}"] .sl-label`)
-        .attr('fill', status === 'complete' ? col : (status === 'queued' ? '#94a3b8' : '#cbd5e1'));
+        .attr('fill', status === 'complete' ? (P.done || col) : (status === 'queued' ? P.queued : P.label));
     });
   }
 
@@ -512,13 +536,13 @@
 
   // ── Tooltip ────────────────────────────────────────────────────────────────
   function _ensureTip() {
-    if (_tip) return;
+    if (_tip) _tip.remove();
     _tip = document.createElement('div');
     _tip.style.cssText = [
-      'position:fixed', 'pointer-events:none', 'background:#0f172a',
-      'border:1px solid #1e293b', 'border-radius:6px', 'padding:.5rem .75rem',
-      'font-size:.72rem', 'color:#cbd5e1', 'z-index:9999', 'max-width:220px',
-      'display:none', 'box-shadow:0 8px 24px rgba(0,0,0,.5)',
+      'position:fixed', 'pointer-events:none', 'background:' + P.tipBg,
+      'border:1px solid ' + P.tipLine, 'border-radius:6px', 'padding:.5rem .75rem',
+      'font-size:.72rem', 'color:' + P.tipText, 'z-index:9999', 'max-width:220px',
+      'display:none', 'box-shadow:' + P.tipShadow,
     ].join(';');
     document.body.appendChild(_tip);
   }
@@ -531,11 +555,11 @@
     const prereqs = (dag && dag.prerequisites && dag.prerequisites.length)
       ? dag.prerequisites.join(', ') : null;
     _tip.innerHTML =
-      `<div style="font-weight:700;color:#f1f5f9;margin-bottom:.2rem">${_esc(agent.label)}</div>` +
-      `<div style="color:#64748b;font-size:.67rem;margin-bottom:.3rem">${_esc(agent.sub)}</div>` +
-      `<div>Status: <span style="color:${col};font-weight:700">${status}</span></div>` +
-      (prereqs ? `<div style="color:#475569;font-size:.67rem;margin-top:.2rem">Prereqs: ${_esc(prereqs)}</div>` : '') +
-      `<div style="color:#334155;font-size:.65rem;margin-top:.3rem">Click to open editor</div>`;
+      `<div style="font-weight:700;color:${P.tipHead};margin-bottom:.2rem">${_esc(agent.label)}</div>` +
+      `<div style="color:${P.tipMuted};font-size:.67rem;margin-bottom:.3rem">${_esc(agent.sub)}</div>` +
+      `<div>Status: <span style="color:${P === LIGHT ? P.tipHead : col};font-weight:700">${status}</span></div>` +
+      (prereqs ? `<div style="color:${P.tipMuted};font-size:.67rem;margin-top:.2rem">Prereqs: ${_esc(prereqs)}</div>` : '') +
+      `<div style="color:${P.tipMuted};font-size:.65rem;margin-top:.3rem">Click to open editor</div>`;
     _tip.style.display = 'block';
     _moveTip(ev);
   }
@@ -554,7 +578,7 @@
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
   function _renderFallback(el) {
-    el.innerHTML = '<div style="color:#475569;padding:2rem;text-align:center">D3.js not loaded.</div>';
+    el.innerHTML = '<div style="color:' + P.empty + ';padding:2rem;text-align:center">D3.js not loaded.</div>';
   }
 
 })();

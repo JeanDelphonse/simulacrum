@@ -25,13 +25,14 @@
   };
 
   // DAG status colour map
+  // Light theme: every fill keeps 4.5:1 against its label colour (GCC_V2_PLAN D12).
   const STATUS_COLORS = {
-    complete:   '#9ca3af',
-    dispatched: '#0d9488',
-    queued:     '#d97706',
-    escalated:  '#f59e0b',
-    blocked:    '#ef4444',
-    rejected:   '#6b7280',
+    complete:   '#C9D1DD',
+    dispatched: '#0B6E66',
+    queued:     '#8A5300',
+    escalated:  '#F2C45A',
+    blocked:    '#B42318',
+    rejected:   '#5B6576',
   };
 
   const STEP_NAMES = ['harvest', 'score', 'schedule', 'report'];
@@ -993,5 +994,21 @@
     sel.value = cycle.id;
     activeCycleId = cycle.id;
   }
+
+  // ── Public hook for the GCC v2 Activity tab (GCC_V2_PLAN.md) ─────────────
+  // Mounts only the run-order DAG for one cycle, with the same renderer, filters
+  // and reset. No SSE, no Run Now: the GCC header owns the one Run cycle button.
+  var hookWired = false;
+  window.OrchDiagram = {
+    load: function (cycleId) {
+      if (!hookWired) { hookWired = true; setupLayerFilterButtons(); }
+      return apiFetch(API + '/cycles/' + cycleId + '/detail').then(function (data) {
+        activeCycleId = data.id || cycleId;
+        renderDAG([], data.action_queue || data.actions || []);
+        return data;
+      });
+    },
+    reset: function () { resetDagView(); },
+  };
 
 })();

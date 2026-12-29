@@ -1,0 +1,15 @@
+{# One page of cycles with gap dividers. Used for the first page and for "Load more"
+   (GET /simulations/<id>/gcc/cycles?page=N), so both render the same detail. #}
+{% from "simulations/gcc/_cycle.html" import cycle_card %}
+{% for it in page['items'] %}
+  {% if it.kind == 'gap' %}
+  <li class="gcc-gap">{{ it.text }}</li>
+  {% else %}
+  {{ cycle_card(it.cycle, sim, expanded=(page.page == 0 and loop.first) or (open_cycle and it.cycle.id == open_cycle), run_videos_on=run_videos_on, map_replay=map_replay) }}
+  {% endif %}
+{% endfor %}
+{% if page.has_more %}
+<li class="gcc-more-row" data-more-row>
+  <button type="button" class="gcc-btn" data-more="{{ page.next_page }}">Load more cycles · showing 1–{{ page.shown_to }} of {{ page.total }}</button>
+</li>
+{% endif %}

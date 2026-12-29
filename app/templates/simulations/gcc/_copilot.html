@@ -1,0 +1,23 @@
+{# Ask Simi — same /simi/* endpoints as before; opened from the header button. #}
+<div id="copilotPanel" role="dialog" aria-label="Ask Simi" aria-modal="false">
+  <div class="copilot-header">
+    <div class="copilot-header-info">
+      <span class="copilot-title">Simi</span>
+      <span class="copilot-subtitle">Your simulation co-pilot · <a href="/help/simi" target="_blank" rel="noopener">What can Simi do?</a></span>
+    </div>
+    <button type="button" class="copilot-refresh-btn" id="copilotRefresh" title="Reload the latest simulation data">Refresh</button>
+    <button type="button" id="copilotNew" title="Start a new conversation">New</button>
+    <button type="button" id="copilotClose" aria-label="Close Ask Simi">✕</button>
+  </div>
+  <div class="copilot-budget-bar" id="copilotBudgetBar"></div>
+  <div class="copilot-messages" id="copilotMessages" aria-live="polite"></div>
+  <div id="simiFillBanner" class="simi-fill-banner" style="display:none">
+    <span>Simi filled in this form. Check the values, then save. You can change any field.</span>
+    <button type="button" class="gcc-link" id="simiFillDismiss">Hide</button>
+  </div>
+  <div class="copilot-input-row">
+    <label class="gcc-sr" for="copilotInput">Ask about your simulation</label>
+    <textarea class="copilot-input" id="copilotInput" placeholder="Ask about your simulation…" rows="1" maxlength="600"></textarea>
+    <button type="button" class="copilot-send-btn" id="copilotSendBtn">Send</button>
+  </div>
+</div>

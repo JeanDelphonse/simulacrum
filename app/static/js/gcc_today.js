@@ -1,0 +1,94 @@
+/* GCC Today: Needs-you actions on the existing endpoints, the "See all" disclosure and
+   "Not now" on the suggested step. Approving records a decision; nothing is sent from here. */
+(function () {
+  'use strict';
+  var U = window.GCCUtil;
+  var T = window.GCC_TODAY || {};
+
+  /* Counts link to their list inside "See all": open it first. */
+  function openAll() { var d = document.getElementById('needsAll'); if (d) d.open = true; }
+  document.querySelectorAll('[data-open-all]').forEach(function (a) { a.addEventListener('click', openAll); });
+  if (/^#needs-(drafts|decisions|expert)$/.test(location.hash)) {
+    openAll();
+    var t = document.querySelector(location.hash); if (t) t.scrollIntoView();
+  }
+
+  function resolved(li, text) {
+    var key = li.getAttribute('data-key');
+    document.querySelectorAll('.gcc-item[data-key="' + key + '"]').forEach(function (el) {
+      el.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+      var m = el.querySelector('.gcc-item-msg'); if (m) m.textContent = text;
+      setTimeout(function () { el.remove(); recount(); }, 1400);
+    });
+  }
+  function recount() {
+    var left = document.querySelectorAll('#needs-you > .gcc-items .gcc-item').length +
+      document.querySelectorAll('#needsAll .gcc-item').length;
+    if (!left) {
+      var line = document.getElementById('needsLine');
+      if (line) line.textContent = 'Nothing waiting right now.';
+    }
+  }
+  function fail(li, e) {
+    li.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
+    var m = li.querySelector('.gcc-item-msg'); if (m) m.textContent = e.message || 'That did not work. Please try again.';
+  }
+
+  function act(btn) {
+    var li = btn.closest('.gcc-item');
+    var id = li.getAttribute('data-id');
+    var kind = btn.getAttribute('data-act');
+    var dec = btn.getAttribute('data-decision');
+    li.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    var p;
+    if (kind === 'step') {
+      p = U.api('/api/plan-steps/' + id + '/decision', { method: 'POST', body: { decision: dec } })
+        .then(function () { resolved(li, dec === 'approve' ? 'Approved. Nothing is sent until the step runs.' : 'Rejected.'); });
+    } else if (kind === 'esc') {
+      p = U.api(U.API + '/layer6/escalations/' + id + '/' + dec, { method: 'POST' })
+        .then(function () { resolved(li, dec === 'approve' ? 'Approved.' : 'Rejected.'); });
+    } else if (kind === 'social') {
+      var q = btn.getAttribute('data-queue');
+      p = U.api('/api/integrations/social-queue/' + q + '/' + dec, { method: 'POST' }).then(function (d) {
+        if (dec === 'reject') { resolved(li, 'Rejected.'); return; }
+        // SimiSI never posts on LinkedIn for a member (COMPLIANCE_PLAN C6): copy and post it yourself.
+        var box = li.querySelector('.gcc-item-actions');
+        var m = li.querySelector('.gcc-item-msg');
+        m.textContent = 'Ready to post. ' + (d.note || '');
+        box.innerHTML = '';
+        var copy = document.createElement('button');
+        copy.type = 'button'; copy.className = 'gcc-btn sm'; copy.textContent = 'Copy text';
+        copy.addEventListener('click', function () {
+          navigator.clipboard.writeText(d.text || '').then(function () { copy.textContent = 'Copied'; });
+        });
+        var open = document.createElement('a');
+        open.className = 'gcc-btn sm navy'; open.href = d.open_url; open.target = '_blank'; open.rel = 'noopener';
+        open.textContent = 'Open LinkedIn';
+        box.append(copy, open);
+      });
+    } else if (kind === 'dismiss') {
+      p = U.api(U.API + '/action-items/' + id + '/dismiss', { method: 'POST' }).then(function () { resolved(li, 'Dismissed.'); });
+    } else if (kind === 'rec') {
+      p = U.api('/api/sme-advisor/recommendations/' + id + '/' + dec, { method: 'POST', body: {} })
+        .then(function () { resolved(li, dec === 'apply' ? 'Applied. It takes effect next cycle.' : 'Dismissed.'); });
+    }
+    if (p) p.catch(function (e) { fail(li, e); });
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.gcc-item [data-act]');
+    if (b) act(b);
+  });
+
+  /* Not now: recorded server-side so the same suggestion stays away for a while. */
+  var notNow = document.getElementById('sugNotNow');
+  if (notNow) {
+    notNow.addEventListener('click', function () {
+      var card = document.getElementById('gccSuggestion');
+      notNow.disabled = true;
+      U.api(T.dismissUrl, { method: 'POST', body: { action_type: card.getAttribute('data-action-type') } })
+        .then(function () { card.remove(); })
+        .catch(function (e) { notNow.disabled = false; U.toast(e.message); });
+    });
+  }
+})();

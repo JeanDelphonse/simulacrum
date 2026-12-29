@@ -1,0 +1,170 @@
+{% extends "simulations/gcc/base.html" %}
+{% from "simulations/gcc/_needs.html" import needs_item %}
+{% block gcc_body %}
+{% set t = vm.text %}
+<div class="gcc-cols">
+  <div class="gcc-stack">
+
+    {# 1. Needs you #}
+    <section class="gcc-card" id="needs-you" aria-labelledby="needsTitle">
+      <h2 id="needsTitle">Needs you</h2>
+      <p class="gcc-sub" id="needsLine">{% if vm.needs.total %}{{ vm.needs.total }} thing{{ '' if vm.needs.total == 1 else 's' }} waiting for you.{% else %}{{ t.gcc_needs_empty }}{% endif %}</p>
+      <div class="gcc-needs-counts">
+        <a class="gcc-count {% if vm.needs.counts.drafts %}has{% endif %}" href="#needs-drafts" data-open-all><b>{{ vm.needs.counts.drafts }}</b><span>Drafts to approve</span></a>
+        <a class="gcc-count {% if vm.needs.counts.decisions %}has{% endif %}" href="#needs-decisions" data-open-all><b>{{ vm.needs.counts.decisions }}</b><span>Decisions</span></a>
+        <a class="gcc-count {% if vm.needs.counts.expert %}has{% endif %}" href="#needs-expert" data-open-all><b>{{ vm.needs.counts.expert }}</b><span>Expert suggestions</span></a>
+      </div>
+      {% if vm.inline %}
+      <ul class="gcc-items" aria-label="Newest items">
+        {% for r in vm.inline %}{{ needs_item(r, sim) }}{% endfor %}
+      </ul>
+      {% endif %}
+      {% if vm.needs.total %}
+      <details class="gcc-all" id="needsAll">
+        <summary class="gcc-link">See all {{ vm.needs.total }}</summary>
+        {% for key, label, rows in [('drafts', 'Drafts to approve', vm.needs.drafts), ('decisions', 'Decisions', vm.needs.decisions), ('expert', 'Expert suggestions', vm.needs.expert)] %}
+        <h3 class="gcc-all-h" id="needs-{{ key }}">{{ label }} <span class="gcc-muted">({{ rows | length }})</span></h3>
+        {% if rows %}
+        <ul class="gcc-items">{% for r in rows %}{{ needs_item(r, sim) }}{% endfor %}</ul>
+        {% else %}<p class="gcc-empty">None right now.</p>{% endif %}
+        {% endfor %}
+      </details>
+      {% endif %}
+      {% if vm.updates %}
+      <h3 class="gcc-all-h">Updates</h3>
+      <ul class="gcc-items">{% for r in vm.updates %}{{ needs_item(r, sim) }}{% endfor %}</ul>
+      {% endif %}
+      <p class="gcc-footnote">{{ t.gcc_needs_footer }}</p>
+    </section>
+
+    {# 2. Suggested next step — hidden when nothing qualifies #}
+    {% if vm.suggestion %}
+    {% set s = vm.suggestion %}
+    <section class="gcc-card gcc-next-card" id="gccSuggestion" aria-labelledby="sugTitle"
+             data-action-type="{{ s.action_type }}">
+      <p class="gcc-eyebrow">Suggested next step · Layer {{ s.layer }}</p>
+      <h2 id="sugTitle">Turn on {{ s.name }}</h2>
+      <p>{{ s.reason }}{% if s.description %} {{ s.description }}{% endif %}</p>
+      <div class="gcc-row">
+        <button type="button" class="gcc-btn gold" data-turn-on="{{ s.action_type }}">Turn it on</button>
+        <button type="button" class="gcc-btn ghost" id="sugNotNow">Not now</button>
+      </div>
+      <p class="gcc-small" style="margin:.6rem 0 0">{{ t.gcc_turn_on_note }}</p>
+      <p class="gcc-msg gcc-small" role="status"></p>
+    </section>
+    {% endif %}
+
+    {# 3. Last cycle #}
+    <section class="gcc-card" aria-labelledby="lastTitle">
+      {% if vm.last_cycle %}
+      {% set c = vm.last_cycle %}
+      <div class="gcc-row between">
+        <h2 id="lastTitle">Last cycle: cycle {{ c.number }}</h2>
+        <span class="gcc-small gcc-muted">{{ c.when }} · {{ c.agents_ran }} agent{{ '' if c.agents_ran == 1 else 's' }} ran</span>
+      </div>
+      {% if c.why %}<div class="gcc-why"><b>Why Simi chose this</b>{{ c.why }}</div>{% endif %}
+      {% if c.produced %}
+      <ul class="gcc-produced">
+        {% for p in c.produced %}
+        <li><span class="name">{{ p.name }}</span>
+          {% if p.open_url %}<a class="gcc-btn sm" href="{{ p.open_url }}">Open<span class="gcc-sr"> {{ p.name }}</span></a>
+          <a class="gcc-btn sm" href="{{ p.pdf_url }}">PDF<span class="gcc-sr"> of {{ p.name }}</span></a>
+          {% else %}<span class="gcc-small gcc-muted">No document</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% if c.more %}<p class="gcc-small gcc-muted">and {{ c.more }} more</p>{% endif %}
+      {% else %}
+      <p class="gcc-empty">Nothing finished in this cycle yet.</p>
+      {% endif %}
+      <p style="margin:.75rem 0 0"><a href="{{ url_for('pages.gcc_view', sim_id=sim.id, tab='activity') }}">See every cycle in Activity</a></p>
+      {% else %}
+      <h2 id="lastTitle">Last cycle</h2>
+      <p class="gcc-empty">{% if header.configured %}No cycles yet. Your first cycle runs on your schedule, or press Run cycle now.{% else %}No cycles yet. Set up your schedule to start.{% endif %}</p>
+      {% if not header.configured %}<button type="button" class="gcc-btn navy" data-open-settings>Set up your schedule</button>{% endif %}
+      {% endif %}
+    </section>
+
+    {# 4. Where each layer stands — counts from engine_counts, shared with Agents #}
+    <section class="gcc-card" aria-labelledby="layersTitle">
+      <div class="gcc-row between">
+        <h2 id="layersTitle">Where each layer stands</h2>
+        <a class="gcc-btn sm" href="{{ url_for('pages.simulation_setup', sim_id=sim.id) }}">Manage agents</a>
+      </div>
+      <ul class="gcc-layers">
+        {% for l in vm.layers | reverse %}
+        <li class="gcc-layer {% if not l.unlocked %}locked{% endif %}" data-layer="{{ l.layer }}">
+          <div class="gcc-layer-name"><span aria-hidden="true">{{ l.icon }}</span> Layer {{ l.layer }}<small>{{ l.name }}</small></div>
+          <div>
+            {% if l.on %}
+            <div class="gcc-seg" role="img" aria-label="{{ l.done }} of {{ l.on }} agents done">{% for s in l.segments %}<i class="{{ 'on' if s }}"></i>{% endfor %}</div>
+            {% else %}
+            <div class="gcc-seg empty" aria-hidden="true"><i></i></div>
+            {% endif %}
+            <div class="gcc-layer-status">{{ l.status }}</div>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+
+  {# Sidebar #}
+  <aside class="gcc-side" aria-label="Summary">
+    <section class="gcc-card" aria-labelledby="confTitle">
+      <p class="gcc-confirmed-tag">Confirmed</p>
+      <h2 id="confTitle">Confirmed income</h2>
+      <p class="gcc-big">{{ vm.confirmed.total_text }}</p>
+      <p class="gcc-sub">{{ t.gcc_confirmed_note }}</p>
+      <div class="gcc-row" style="margin-top:12px">
+        <a class="gcc-btn sm navy" href="{{ url_for('pages.gcc_view', sim_id=sim.id, tab='results', log=1) }}#log-income">Log income</a>
+        <a class="gcc-btn sm" href="{{ url_for('pages.gcc_view', sim_id=sim.id, tab='results') }}">See results</a>
+      </div>
+    </section>
+
+    <section class="gcc-card" aria-labelledby="expertTitle">
+      <h2 id="expertTitle">Your Simi expert</h2>
+      {% if vm.expert %}
+      {% set e = vm.expert %}
+      <div class="gcc-expert" style="margin-top:10px">
+        {% if e.photo %}<img class="gcc-avatar" src="{{ e.photo }}" alt="">{% else %}<span class="gcc-avatar" aria-hidden="true">{{ e.initials }}</span>{% endif %}
+        <div><b>{{ e.name }}</b><div class="gcc-small gcc-muted">{{ e.role }}</div></div>
+      </div>
+      <p class="gcc-sub" style="margin-top:10px">{% if vm.needs.counts.expert %}{{ vm.needs.counts.expert }} suggestion{{ '' if vm.needs.counts.expert == 1 else 's' }} in Needs you.{% else %}{{ t.gcc_expert_empty }}{% endif %}</p>
+      <div class="gcc-row" style="margin-top:10px">
+        {% if e.message_href %}<a class="gcc-btn sm" href="{{ e.message_href }}">Message</a>{% endif %}
+        {% if e.bio_url %}<a class="gcc-btn sm" href="{{ e.bio_url }}">View bio</a>{% endif %}
+      </div>
+      {% else %}
+      <p class="gcc-sub" style="margin-top:8px">No expert is assigned to you yet. {{ t.gcc_expert_empty }}</p>
+      {% endif %}
+      <p class="gcc-small gcc-row" style="margin:.4rem 0 0">
+        {% if vm.expert %}<a class="gcc-link" href="{{ url_for('pages.settings_profile') }}#simi-expert">Change expert</a>{% endif %}
+        {% if vm.guide_url %}<a class="gcc-link" href="{{ vm.guide_url }}">Open SME Console</a>{% endif %}
+      </p>
+    </section>
+
+    <section class="gcc-card" aria-labelledby="exploreTitle">
+      <h2 id="exploreTitle">Exploring, then focusing</h2>
+      {% set x = vm.explore %}
+      {% if x.limit %}
+      <div class="gcc-progress" role="img" aria-label="Cycle {{ x.cycle }} of {{ x.limit }}{% if x.end %}; focusing starts at cycle {{ x.end }}{% endif %}">
+        <i style="width:{{ x.pct }}%"></i>{% if x.switch_pct is not none %}<b style="left:{{ x.switch_pct }}%"></b>{% endif %}
+      </div>
+      <div class="gcc-progress-legend"><span>Cycle {{ x.cycle }} of {{ x.limit }}</span><span>{{ x.phase_word }}</span></div>
+      {% endif %}
+      <p class="gcc-sub" style="margin-top:8px">{{ x.line }}</p>
+    </section>
+  </aside>
+</div>
+{% endblock %}
+
+{% block gcc_scripts %}
+<script>
+window.GCC_TODAY = {
+  selection: {{ vm.selection | tojson }},
+  dismissUrl: {{ url_for('pages.gcc_dismiss_suggestion', sim_id=sim.id) | tojson }}
+};
+</script>
+<script src="{{ url_for('static', filename='js/gcc_agents_toggle.js') }}?v=20261229a"></script>
+<script src="{{ url_for('static', filename='js/gcc_today.js') }}?v=20261229a"></script>
+{% endblock %}

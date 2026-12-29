@@ -1,0 +1,126 @@
+{% extends "simulations/gcc/base.html" %}
+{% block gcc_body %}
+{% set t = vm.text %}
+<div class="gcc-cols">
+  <div class="gcc-stack">
+    <section class="gcc-card" aria-labelledby="mkTitle">
+      <div class="gcc-row between">
+        <div>
+          <h2 id="mkTitle">Make a simulation overview</h2>
+          <p class="gcc-sub">{{ t.gcc_video_intro }}</p>
+        </div>
+        {% if not vm.trained %}
+        <a class="gcc-btn sm" href="/settings/voice">{% if not vm.paid %}Train your voice{% if voice_price() != 'Free' %} · {{ voice_price() }}{% endif %}{% else %}Complete voice training{% endif %}</a>
+        {% endif %}
+      </div>
+
+      {% if not vm.trained %}
+      <div class="gcc-why" style="margin-top:14px">
+        <b>Voice training required</b>
+        Train your voice model in Settings → Voice to unlock video generation. {% if voice_price() == 'Free' %}Setup is free, then unlimited videos.{% else %}One-time {{ voice_price() }} setup, then unlimited videos.{% endif %}
+      </div>
+      {% else %}
+      <div id="videoCreatePanel">
+        <fieldset class="gcc-fieldset">
+          <legend class="gcc-step-label"><i>1</i> What to cover</legend>
+          <div class="gcc-chips">
+            {% for s in vm.sections %}
+            <label class="gcc-chip {% if s.fixed %}fixed{% endif %}">
+              <input type="checkbox" name="section" value="{{ s.value }}" checked {% if s.fixed %}disabled{% endif %}>
+              {{ s.label }}{% if s.fixed %} <span class="gcc-small">(always on)</span>{% endif %}
+            </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <fieldset class="gcc-fieldset">
+          <legend class="gcc-step-label"><i>2</i> Where it's going</legend>
+          <div class="gcc-formats">
+            {% for f in vm.formats %}
+            <label class="gcc-format">
+              <input type="radio" name="videoFormat" value="{{ f.value }}" {% if loop.first %}checked{% endif %}>
+              <span class="gcc-shape {{ f.value }}" aria-hidden="true"></span>
+              <span><b>{{ f.name }}</b><span>{{ f.shape }}</span></span>
+            </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <div class="gcc-fieldset">
+          <p class="gcc-step-label"><i>3</i> Write the script</p>
+          <button type="button" class="gcc-btn gold" id="genScriptBtn">Write the script</button>
+          <p class="gcc-small gcc-muted">{{ t.gcc_video_next_note }}</p>
+        </div>
+
+        <div id="scriptArea" hidden>
+          <label class="gcc-field" for="videoScript">Script · read and edit it before you record</label>
+          <textarea id="videoScript" rows="9"></textarea>
+          <div class="gcc-row" style="margin-top:10px">
+            <button type="button" class="gcc-btn navy" id="createVideoBtn">Record the video</button>
+          </div>
+        </div>
+        <p class="gcc-small" id="videoProgress" role="status" hidden>Creating your video… generating narration audio.</p>
+        <p class="gcc-err" id="videoErr" role="alert"></p>
+      </div>
+
+      <div id="videoPlayerSection" hidden>
+        <video id="latestVideoPlayer" controls preload="none"></video>
+        <div class="gcc-row" style="margin-top:8px">
+          <span id="latestVideoDur" class="gcc-small gcc-muted"></span>
+          <a id="downloadBtn" class="gcc-btn sm" href="#" download>Download</a>
+          <button type="button" class="gcc-btn sm" id="linkedinShareBtn">Share on LinkedIn</button>
+          <label class="gcc-chip"><input type="checkbox" id="embedToggle"> Show on my bio page</label>
+        </div>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="gcc-card" aria-labelledby="histTitle">
+      <h2 id="histTitle">Your overviews</h2>
+      {% if vm.videos %}
+      <ul class="gcc-vlist" id="videoHistory">
+        {% for v in vm.videos %}
+        <li class="gcc-vrow" id="vhrow-{{ v.id }}" data-video="{{ v.id }}" data-stream="{{ v.stream_url }}" data-dur="{{ v.duration }}" data-embedded="{{ 'true' if v.embedded else 'false' }}">
+          <span class="gcc-thumb" aria-hidden="true"><span class="gcc-shape {{ v.format }}"></span></span>
+          <div>
+            <b>{{ v.format_name }}</b>{% if v.duration %} · {{ v.duration }}{% endif %}
+            {% if v.off_target %} <span class="gcc-flag">Outside {{ vm.target[0] }}–{{ vm.target[1] }} s</span>{% endif %}
+            <div class="gcc-small gcc-muted">{{ v.when }}{% if v.status != 'complete' %} · {{ v.status }}{% endif %}</div>
+          </div>
+          <div class="gcc-row">
+            {% if v.status == 'complete' %}<button type="button" class="gcc-btn sm" data-play="{{ v.id }}">Play<span class="gcc-sr"> {{ v.format_name }} overview from {{ v.when }}</span></button>{% endif %}
+            <button type="button" class="gcc-btn sm" data-delete="{{ v.id }}">Delete<span class="gcc-sr"> {{ v.format_name }} overview from {{ v.when }}</span></button>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="gcc-empty">No overviews yet.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="gcc-side" aria-label="Cycle replays">
+    {% if vm.run_videos_on %}
+    <section class="gcc-card" aria-labelledby="rpTitle">
+      <h2 id="rpTitle">Cycle replays</h2>
+      <p class="gcc-sub">A short replay of each cycle, made from its records.</p>
+      {% if vm.replays %}
+      <ul class="gcc-produced">
+        {% for r in vm.replays %}
+        <li><span class="name">Cycle {{ r.number }} · {{ r.date }}{% if r.duration %} · {{ r.duration }}{% endif %}</span>
+          <a class="gcc-btn sm" href="{{ url_for('pages.gcc_view', sim_id=sim.id, tab='activity', cycle=r.cycle_id) }}#cycle-{{ r.cycle_id }}">{{ 'Watch' if r.ready else 'Open' }}<span class="gcc-sr"> cycle {{ r.number }} replay</span></a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="gcc-empty">No cycle replays yet.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
+
+{% block gcc_scripts %}
+<script src="{{ url_for('static', filename='js/gcc_videos.js') }}?v=20261229a"></script>
+{% endblock %}

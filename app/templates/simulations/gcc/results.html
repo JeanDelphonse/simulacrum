@@ -1,0 +1,105 @@
+{% extends "simulations/gcc/base.html" %}
+{% block gcc_body %}
+{% set t = vm.text %}
+<div class="gcc-three">
+  <section class="gcc-card" aria-labelledby="allTitle" id="log-income">
+    <p class="gcc-confirmed-tag">Confirmed · all time</p>
+    <h2 id="allTitle" class="gcc-sr">Confirmed income, all time</h2>
+    <p class="gcc-big">{{ vm.confirmed.total_text }}</p>
+    <p class="gcc-sub">This month: <b>{{ vm.confirmed.month_text }}</b></p>
+    <p class="gcc-small gcc-muted">{{ t.gcc_confirmed_note }}</p>
+    {% if vm.roi %}
+    <p class="gcc-small">Return so far: <b>{{ vm.roi }}×</b> what you paid ({{ vm.confirmed.total_text }} confirmed · {{ vm.cost_text }} paid). <a href="{{ url_for('pages.share_roi_view', sim_id=sim.id) }}">Share</a></p>
+    {% endif %}
+    <button type="button" class="gcc-btn sm navy" id="logIncomeBtn" aria-expanded="false" aria-controls="incomeForm">Log income</button>
+    <form class="gcc-income-form" id="incomeForm" hidden>
+      <label class="gcc-field">Month<input type="month" name="reporting_month" value="{{ vm.this_month }}" required></label>
+      <label class="gcc-field">Layer
+        <select name="layer_number">{% for l in vm.by_layer %}<option value="{{ l.layer }}">{{ l.layer }} · {{ l.name }}</option>{% endfor %}</select>
+      </label>
+      <label class="gcc-field">Amount received ($)<input type="number" name="actual_income" min="0" step="0.01" inputmode="decimal" required></label>
+      <button type="submit" class="gcc-btn sm navy">Save</button>
+      <p class="gcc-err" id="incomeErr" role="alert"></p>
+    </form>
+  </section>
+
+  <section class="gcc-card gcc-dashed" aria-labelledby="simTitle">
+    {% if vm.simulated_month %}
+    {% set sm = vm.simulated_month %}
+    <p class="gcc-sim-tag">{{ sm.label }} · per month</p>
+    <h2 id="simTitle" class="gcc-sr">{{ sm.label }} income per month</h2>
+    <p class="gcc-big">{{ sm.text }}</p>
+    <p class="gcc-sim-note">{{ sm.label }}: {{ sm.note }}. It comes from the agents you have on and what each could add in a month.</p>
+    <a href="{{ url_for('pages.gcc_view', sim_id=sim.id, tab='agents', view='table') }}">How it's worked out</a>
+    {% else %}
+    <p class="gcc-sim-tag">{{ t.gcc_simulated_label }} · per month</p>
+    <h2 id="simTitle" class="gcc-sr">{{ t.gcc_simulated_label }} income per month</h2>
+    <p class="gcc-empty">No model figure yet. It appears once your agents are set up.</p>
+    {% endif %}
+  </section>
+
+  <section class="gcc-card" aria-labelledby="layerTitle">
+    <p class="gcc-confirmed-tag">Confirmed by layer</p>
+    <h2 id="layerTitle" class="gcc-sr">Confirmed income by layer</h2>
+    <ul class="gcc-bars">
+      {% for l in vm.by_layer | reverse %}
+      <li><span>{{ l.layer }} · {{ l.name }}</span>
+        <span class="gcc-bar" role="img" aria-label="{{ l.text }}"><i style="width:{{ l.pct }}%"></i></span>
+        <span class="amt">{{ l.text }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+<section class="gcc-card" id="signals" aria-labelledby="sigTitle" style="margin-top:16px">
+  <div class="gcc-row between">
+    <div>
+      <h2 id="sigTitle">Leading signals</h2>
+      <p class="gcc-sub">Early numbers that show where income is heading. Simi reads them when it ranks what to do next.</p>
+    </div>
+    <p class="gcc-saved" id="sigSaved" role="status">{% if vm.signals_updated %}Last updated {{ vm.signals_updated }}{% else %}Never updated · saves as you type{% endif %}</p>
+  </div>
+  <div class="gcc-signals" id="sigForm" data-autosave-ms="{{ vm.autosave_ms }}">
+    {% for g in vm.signals %}{% if g.fields %}
+    <fieldset>
+      <legend>Layer {{ g.layer }} · {{ g.name }}</legend>
+      {% for f in g.fields %}
+      <label>{{ f.label }}
+        <input type="number" min="0" {% if f.kind == 'pct' %}max="100" step="0.1"{% elif f.kind == 'money' %}step="1"{% else %}step="1"{% endif %}
+               inputmode="{{ 'decimal' if f.kind == 'pct' else 'numeric' }}" name="{{ 'funnel_opt_in_pct' if f.kind == 'pct' else f.key }}"
+               data-field="{{ f.key }}" value="{{ f.value }}" aria-describedby="err-{{ f.key }}{% if f.help %} help-{{ f.key }}{% endif %}">
+        {% if f.help %}<small id="help-{{ f.key }}">{{ f.help }}</small>{% endif %}
+        <span class="gcc-err" id="err-{{ f.key }}"></span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    {% endif %}{% endfor %}
+  </div>
+  <div class="gcc-auto-card">
+    <p><b>Fill these in automatically.</b> Connect your email list, calendar or payments and Simi reads these numbers for you.</p>
+    <a class="gcc-btn sm" href="{{ url_for('pages.settings_integrations') }}">Connect accounts</a>
+  </div>
+</section>
+
+<section class="gcc-card" aria-labelledby="incTitle" style="margin-top:16px">
+  <h2 id="incTitle">Income received</h2>
+  {% if vm.income %}
+  <div class="gcc-table-wrap" style="margin-top:10px">
+    <table class="gcc-table">
+      <thead><tr><th scope="col">Month</th><th scope="col">Amount</th><th scope="col">Layer</th><th scope="col">Source</th></tr></thead>
+      <tbody>
+        {% for ev in vm.income %}
+        <tr><th scope="row">{{ ev.month }}</th><td>{{ ev.amount }}</td><td>{{ ev.layer }} · {{ ev.layer_name }}</td><td>{{ ev.source }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="gcc-empty">No income recorded yet. Use Log income above to add your first entry.</p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block gcc_scripts %}
+<script src="{{ url_for('static', filename='js/gcc_results.js') }}?v=20261229a"></script>
+{% endblock %}

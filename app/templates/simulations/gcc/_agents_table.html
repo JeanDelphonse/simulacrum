@@ -1,0 +1,43 @@
+{# Agents → Table: the member's active agents. Rows open the same detail panel as the Map. #}
+{% set t = vm.text %}
+{% for b in vm.banners %}
+<div class="gcc-warnbar" role="status" data-msg-box>
+  <p><b>{{ b.name }} is waiting.</b> It needs {{ b.needs }}, which is off.</p>
+  <button type="button" class="gcc-btn sm navy" data-turn-on="{{ b.needs_type }}">Turn it on</button>
+  <span class="gcc-msg gcc-small" role="status"></span>
+</div>
+{% endfor %}
+
+<div class="gcc-board no-panel" id="agentsBoard" style="margin-top:12px">
+  <div style="min-width:0">
+    {% if vm.rows %}
+    <div class="gcc-table-wrap" tabindex="0" role="region" aria-label="Your active agents (scrolls sideways on small screens)">
+      <table class="gcc-table">
+        <caption class="gcc-sr">Your active agents, with status and simulated value</caption>
+        <thead><tr>
+          <th scope="col">Agent</th><th scope="col">Layer</th><th scope="col">Status</th>
+          <th scope="col">Last ran</th><th scope="col">{{ t.gcc_simulated_label }} value</th>
+        </tr></thead>
+        <tbody>
+          {% for r in vm.rows %}
+          <tr data-agent="{{ r.action_type }}">
+            <th scope="row"><button type="button" class="rowbtn" data-open-agent="{{ r.action_type }}" aria-controls="agentPanel">{{ r.name }}</button></th>
+            <td>{{ r.layer }}</td>
+            <td><span class="gcc-status {{ r.status }}">{{ r.status_text }}</span></td>
+            <td>{{ r.last_ran }}</td>
+            <td><span class="gcc-sim-tag">{{ t.gcc_simulated_label }}</span> {{ r.value_text }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="gcc-card"><p class="gcc-empty">No agents are on yet. Turn some on from Manage agents.</p></div>
+    {% endif %}
+    <p class="gcc-footnote">{{ t.gcc_table_footnote }} {{ t.gcc_simulated_label }}: {{ t.gcc_simulated_note }}.</p>
+    {% if vm.counts.layers | sum(attribute='auto') %}
+    <p class="gcc-small gcc-muted">Also on: {{ vm.counts.layers | sum(attribute='auto') }} agent{{ '' if vm.counts.layers | sum(attribute='auto') == 1 else 's' }} that start on their own when something happens (for example a reply).</p>
+    {% endif %}
+  </div>
+  {% include "simulations/gcc/_agent_panel.html" %}
+</div>
