@@ -210,6 +210,17 @@ def main():
         res = client.post('/api/artifacts/%s/refine' % ids['rc'], json={'instruction': ''})
         check('empty instruction refused', res.status_code == 400)
 
+        import re as _re
+        for key in ('rc', 'camp'):
+            page = client.get('/simulations/%s/artifacts/%s' % (ids['sim'], ids[key])).get_data(as_text=True)
+            # base.html sets window.ROOT after the page's scripts run; each script that
+            # uses a bare ROOT must define it first, or the editor script dies on load.
+            bad = [b for b in _re.findall(r'<script>(.*?)</script>', page, _re.S)
+                   if 'const ARTIFACT_ID' in b and _re.search(r'(?<![.\w])ROOT\s*\+', b) and not _re.search(r'\b(?:const|let|var)\s+ROOT\s*=', b)]
+            check('artifact page (%s): scripts define ROOT before using it' % key, not bad,
+                  [b[:120] for b in bad])
+        check('artifact page: bars share the card column', '--av-inset' in page and 'var(--av-inset)' in page)
+
         res = client.get('/api/artifacts/%s/export.pdf' % ids['rc'])
         check('PDF export returns a PDF of the current version',
               res.status_code == 200 and res.mimetype == 'application/pdf' and res.data[:4] == b'%PDF',
