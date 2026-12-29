@@ -752,15 +752,21 @@ def cycle_activity(sim_id, cycle_id):
     steps_processed = []
     steps_upcoming = []
     if queue_items:
+        from app.services import step_edit_service as _ses
         queue_label_map = {q.id: q.action_type.replace('_', ' ').title() for q in queue_items}
-        for s in ActionStep.query.filter(
+        _steps = ActionStep.query.filter(
             ActionStep.parent_action_id.in_([q.id for q in queue_items])
-        ).order_by(ActionStep.scheduled_for).all():
+        ).order_by(ActionStep.scheduled_for).all()
+        _contacts = _ses.contacts_for(_steps)
+        for s in _steps:
             row = s.to_dict()
             row['agent_label'] = queue_label_map.get(s.parent_action_id, '')
+            # Who it goes to, in words, and whether the member can still change it (GCC Activity)
+            row.update(_ses.step_row(s, _contacts, row['agent_label']))
+            row['status'] = s.status
             if s.status in ('executed', 'skipped'):
                 steps_processed.append(row)
-            elif s.status == 'scheduled':
+            elif s.status in ('scheduled', 'suspended'):
                 days_left = max(0, (s.scheduled_for - datetime.utcnow()).days)
                 if days_left == 0:
                     urgency, countdown = 'high', 'Today'
@@ -786,6 +792,64 @@ def cycle_activity(sim_id, cycle_id):
         'steps_upcoming': steps_upcoming,
         'bookings': [],
     }), 200
+
+
+def _own_step(sim_id, step_id):
+    """(step, None) for the owner's step in this simulation, else (None, error response)."""
+    from app.models.action_step import ActionStep
+    sim, err, code = _get_sim_or_404(sim_id)
+    if err:
+        return None, (err, code)
+    step = ActionStep.query.filter_by(id=step_id, simulation_id=sim_id).first()
+    if not step:
+        return None, (jsonify({'error': 'Step not found'}), 404)
+    if request.method != 'GET' and sim.user_id != current_user.id:
+        return None, (jsonify({'error': 'Only the simulation owner can change this'}), 403)
+    return step, None
+
+
+@layer6_bp.route('/<sim_id>/layer6/steps/<step_id>', methods=['GET'])
+@login_required
+def get_step(sim_id, step_id):
+    """An upcoming step in full for the Activity editor: recipient, subject, message, send time."""
+    from app.services import step_edit_service
+    step, err = _own_step(sim_id, step_id)
+    if err:
+        return err
+    return jsonify(step_edit_service.detail(step)), 200
+
+
+@layer6_bp.route('/<sim_id>/layer6/steps/<step_id>', methods=['PATCH'])
+@login_required
+def edit_step(sim_id, step_id):
+    """Change a scheduled step before it runs: subject and message (emails), and send time."""
+    from app.services import step_edit_service
+    step, err = _own_step(sim_id, step_id)
+    if err:
+        return err
+    data = request.get_json(silent=True) or {}
+    ok, msg = step_edit_service.apply_edit(
+        step, {k: data[k] for k in ('subject', 'body', 'scheduled_for') if k in data}, current_user.id)
+    if not ok:
+        db.session.rollback()
+        return jsonify({'error': msg}), (409 if step.status not in step_edit_service.EDITABLE else 400)
+    db.session.commit()
+    return jsonify(step_edit_service.detail(step)), 200
+
+
+@layer6_bp.route('/<sim_id>/layer6/steps/<step_id>/cancel', methods=['POST'])
+@login_required
+def cancel_step(sim_id, step_id):
+    """Don't send: cancel a scheduled step."""
+    from app.services import step_edit_service
+    step, err = _own_step(sim_id, step_id)
+    if err:
+        return err
+    ok, msg = step_edit_service.cancel(step, current_user.id)
+    if not ok:
+        return jsonify({'error': msg}), 409
+    db.session.commit()
+    return jsonify({'ok': True, 'status': step.status}), 200
 
 
 @layer6_bp.route('/<sim_id>/layer6/cycles/<cycle_id>', methods=['GET'])

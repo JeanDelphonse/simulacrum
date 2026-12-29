@@ -810,6 +810,107 @@ def main():
         check('poll interval is an admin setting', 'gcc_run_poll_seconds' in sim_page_config.all_settings())
         check('no model call for runs', not calls, len(calls))
 
+        # ------------------------------------------------------------------
+        print('\n[14] Upcoming steps: recipient, edit the email, change the time, stop it')
+        from app.models.action_step import ActionStep
+        from app.models.contact import Contact
+        from app.services import action_step_service
+        sc = Contact(id=generate_id(), user_id=owner.id, first_name='Dana', last_name='Reyes',
+                     email='dana@acme.example', company_name='Acme Example')
+        db.session.add(sc)
+        last = Layer6Cycle.query.filter_by(simulation_id=busy.id).order_by(Layer6Cycle.cycle_number.desc()).first()
+        pa = AgentAction(id=generate_id(), simulation_id=busy.id, layer_number=1, action_type='cold_email_campaign',
+                         status='complete', created_at=now - timedelta(hours=1), artifact='{}')
+        db.session.add(pa)
+        db.session.flush()
+        pq = Layer6ActionQueue(simulation_id=busy.id, cycle_id=last.id, source_layer=1, agent_action_id=pa.id,
+                               action_type='cold_email_campaign', priority_score=0.7, status='complete')
+        db.session.add(pq)
+        db.session.flush()
+        st = ActionStep(id=generate_id(), agent_action_id=pa.id, parent_action_id=pq.id, simulation_id=busy.id, step_number=2,
+                        total_steps=3, action_type='cold_email_campaign', step_type='email_followup',
+                        subject='Following up on the rate card',
+                        scheduled_for=now + timedelta(days=3), condition_type='no_reply', condition_ref=sc.id)
+        st.payload = {'contact_id': sc.id, 'first_name': 'Dana', 'last_name': 'Reyes',
+                      'subject': 'Following up on the rate card',
+                      'html_body': '<p>Hi {{first_name}},</p><p>Did the <a href="https://simisi.example/r">rate card</a> help?</p>'}
+        drip = ActionStep(id=generate_id(), agent_action_id=pa.id, parent_action_id=pq.id, simulation_id=busy.id, step_number=1,
+                          total_steps=1, action_type='cold_email_campaign', step_type='drip_release',
+                          scheduled_for=now + timedelta(days=5))
+        db.session.add_all([st, drip])
+        db.session.commit()
+
+        d = client.get('/api/simulations/%s/layer6/cycles/%s/activity' % (busy.id, last.id)).get_json()
+        up = {r['id']: r for r in d['steps_upcoming']}
+        r0 = up.get(st.id, {})
+        check('Activity: upcoming email names its recipient and company',
+              r0.get('to_name') == 'Dana Reyes' and r0.get('to_company') == 'Acme Example', r0)
+        check('Activity: subject, step 2 of 3, and the condition in words',
+              r0.get('subject') == 'Following up on the rate card' and r0.get('step_of') == '2 of 3'
+              and r0.get('condition') == "Sends only if they haven't replied" and r0.get('editable') is True, r0)
+        check('Activity: a non-email step is listed but not editable as an email',
+              up.get(drip.id, {}).get('is_email') is False and up.get(drip.id, {}).get('editable') is True)
+
+        base = '/api/simulations/%s/layer6/steps/%s' % (busy.id, st.id)
+        dd = client.get(base).get_json()
+        check('editor: the message as text, links kept, recipient email shown',
+              dd.get('body') == 'Hi {{first_name}},\n\nDid the rate card (https://simisi.example/r) help?'
+              and dd.get('to_email') == 'dana@acme.example' and dd.get('first_name') == 'Dana', dd.get('body'))
+        when = (now + timedelta(days=4)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        rp = client.patch(base, json={'subject': 'Quick question, Dana', 'body': 'Hi {{first_name}},\n\nCould we talk Tuesday? A & B both work.',
+                                      'scheduled_for': when})
+        check('edit: saved', rp.status_code == 200, (rp.status_code, rp.get_json()))
+        db.session.expire_all()
+        st2 = ActionStep.query.get(st.id)
+        check('edit: subject and time stored on the step',
+              st2.subject == 'Quick question, Dana' and st2.scheduled_for == now + timedelta(days=4))
+        check('edit: marked as edited by the member, and audited',
+              st2.payload.get('edited_by_member') is True
+              and AuditLog.query.filter_by(action='gcc_step_edited', resource_id=st.id).count() == 1)
+        sent = {}
+        _real_send = None
+        import app.services.outreach_email_service as oes
+        _real_send = oes.send_outreach_email
+        oes.send_outreach_email = lambda **k: (sent.update(k), {'status': 'sent'})[1]
+        try:
+            action_step_service._execute_email_step(st2, st2.payload, 'me@simisi.example', 'Rhea')
+        finally:
+            oes.send_outreach_email = _real_send
+        check('the runner sends exactly the edited email',
+              sent.get('subject') == 'Quick question, Dana' and 'Hi Dana,' in sent.get('html_body', '')
+              and 'Could we talk Tuesday? A &amp; B both work.' in sent.get('html_body', '')
+              and sent.get('contact_id') == sc.id, sent)
+        check('editor reopens with what was saved',
+              client.get(base).get_json().get('body') == 'Hi {{first_name}},\n\nCould we talk Tuesday? A & B both work.')
+        past = (now - timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        check('edit: a time in the past is refused', client.patch(base, json={'scheduled_for': past}).status_code == 400)
+        check('edit: an empty subject is refused', client.patch(base, json={'subject': '  '}).status_code == 400)
+        check('edit: an empty message is refused', client.patch(base, json={'body': ''}).status_code == 400)
+        limit = sim_page_config.get('gcc_step_body_max_chars')
+        check('edit: a message over the admin limit is refused',
+              client.patch(base, json={'body': 'x' * (limit + 1)}).status_code == 400)
+        dbase = '/api/simulations/%s/layer6/steps/%s' % (busy.id, drip.id)
+        check('non-email step: content edit refused, time change allowed',
+              client.patch(dbase, json={'body': 'hello'}).status_code == 400
+              and client.patch(dbase, json={'scheduled_for': when}).status_code == 200)
+        login(other.id)
+        check('someone else cannot edit or stop it',
+              client.patch(base, json={'subject': 'x'}).status_code in (403, 404)
+              and client.post(base + '/cancel').status_code in (403, 404))
+        login(owner.id)
+        rc = client.post(base + '/cancel')
+        db.session.expire_all()
+        check("Don't send: the step is cancelled and says why",
+              rc.status_code == 200 and ActionStep.query.get(st.id).status == 'cancelled'
+              and ActionStep.query.get(st.id).skip_reason == 'You stopped it')
+        check('after it is stopped, edits and a second stop are refused (409)',
+              client.patch(base, json={'subject': 'Again'}).status_code == 409
+              and client.post(base + '/cancel').status_code == 409)
+        check('upcoming-step setting exists', 'gcc_step_body_max_chars' in sim_page_config.all_settings())
+        js = open('app/static/js/gcc_activity.js', encoding='utf-8').read()
+        check('Activity JS: Coming up, edit, and a two-press Don\'t send',
+              "section('Coming up'" in js and "method: 'PATCH'" in js and "data-sure" in js)
+
     print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))
     if FAIL:
         print('FAILED:', *FAIL, sep='\n  ')

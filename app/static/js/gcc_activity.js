@@ -48,15 +48,16 @@
         }).join('') + '</ul>');
       }
       var proc = d.steps_processed || [], up = d.steps_upcoming || [];
-      if (proc.length || up.length) {
-        var lines = proc.map(function (s) {
-          return '<li>' + esc(s.agent_label || words(s.action_type)) + (s.step_type ? ' → ' + esc(words(s.step_type)) : '') + ': ' +
+      if (up.length) {
+        h += section('Coming up', up.length, '<ul class="gcc-upcoming">' + up.map(upcomingItem).join('') + '</ul>' +
+          '<p class="gcc-small gcc-muted">You can change or stop any of these before they send.</p>');
+      }
+      if (proc.length) {
+        h += section('Steps done or skipped', proc.length, '<ul>' + proc.map(function (s) {
+          return '<li>' + esc(s.type_word || words(s.step_type)) + (s.to_name ? ' to ' + esc(s.to_name) : '') +
+            (s.subject ? ' — ' + esc(s.subject) : '') + ': ' +
             (s.status === 'executed' ? 'done' : esc(s.skip_reason || 'skipped')) + '</li>';
-        }).concat(up.map(function (s) {
-          return '<li>' + esc(s.agent_label || words(s.action_type)) + (s.step_type ? ' → ' + esc(words(s.step_type)) : '') +
-            ': scheduled ' + esc(s.suggested_date || '') + (s.countdown ? ' (' + esc(s.countdown) + ')' : '') + '</li>';
-        }));
-        h += section('Action steps', proc.length + ' done or skipped · ' + up.length + ' coming up', '<ul>' + lines.join('') + '</ul>');
+        }).join('') + '</ul>');
       }
       var bookings = d.bookings || [];
       if (bookings.length) {
@@ -78,6 +79,130 @@
       el.setAttribute('data-loaded', 'false');
     });
   }
+
+  /* ── Upcoming steps: who they go to, edit or stop before they send ──── */
+  function localWhen(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return '';
+    return d.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+  function localInput(iso) {
+    var d = new Date(iso), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function upcomingSummary(s) {
+    return '<div class="gcc-up-top"><b>' + esc(s.type_word) + (s.step_of ? ' · ' + esc(s.step_of) : '') + '</b>' +
+      (s.to_name ? ' <span>to <b>' + esc(s.to_name) + '</b>' + (s.to_company ? ' · ' + esc(s.to_company) : '') + '</span>' : '') +
+      (s.edited ? ' <span class="gcc-tag">Edited by you</span>' : '') + '</div>' +
+      '<div class="gcc-up-when"><b>' + esc(s.when_words) + '</b> · ' + esc(localWhen(s.when_iso)) +
+      (s.status === 'suspended' ? ' · on hold while your schedule is paused' : '') + '</div>' +
+      (s.subject ? '<div class="gcc-up-subject"><span class="gcc-muted">Subject:</span> ' + esc(s.subject) + '</div>' : '') +
+      '<div class="gcc-small gcc-muted">' + esc(s.agent_label || '') + (s.condition ? (s.agent_label ? ' · ' : '') + esc(s.condition) : '') + '</div>' +
+      (s.wont_send ? '<p class="gcc-small gcc-err">Won\'t send: ' + esc(s.wont_send) + '</p>' : '');
+  }
+  function upcomingItem(s) {
+    return '<li class="gcc-up" data-step="' + esc(s.id) + '">' +
+      '<div class="gcc-up-sum">' + upcomingSummary(s) + '</div>' +
+      (s.editable ? '<div class="gcc-up-actions">' +
+        '<button type="button" class="gcc-btn sm navy" data-step-edit aria-expanded="false">' + (s.is_email ? 'View and edit' : 'Change the time') +
+        '<span class="gcc-sr"> ' + esc(s.type_word) + (s.to_name ? ' to ' + esc(s.to_name) : '') + '</span></button>' +
+        '<button type="button" class="gcc-btn sm" data-step-cancel>Don\'t send<span class="gcc-sr"> ' + esc(s.type_word) +
+        (s.to_name ? ' to ' + esc(s.to_name) : '') + '</span></button></div>' : '') +
+      '<div class="gcc-up-editor" hidden></div>' +
+      '<p class="gcc-small gcc-up-msg" role="status"></p></li>';
+  }
+  function upMsg(li, text, bad) {
+    var m = li.querySelector('.gcc-up-msg');
+    m.textContent = text || '';
+    m.classList.toggle('gcc-err', !!bad);
+  }
+  function openEditor(li, btn) {
+    var box = li.querySelector('.gcc-up-editor');
+    if (!box.hidden) { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
+    var id = li.getAttribute('data-step');
+    btn.disabled = true; upMsg(li, 'Loading…');
+    U.api(L6 + '/steps/' + encodeURIComponent(id)).then(function (s) {
+      btn.disabled = false; upMsg(li, '');
+      var f = 'stepEd-' + id;
+      box.innerHTML = '<form class="gcc-up-form" novalidate>' +
+        (s.is_email ? '<p class="gcc-small"><span class="gcc-muted">To:</span> <b>' + esc(s.to_name) + '</b>' +
+          (s.to_email ? ' &lt;' + esc(s.to_email) + '&gt;' : '') + (s.to_company ? ' · ' + esc(s.to_company) : '') + '</p>' +
+          '<label for="' + f + '-s">Subject</label>' +
+          '<input id="' + f + '-s" name="subject" type="text" maxlength="' + esc(s.max_subject) + '" value="' + esc(s.subject) + '" required>' +
+          '<label for="' + f + '-b">Message</label>' +
+          '<textarea id="' + f + '-b" name="body" rows="12" maxlength="' + esc(s.max_body) + '" aria-describedby="' + f + '-bh" required>' + esc(s.body) + '</textarea>' +
+          '<p class="gcc-small gcc-muted" id="' + f + '-bh">Sent with your paragraphs kept.' +
+          (s.first_name ? ' {{first_name}} becomes ' + esc(s.first_name) + ' when it sends.' : '') + '</p>' : '') +
+        '<label for="' + f + '-w">Send on</label>' +
+        '<input id="' + f + '-w" name="when" type="datetime-local" value="' + esc(localInput(s.when_iso)) + '" aria-describedby="' + f + '-wh" required>' +
+        '<p class="gcc-small gcc-muted" id="' + f + '-wh">In your time zone.' + (s.condition ? ' ' + esc(s.condition) + '.' : '') + '</p>' +
+        '<div class="gcc-up-actions"><button type="submit" class="gcc-btn sm navy">Save changes</button>' +
+        '<button type="button" class="gcc-btn sm" data-step-close>Close without saving</button></div></form>';
+      box.hidden = false; btn.setAttribute('aria-expanded', 'true');
+      var form = box.querySelector('form');
+      form._orig = { subject: s.subject, body: s.body, when: localInput(s.when_iso) };
+      var first = form.querySelector('input, textarea'); if (first) first.focus();
+    }).catch(function (e) { btn.disabled = false; upMsg(li, e.message, true); });
+  }
+  function saveEditor(li, form) {
+    var o = form._orig || {}, data = {};
+    var subj = form.elements.subject, body = form.elements.body, when = form.elements.when;
+    if (subj && subj.value.trim() !== o.subject) data.subject = subj.value;
+    if (body && body.value.trim() !== o.body) data.body = body.value;
+    if (when.value && when.value !== o.when) {
+      var d = new Date(when.value);
+      if (isNaN(d)) { upMsg(li, 'Choose a valid date and time.', true); when.focus(); return; }
+      data.scheduled_for = d.toISOString();
+    }
+    if (!Object.keys(data).length) { upMsg(li, 'Nothing changed.'); return; }
+    var btns = form.querySelectorAll('button'); btns.forEach(function (b) { b.disabled = true; });
+    U.api(L6 + '/steps/' + encodeURIComponent(li.getAttribute('data-step')), { method: 'PATCH', body: data }).then(function (s) {
+      li.querySelector('.gcc-up-sum').innerHTML = upcomingSummary(s);
+      var box = li.querySelector('.gcc-up-editor'); box.hidden = true; box.innerHTML = '';
+      var eb = li.querySelector('[data-step-edit]'); if (eb) { eb.setAttribute('aria-expanded', 'false'); eb.focus(); }
+      upMsg(li, 'Saved. It sends ' + localWhen(s.when_iso) + '.');
+    }).catch(function (e) {
+      btns.forEach(function (b) { b.disabled = false; });
+      upMsg(li, e.message, true);
+      if (e.status === 409) li.querySelectorAll('.gcc-up-actions button').forEach(function (b) { b.disabled = true; });
+    });
+  }
+  function cancelStep(li, btn) {
+    if (btn.getAttribute('data-sure') !== 'true') {
+      btn.setAttribute('data-sure', 'true');
+      btn.firstChild.textContent = 'Yes, don\'t send it';
+      upMsg(li, 'Press again to stop this step. It will not run.');
+      setTimeout(function () {
+        if (btn.isConnected && btn.getAttribute('data-sure') === 'true') {
+          btn.removeAttribute('data-sure'); btn.firstChild.textContent = 'Don\'t send'; upMsg(li, '');
+        }
+      }, 6000);
+      return;
+    }
+    btn.disabled = true;
+    U.api(L6 + '/steps/' + encodeURIComponent(li.getAttribute('data-step')) + '/cancel', { method: 'POST' }).then(function () {
+      li.querySelectorAll('.gcc-up-actions button').forEach(function (b) { b.disabled = true; });
+      var box = li.querySelector('.gcc-up-editor'); box.hidden = true; box.innerHTML = '';
+      li.classList.add('stopped');
+      upMsg(li, 'Stopped. This step will not run.');
+    }).catch(function (e) { btn.disabled = false; upMsg(li, e.message, true); });
+  }
+  document.addEventListener('click', function (e) {
+    var t, li = e.target.closest('.gcc-up');
+    if (!li) return;
+    if ((t = e.target.closest('[data-step-edit]'))) openEditor(li, t);
+    else if ((t = e.target.closest('[data-step-cancel]'))) cancelStep(li, t);
+    else if (e.target.closest('[data-step-close]')) {
+      var box = li.querySelector('.gcc-up-editor'); box.hidden = true; box.innerHTML = ''; upMsg(li, '');
+      var eb = li.querySelector('[data-step-edit]'); if (eb) { eb.setAttribute('aria-expanded', 'false'); eb.focus(); }
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    var form = e.target.closest('.gcc-up-form');
+    if (!form) return;
+    e.preventDefault();
+    saveEditor(form.closest('.gcc-up'), form);
+  });
 
   /* ── The run-order DAG, mounted on request ───────────────────────────── */
   var diagramReady = null;
