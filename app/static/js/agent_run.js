@@ -250,20 +250,28 @@
     var tierUp = q.get('tier_upgraded'), runAgent = q.get('run_agent'), runLayer = q.get('run_layer');
     if (!(tierUp && runAgent && runLayer)) { return; }
     history.replaceState({}, '', window.location.pathname + '?layer=' + encodeURIComponent(runLayer));
-    var attempts = 0;
-    var timer = setInterval(function () {
+    if (window.SimPage) { window.SimPage.selectLayer(parseInt(runLayer, 10) || 1, false); }
+    // One request at a time, and one dispatch at most: an interval with
+    // overlapping fetches could dispatch the agent several times.
+    var attempts = 0, dispatched = false;
+    function finish(tier) {
+      if (dispatched) { return; }
+      dispatched = true;
+      if (D.prospect && tier) { D.prospect.current = tier; }
+      toast('Tier upgraded. Starting ' + runAgent.replace(/_/g, ' ') + '…');
+      dispatch(runAgent, {}, null).catch(function (e) { toast(e.message); });
+    }
+    function poll() {
       attempts++;
       fetch(root() + '/api/simulations/' + D.sim_id + '/prospect-tier')
         .then(function (r) { return r.json(); })
         .then(function (d) {
-          if (d.prospect_tier >= parseInt(tierUp, 10) || attempts >= 15) {
-            clearInterval(timer);
-            if (D.prospect) { D.prospect.current = d.prospect_tier || D.prospect.current; }
-            toast('Tier upgraded. Starting ' + runAgent.replace(/_/g, ' ') + '…');
-            dispatch(runAgent, {}, null).catch(function (e) { toast(e.message); });
-          }
-        }).catch(function () { if (attempts >= 15) { clearInterval(timer); } });
-    }, 1000);
+          if (d.prospect_tier >= parseInt(tierUp, 10) || attempts >= 15) { finish(d.prospect_tier); }
+          else { setTimeout(poll, 1000); }
+        })
+        .catch(function () { if (attempts >= 15) { finish(null); } else { setTimeout(poll, 1000); } });
+    }
+    poll();
   }
 
   function init(data) {

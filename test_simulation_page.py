@@ -526,6 +526,8 @@ def main():
         check('no calibration-summary fetch any more', '/calibration' not in html and '/pyramid' not in html)
         r = client.get('/simulations/%s?layer=2' % sim.id).get_data(as_text=True)
         check('?layer=2 opens Layer 2', _re.findall(r'id="sp-tab-(\d)"[^>]*aria-selected="true"', r) == ['2'])
+        r = client.get('/simulations/%s?tier_upgraded=2&run_agent=role_search&run_layer=3' % sim.id).get_data(as_text=True)
+        check('Stripe return opens the run layer', _re.findall(r'id="sp-tab-(\d)"[^>]*aria-selected="true"', r) == ['3'])
         check('ungenerated layer panel has a placeholder', 'Layer 4 has not been generated' in html)
 
         st = client.get('/simulations/%s/page-state?layer=2' % sim.id)

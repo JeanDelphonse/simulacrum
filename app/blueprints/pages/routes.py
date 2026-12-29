@@ -636,7 +636,9 @@ def simulation_view(sim_id):
             return redirect(url_for('pages.simulation_setup', sim_id=sim_id))
 
     from app.services.simulation_page import build_simulation_page
-    vm = build_simulation_page(sim, current_user, requested_layer=request.args.get('layer'), can_edit=is_owner)
+    # After Stripe Checkout the return URL names the layer of the agent to run.
+    requested = request.args.get('layer') or request.args.get('run_layer')
+    vm = build_simulation_page(sim, current_user, requested_layer=requested, can_edit=is_owner)
     can_refine = is_owner or bool(is_collab and is_collab.permission_level == 'editor')
     return render_template('simulations/detail.html', vm=vm, can_refine=can_refine)
 

@@ -276,3 +276,13 @@ Collaborators (view only) don't get the card: every target is owner-only.
 - Deleted: `simulations/_calibration_summary.html` (only this page used it; `/calibration` endpoint kept).
   Now unused, kept: `GET /api/simulations/<id>/pyramid` (listed for removal in the report).
 - Query count: page 41 (was 93 incl. /pyramid + /calibration); view-model build 16–20.
+
+## Phase 4 notes (2026-12-28)
+
+- Results and screenshots are in `SIMULATION_PAGE_V2_REPORT.md`. Lighthouse a11y scores 96 for all three states at 1440 and 390; the only failure is the site logo, a logotype that's exempt. axe found 0 violations in page content.
+- Fixed:
+  - the Stripe return now dispatches once (sequential poll);
+  - `run_layer` opens the agent's layer;
+  - print restores the details it opened, even when `beforeprint` fires twice.
+- Query count holds at 41 per page view (baseline 93).
+- Export PDF HTML is byte-identical to master.

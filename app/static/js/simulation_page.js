@@ -394,6 +394,7 @@
   // ── Print: open every disclosure, then put them back ─────────────────────
   var printOpened = [];
   window.addEventListener('beforeprint', function () {
+    if (printOpened.length) { return; }        // fired twice: keep the first list
     printOpened = qsa('#spPage details:not([open])');
     printOpened.forEach(function (d) { d.open = true; });
   });
