@@ -21,9 +21,28 @@ SOURCE_NARRATIVE = 'narrative'
 _SENTENCE = re.compile(r'(?<=[.!?])\s+(?=[A-Z0-9"“(])')
 
 
+# A chunk ending in a title, an abbreviation or a single initial ("Dr.", "e.g.",
+# "Jean M.") is not a sentence end; it is joined to the next chunk.
+_NO_BREAK = re.compile(
+    r'(?:\b(?:Dr|Mr|Mrs|Ms|Mx|Prof|Sr|Jr|St|Inc|Ltd|Co|Corp|vs|etc|approx|No)'
+    r'|\b(?:e\.g|i\.e|U\.S|a\.m|p\.m)'
+    r'|(?:^|\s)[A-Z])\.$')
+
+
 def sentences(text: str) -> list:
     t = ' '.join((text or '').split())
-    return [p.strip() for p in _SENTENCE.split(t) if p.strip()] if t else []
+    if not t:
+        return []
+    out = []
+    for p in _SENTENCE.split(t):
+        p = p.strip()
+        if not p:
+            continue
+        if out and _NO_BREAK.search(out[-1]):
+            out[-1] = out[-1] + ' ' + p
+        else:
+            out.append(p)
+    return out
 
 
 def _clip(text: str, limit: int) -> str:

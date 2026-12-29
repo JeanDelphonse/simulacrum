@@ -177,6 +177,12 @@ def main():
             'Your consulting work maps cleanly to paid advisory.', 'Clients already ask you for this.',
             'You have shipped three platforms.'] and s['source'] == 'narrative', s)
         check('narrative fallback: empty -> None', layer_summary.from_narrative('', 3) is None)
+        check('titles and initials are not sentence ends', layer_summary.sentences(
+            'Dr. Julissa has 20 years. Jean M. Delphonse built two platforms, e.g. SimiSI. Layer 5 too.') == [
+            'Dr. Julissa has 20 years.', 'Jean M. Delphonse built two platforms, e.g. SimiSI.', 'Layer 5 too.'],
+            layer_summary.sentences('Dr. Julissa has 20 years. Jean M. Delphonse built two platforms, e.g. SimiSI. Layer 5 too.'))
+        check('a sentence ending in a capital-letter word still splits', layer_summary.sentences(
+            'He worked at IBM. Then he left.') == ['He worked at IBM.', 'Then he left.'])
         s = layer_summary.from_narrative('This is a guaranteed income stream. Real reason here.', 3)
         check('banned phrase line dropped', s['bullets'] == ['Real reason here.'], s)
         m = layer_summary.from_model({'analysis_headline': 'Advisory fits you',
