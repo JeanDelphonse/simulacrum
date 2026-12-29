@@ -111,16 +111,17 @@ def create_steps_from_artifact(
     # Guard here instead so a second call (e.g. Celery retry) is a no-op.
     existing = ActionStep.query.filter_by(agent_action_id=agent_action_id).count()
     live_pairs = set()
+    # Whoever this run already emailed directly (the post-run send of the cold email /
+    # consulting outreach hooks) needs no step-1 email: it would only be a duplicate.
+    from app.models.outreach_email import EmailLog
+    already_sent = {r[0] for r in EmailLog.query.with_entities(EmailLog.contact_id).filter(
+        EmailLog.action_id == agent_action_id).all()}
     if rebuild:
         live_pairs = {(st.step_number, st.payload.get('contact_id') or st.condition_ref)
                       for st in ActionStep.query.filter(
                           ActionStep.agent_action_id == agent_action_id,
                           ActionStep.status.in_((ActionStep.STATUS_SCHEDULED, ActionStep.STATUS_SUSPENDED,
                                                  ActionStep.STATUS_EXECUTED))).all()}
-        # Whoever this run already emailed directly (the post-run send) needs no new first email.
-        from app.models.outreach_email import EmailLog
-        already_sent = {r[0] for r in EmailLog.query.with_entities(EmailLog.contact_id).filter(
-            EmailLog.action_id == agent_action_id).all()}
     elif existing > 0:
         logger.info('Steps already exist for action %s (%d) — skipping', agent_action_id, existing)
         return existing
@@ -167,7 +168,7 @@ def create_steps_from_artifact(
             for contact_id, contact_data in contacts.items():
                 if (step_num, contact_id) in live_pairs:
                     continue
-                if rebuild and step_type == 'email_send' and contact_id in already_sent:
+                if step_type == 'email_send' and contact_id in already_sent:
                     continue
                 subject = _build_subject(step_def, step_num, data, contact_data)
                 payload = _build_payload(step_def, data, contact_data)
@@ -312,6 +313,21 @@ def _crm_id_for_email(user_id: str, email: str):
         return None
 
 
+def _draft(contact_data: dict) -> dict:
+    """consulting_outreach keeps one written email per prospect in email_draft."""
+    d = contact_data.get('email_draft') if isinstance(contact_data, dict) else None
+    return d if isinstance(d, dict) else {}
+
+
+def _first_subject(data: dict, contact_data: dict) -> str:
+    sequence = contact_data.get('sequence') or []
+    if sequence:
+        return sequence[0].get('subject', '')
+    if _draft(contact_data).get('subject'):
+        return _draft(contact_data)['subject']
+    return (data.get('emails') or [{}])[0].get('subject', '')
+
+
 def _build_subject(step_def: dict, step_num: int, data: dict, contact_data: dict) -> str:
     """Derive a subject for the step record."""
     # cold_email_campaign: content lives in prospect.sequence[step_num-1]
@@ -320,6 +336,8 @@ def _build_subject(step_def: dict, step_num: int, data: dict, contact_data: dict
         return sequence[step_num - 1].get('subject', '')
 
     if step_num == 1:
+        if _draft(contact_data).get('subject'):          # consulting_outreach
+            return _draft(contact_data)['subject']
         emails = data.get('emails') or []
         contact_idx = contact_data.get('contact_index', 0)
         for em in emails:
@@ -331,7 +349,7 @@ def _build_subject(step_def: dict, step_num: int, data: dict, contact_data: dict
     # Follow-up fallback: "Re: <original subject>"
     payload = step_def.get('payload') or {}
     prefix = payload.get('subject_prefix', 'Re: ')
-    original = (data.get('emails') or [{}])[0].get('subject', '')
+    original = _first_subject(data, contact_data)
     return f'{prefix}{original}' if original else ''
 
 
@@ -346,6 +364,10 @@ def _build_payload(step_def: dict, data: dict, contact_data: dict) -> dict:
         seq_step = sequence[step_num - 1]
         payload['subject']   = seq_step.get('subject', '')
         payload['html_body'] = seq_step.get('body', '')
+    elif step_num == 1 and _draft(contact_data).get('body'):
+        # consulting_outreach: the one email the agent wrote for this person
+        payload['subject']   = _draft(contact_data).get('subject', '')
+        payload['html_body'] = _draft(contact_data).get('body', '')
     else:
         # Other agents: embed from data.emails (step 1 only)
         contact_idx = contact_data.get('contact_index', 0)
@@ -522,10 +544,11 @@ def _execute_email_step(step, payload: dict, from_email: str, from_name: str) ->
 
     # Fallback for steps created before the sequence-extraction fix: if the
     # payload has no body, pull it directly from the artifact at send time.
-    if not html_body and step.agent_action_id:
-        fb_subject, html_body = _lookup_cold_email_content(
+    if (not html_body or not subject) and step.agent_action_id:
+        fb_subject, fb_body = _lookup_cold_email_content(
             step.agent_action_id, contact_id, step.step_number
         )
+        html_body = html_body or fb_body
         if not subject and fb_subject:
             subject = fb_subject
 
@@ -609,22 +632,45 @@ def _to_html(text: str) -> str:
 
 def _lookup_cold_email_content(action_id: str, contact_id: str, step_number: int):
     """
-    Pull (subject, body) from a cold_email_campaign artifact's prospect.sequence.
-    Returns ('', '') when the artifact can't be read or the contact/step isn't found.
+    (subject, body) for one person's step, read from the run's current artifact version
+    (so edits made on the artifact page count), else the agent's original:
+      cold_email_campaign  prospect.sequence[step_number - 1]
+      consulting_outreach  prospect.email_draft for step 1; a follow-up gets
+                           "Re: <first subject>" and no body (the agent writes none)
+    Returns ('', '') when the artifact can't be read or the person isn't found.
     """
     import json as _json
     try:
         from app.models.agent_action import AgentAction
-        action = AgentAction.query.get(action_id)
-        if not action or not action.artifact:
+        from app.models.artifact import ArtifactVersion
+        from app.models.contact import Contact
+        av = ArtifactVersion.query.filter_by(action_id=action_id, is_current=True).first()
+        raw = av.content if av and av.content else None
+        if not raw:
+            action = AgentAction.query.get(action_id)
+            raw = action.artifact if action else None
+        if not raw:
             return '', ''
-        data = _json.loads(action.artifact)
+        data = _json.loads(raw)
+        contact = Contact.query.get(contact_id) if contact_id else None
+        email = (contact.email or '').strip().lower() if contact else ''
         for prospect in (data.get('prospects') or []):
-            if prospect.get('crm_contact_id') == contact_id:
-                sequence = prospect.get('sequence') or []
+            if not isinstance(prospect, dict):
+                continue
+            same = prospect.get('crm_contact_id') == contact_id or (
+                email and (prospect.get('email') or '').strip().lower() == email)
+            if not same:
+                continue
+            sequence = prospect.get('sequence') or []
+            if sequence:
                 if step_number <= len(sequence):
                     seq_step = sequence[step_number - 1]
                     return seq_step.get('subject', ''), seq_step.get('body', '')
+                return '', ''
+            draft = _draft(prospect)
+            if step_number == 1:
+                return draft.get('subject', ''), draft.get('body', '')
+            return ('Re: ' + draft['subject']) if draft.get('subject') else '', ''
     except Exception as exc:
         logger.warning('_lookup_cold_email_content failed for action %s: %s', action_id, exc)
     return '', ''

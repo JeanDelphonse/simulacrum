@@ -116,6 +116,79 @@ def main():
         check('a rebuild never runs twice for the same person',
               ActionStep.query.filter(ActionStep.agent_action_id == a3.id, ActionStep.status == 'scheduled').count() == 2)
 
+        print('\n[5] Consulting Outreach: its one written email per person')
+        from app.models.artifact import ArtifactVersion
+        maria = Contact(id=generate_id(), user_id=u.id, first_name='Maria', last_name='Chen',
+                        email='maria@techventures.example', company_name='TechVentures Example')
+        rachel = Contact(id=generate_id(), user_id=u.id, first_name='Rachel', last_name='Torres',
+                         email='rachel@bank.example', company_name='Bank Example')
+        db.session.add_all([maria, rachel])
+        db.session.commit()
+        co = AgentAction(id=generate_id(), simulation_id=sim.id, layer_number=1, action_type='consulting_outreach',
+                         status='complete', created_at=now)
+        co.artifact = json.dumps({'agent': 'consulting_outreach', 'prospects': [
+            {'first_name': 'Maria', 'last_name': 'Chen', 'email': maria.email, 'crm_contact_id': maria.id,
+             'email_draft': {'subject': 'Data governance for CTOs', 'body': 'Hi Maria,\n\nA short note.'}},
+            {'first_name': 'Rachel', 'last_name': 'Torres', 'email': rachel.email, 'crm_contact_id': rachel.id,
+             'email_draft': {'subject': 'Your governance lead search', 'body': 'Hi Rachel,\n\nA thought.'}}]})
+        db.session.add(co)
+        db.session.add(EmailLog(simulation_id=sim.id, contact_id=maria.id, action_id=co.id,
+                                subject='Data governance for CTOs', from_email='simi@simisi.example',
+                                from_name='Rhea', to_email=maria.email, sent_at=now))
+        db.session.commit()
+        svc.create_steps_from_artifact(co.id, sim.id, 'consulting_outreach', co.artifact)
+        cs = ActionStep.query.filter_by(agent_action_id=co.id).all()
+        mine = lambda c, n: next((x for x in cs if svc._step_contact_id(x) == c.id and x.step_number == n), None)
+        check('no repeat first email for someone the agent already emailed', mine(maria, 1) is None and mine(maria, 2))
+        r1 = mine(rachel, 1)
+        check('first email carries the written subject and message',
+              r1 is not None and r1.subject == 'Your governance lead search'
+              and 'A thought.' in r1.payload.get('html_body', ''), r1 and (r1.subject, r1.payload))
+        check('a follow-up gets "Re: <subject>"', mine(rachel, 2).subject == 'Re: Your governance lead search')
+
+        print('\n[6] Steps made before this fix (empty subject and message)')
+        old = {}
+        for c, n, typ in ((maria, 1, 'email_send'), (maria, 2, 'email_followup')):
+            x = ActionStep(id=generate_id(), agent_action_id=co.id, simulation_id=sim.id, step_number=n, total_steps=3,
+                           action_type='consulting_outreach', step_type=typ, subject='',
+                           scheduled_for=now + timedelta(days=n - 1), condition_ref=c.id,
+                           condition_type=None if n == 1 else 'no_reply')
+            x.payload = {'contact_id': c.id, 'first_name': c.first_name, 'last_name': c.last_name}
+            db.session.add(x)
+            old[n] = x
+        db.session.commit()
+        row1 = step_edit_service.step_row(old[1], {maria.id: maria})
+        check('a first email the agent already sent says so, and cannot be edited',
+              row1['already_sent'] and 'Already sent on' in row1['wont_send']
+              and row1['subject'] == 'Data governance for CTOs', row1)
+        ok, msg = step_edit_service.apply_edit(old[1], {'subject': 'A new one'}, u.id)
+        check('editing that repeat is refused (a new subject would send a second email)', not ok and 'already went out' in msg, msg)
+        d2 = step_edit_service.detail(old[2])
+        row2 = step_edit_service.step_row(old[2], {maria.id: maria})
+        check('a follow-up the agent never wrote: subject shown, message empty, said plainly',
+              d2['subject'] == 'Re: Data governance for CTOs' and d2['body'] == ''
+              and row2['no_message'] and "didn't write this message" in row2['wont_send'], (d2['subject'], row2['wont_send']))
+        ok, msg = step_edit_service.apply_edit(old[2], {'body': 'Hi Maria,\n\nFollowing up on my note.'}, u.id)
+        db.session.commit()
+        check('writing the message keeps the shown subject', ok and old[2].subject == 'Re: Data governance for CTOs', msg)
+        import app.services.outreach_email_service as oes
+        sent, real = {}, oes.send_outreach_email
+        oes.send_outreach_email = lambda **k: (sent.update(k), {'status': 'sent'})[1]
+        try:
+            svc._execute_email_step(old[2], old[2].payload, 'simi@simisi.example', 'Rhea')
+        finally:
+            oes.send_outreach_email = real
+        check('it sends with that subject and the written message',
+              sent.get('subject') == 'Re: Data governance for CTOs' and 'Following up on my note.' in sent.get('html_body', ''), sent)
+        av = ArtifactVersion(action_id=co.id, simulation_id=sim.id, layer_number=1, action_type='consulting_outreach',
+                             version_number=2, is_current=True, content=json.dumps({'prospects': [
+                                 {'crm_contact_id': rachel.id, 'email': rachel.email,
+                                  'email_draft': {'subject': 'Edited on the artifact page', 'body': 'New text'}}]}))
+        db.session.add(av)
+        db.session.commit()
+        check('send-time content reads the current artifact version (page edits count)',
+              svc._lookup_cold_email_content(co.id, rachel.id, 1) == ('Edited on the artifact page', 'New text'))
+
     print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))
     if FAIL:
         print('FAILED:\n  ' + '\n  '.join(FAIL))

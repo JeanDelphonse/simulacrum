@@ -75,6 +75,23 @@ def current_content(step) -> tuple:
     return subject or '', html_to_text(body)
 
 
+def already_sent(step):
+    """The date a first email (step 1) already went to this person from the same run,
+    by the agent's own post-run send; None if it has not. Such a step is only a repeat."""
+    if step.step_type != 'email_send' or step.step_number != 1:
+        return None
+    cid = _contact_id(step)
+    if not cid:
+        return None
+    from app.models.outreach_email import EmailLog
+    row = EmailLog.query.filter(EmailLog.action_id == step.agent_action_id, EmailLog.contact_id == cid,
+                                EmailLog.step_id.is_(None)).order_by(EmailLog.created_at).first()
+    if not row:
+        return None
+    when = getattr(row, 'sent_at', None) or row.created_at
+    return when.strftime('%b %d').replace(' 0', ' ') if when else 'an earlier day'
+
+
 def when_words(when: datetime, now: datetime | None = None) -> str:
     now = now or datetime.utcnow()
     days = (when.date() - now.date()).days
@@ -99,12 +116,29 @@ def step_row(step, contacts: dict, agent_label: str = '') -> dict:
     name = (c.display_name if c else '') or ' '.join(
         x for x in (payload.get('first_name'), payload.get('last_name')) if x)
     stop = None
-    if step.status in EDITABLE and is_email:
+    subject = step.subject or payload.get('subject', '')
+    sent_on = None
+    no_message = False
+    if step.status in EDITABLE and is_email and not no_recipient:
         try:
             from app.services.action_step_service import _contact_stop_reason
             stop = _contact_stop_reason(step)
         except Exception:
             logger.warning('step %s: stop-reason check failed', step.id, exc_info=True)
+        sent_on = already_sent(step)
+        subj, body = current_content(step)
+        subject = subject or subj
+        no_message = not body
+    if sent_on:
+        wont = 'Already sent on %s when the agent finished; this repeat will be skipped.' % sent_on
+    elif no_recipient and step.status in EDITABLE:
+        wont = 'No one is attached to this email, so it will be skipped. You can stop it.'
+    elif stop:
+        wont = stop
+    elif no_message:
+        wont = "Simi didn't write this message. Write it with View and edit, or it will be skipped."
+    else:
+        wont = None
     return {
         'id': step.id, 'status': step.status, 'agent_label': agent_label,
         'type_word': TYPE_WORDS.get(step.step_type, step.step_type.replace('_', ' ').capitalize()),
@@ -113,14 +147,14 @@ def step_row(step, contacts: dict, agent_label: str = '') -> dict:
         'to_name': ('' if no_recipient else name or ('Unknown contact' if is_email else '')),
         'no_recipient': no_recipient,
         'to_company': (c.company_name or '') if c else '',
-        'subject': step.subject or payload.get('subject', ''),
+        'subject': subject,
+        'already_sent': bool(sent_on), 'no_message': no_message,
         'condition': CONDITION_WORDS.get(step.condition_type or '', ''),
         'when_iso': step.scheduled_for.strftime('%Y-%m-%dT%H:%M:%SZ'),
         'when_words': when_words(step.scheduled_for),
         'edited': bool(payload.get('edited_by_member')),
         'editable': step.status in EDITABLE,
-        'wont_send': ('No one is attached to this email, so it will be skipped. You can stop it.'
-                      if no_recipient and step.status in EDITABLE else stop),
+        'wont_send': wont,
         'skip_reason': step.skip_reason or '',
     }
 
@@ -168,6 +202,9 @@ def apply_edit(step, data: dict, user_id: str) -> tuple:
     if 'subject' in data or 'body' in data or 'scheduled_for' in data:
         if step.step_type in EMAIL_STEPS and not _contact_id(step):
             return False, 'No one is attached to this email, so it cannot send. You can stop it.'
+    if ('subject' in data or 'body' in data) and already_sent(step):
+        return False, ('This first email already went out when the agent finished, so this repeat '
+                       'will be skipped. Edit the follow-ups instead, or stop this one.')
     if 'subject' in data or 'body' in data:
         if step.step_type not in EMAIL_STEPS:
             return False, 'Only emails can be edited. You can change when this step runs or stop it.'
@@ -188,10 +225,15 @@ def apply_edit(step, data: dict, user_id: str) -> tuple:
             return False, 'Add a message.'
         if len(body) > limit:
             return False, 'The message is too long (%d characters at most).' % limit
-        if body != current_content(step)[1]:
+        shown_subject, shown_body = current_content(step)
+        if body != shown_body:
             # Stored as text: the runner turns it into paragraphs (action_step_service._to_html).
             payload['html_body'] = _html.escape(body, quote=False)
             changed.append('message')
+            # Keep the subject the editor showed (e.g. "Re: ...") when none is stored yet.
+            if not (step.subject or payload.get('subject')) and shown_subject:
+                step.subject = shown_subject
+                payload['subject'] = shown_subject
     if 'scheduled_for' in data:
         when = _parse_when(data.get('scheduled_for'))
         if when is False or when is None:

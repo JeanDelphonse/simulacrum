@@ -126,7 +126,7 @@
     return '<li class="gcc-up" data-step="' + esc(s.id) + '">' +
       '<div class="gcc-up-sum">' + upcomingSummary(s) + '</div>' +
       (s.editable ? '<div class="gcc-up-actions">' +
-        (s.no_recipient ? '' : '<button type="button" class="gcc-btn sm navy" data-step-edit aria-expanded="false">' + (s.is_email ? 'View and edit' : 'Change the time') +
+        (s.no_recipient || s.already_sent ? '' : '<button type="button" class="gcc-btn sm navy" data-step-edit aria-expanded="false">' + (s.is_email ? 'View and edit' : 'Change the time') +
         '<span class="gcc-sr"> ' + esc(s.type_word) + (s.to_name ? ' to ' + esc(s.to_name) : '') + '</span></button>') +
         '<button type="button" class="gcc-btn sm" data-step-cancel>Don\'t send<span class="gcc-sr"> ' + esc(s.type_word) +
         (s.to_name ? ' to ' + esc(s.to_name) : '') + '</span></button></div>' : '') +
@@ -153,7 +153,9 @@
           '<input id="' + f + '-s" name="subject" type="text" maxlength="' + esc(s.max_subject) + '" value="' + esc(s.subject) + '" required>' +
           '<label for="' + f + '-b">Message</label>' +
           '<textarea id="' + f + '-b" name="body" rows="12" maxlength="' + esc(s.max_body) + '" aria-describedby="' + f + '-bh" required>' + esc(s.body) + '</textarea>' +
-          '<p class="gcc-small gcc-muted" id="' + f + '-bh">Sent with your paragraphs kept.' +
+          '<p class="gcc-small gcc-muted" id="' + f + '-bh">' +
+          (s.body ? '' : '<b>Simi didn\'t write this message.</b> Write it here, or it will be skipped when it is due. ') +
+          'Sent with your paragraphs kept.' +
           (s.first_name ? ' {{first_name}} becomes ' + esc(s.first_name) + ' when it sends.' : '') + '</p>' : '') +
         '<label for="' + f + '-w">Send on</label>' +
         '<input id="' + f + '-w" name="when" type="datetime-local" value="' + esc(localInput(s.when_iso)) + '" aria-describedby="' + f + '-wh" required>' +
