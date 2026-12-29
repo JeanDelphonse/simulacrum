@@ -72,6 +72,23 @@ _SPEC = {
                                 'goes ahead and the agent runs with what it has, as before.'),
     'ma_param_max_chars': ('int', 2000, (100, 20000), 'Manage agents: longest parameter answer (characters)',
                            'Answers longer than this are refused with a message under the field.'),
+    # Growth Command Center v2 (GCC_V2_PLAN.md section 9)
+    'gcc_needs_inline': ('int', 5, (0, 50), 'GCC: items shown under "Needs you"',
+                         'How many waiting items Today lists inline, newest first. The rest are one click away.'),
+    'gcc_cycle_gap_days': ('int', 7, (1, 365), 'GCC: days without a cycle that count as a gap',
+                           'Activity shows a "No cycles for ..." divider when two cycles are further apart than this.'),
+    'gcc_cycles_page_size': ('int', 10, (1, 100), 'GCC: cycles per page in Activity',
+                             'How many cycles Activity shows before "Load more".'),
+    'gcc_suggest_snooze_days': ('int', 14, (0, 365), 'GCC: days "Not now" hides a suggestion',
+                                'After the member presses Not now, that agent is not suggested again for this many days.'),
+    'gcc_overview_min_seconds': ('int', 60, (10, 600), 'GCC: shortest expected video overview (seconds)',
+                                 'Overviews shorter than this are flagged in the history.'),
+    'gcc_overview_max_seconds': ('int', 90, (10, 1200), 'GCC: longest expected video overview (seconds)',
+                                 'Overviews longer than this are flagged in the history.'),
+    'gcc_autosave_ms': ('int', 800, (200, 5000), 'GCC: autosave delay for leading signals (ms)',
+                        'How long after the last keystroke a leading signal saves.'),
+    'gcc_last_cycle_items': ('int', 6, (1, 50), 'GCC: completed actions listed for the last cycle',
+                             'How many of the last cycle\'s completed actions Today lists.'),
 }
 
 DEFAULTS = {k: v[1] for k, v in _SPEC.items()}

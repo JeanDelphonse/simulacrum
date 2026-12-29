@@ -570,13 +570,15 @@ def _build(sim) -> dict:
 # Orchestrator — the Layer 6 lens, as a scheduler (PRD §5.4, §9)
 # ---------------------------------------------------------------------------
 
-def suggest_next(nodes: list, edges: list) -> dict | None:
+def suggest_next(nodes: list, edges: list, exclude=None) -> dict | None:
     """The highest-leverage inactive agent, and why.
 
     Prerequisites are weighted above raw value, so the world never suggests a
     Layer 3 product before the Layer 1 foundation it depends on. A locked layer
-    is never suggested at all — the user cannot act on it yet.
+    is never suggested at all — the user cannot act on it yet. ``exclude`` is a set of
+    action_types never to suggest (the GCC passes completed agents and recent dismissals).
     """
+    exclude = set(exclude or ())
     index = {n['action_type']: n for n in nodes}
     active = {n['action_type'] for n in nodes if n['active']}
 
@@ -598,7 +600,7 @@ def suggest_next(nodes: list, edges: list) -> dict | None:
     best, best_score, best_reason = None, -1.0, ''
     for node in nodes:
         action_type = node['action_type']
-        if node['active'] or node['layer_locked']:
+        if node['active'] or node['layer_locked'] or action_type in exclude:
             continue
 
         if node['role'] == 'router':

@@ -396,6 +396,36 @@ DEFAULTS = {
     'ma_launch_note': ('Manage agents: what "Save and launch" does (item 4)',
                        'Launch makes these picks the ones your agents use. They run on your Growth Command '
                        'Center schedule.'),
+    # Growth Command Center v2 (COUNSEL_REVIEW_GCC.md)
+    'gcc_simulated_label': ('GCC: the word on every simulated (model) money figure', 'Simulated'),
+    'gcc_simulated_note': ('GCC: the note next to every simulated money figure',
+                           'an estimate, not earnings or a promise'),
+    'gcc_confirmed_note': ('GCC: what "Confirmed income" means',
+                           'Income you logged or a connected account verified. Nothing simulated is counted.'),
+    'gcc_layer_totals_note': ('GCC Map: legend note on layer totals', 'Layer totals are simulated, not earned.'),
+    'gcc_table_footnote': ('GCC Agents table: footnote under the table',
+                           'Simulated value is a model estimate of what an agent could add in a month. It is not '
+                           'money you have earned.'),
+    'gcc_needs_empty': ('GCC Today: "Needs you" when nothing is waiting', 'Nothing waiting. Your agents are working.'),
+    'gcc_needs_footer': ('GCC Today: footer of "Needs you"',
+                         "When something lands here you'll get a notification. Nothing is sent without your "
+                         'approval.'),
+    'gcc_turn_on_note': ('GCC: next to "Turn it on"', 'Turning it on lets it draft; you approve every send.'),
+    'gcc_explore_line': ('GCC Today: the explore/focus sentence while exploring',
+                         'Simi is trying different approaches to learn what works for you. From cycle {end} it '
+                         'focuses on what worked.'),
+    'gcc_exploit_line': ('GCC Today: the explore/focus sentence while focusing',
+                         'Simi is focusing on the approaches that worked best in your earlier cycles.'),
+    'gcc_peers_note': ('GCC Map: what "Compare with peers" shows',
+                       'Suggestions from your calibration circle, without names. Layers 1 and 2 only. Nothing '
+                       'changes unless you accept it.'),
+    'gcc_expert_empty': ('GCC Today: expert card with no suggestions', 'No suggestions right now.'),
+    'gcc_video_intro': ('GCC Videos: intro under "Make a simulation overview"',
+                        'A narrated overview of your simulation, about 60 to 90 seconds, in your own voice.'),
+    'gcc_video_next_note': ('GCC Videos: under "Write the script"',
+                            "Next you'll read and edit it, then choose to record."),
+    'gcc_replay_note': ('GCC Activity: above the cycle list, after "Watch replay:"',
+                        'A replay of what your agents did in this cycle, from its records.'),
 }
 
 

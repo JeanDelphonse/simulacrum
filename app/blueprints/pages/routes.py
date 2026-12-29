@@ -1945,184 +1945,90 @@ def advisor_gcc_view(client_uid, sim_id):
 @pages_bp.route('/simulations/<sim_id>/gcc')
 @login_required
 def gcc_view(sim_id):
-    """Growth Command Center v2.0 — 4-tab action-first layout."""
-    from flask import request as _req, redirect, url_for
-    from app.models.simulation import Simulation, SimulationLayer
-    from app.models.layer6 import (
-        ActionItem, Layer6Cycle, Layer6ActionQueue, Layer6Config,
-        Layer6Momentum, Layer6Outcome,
-    )
-    from app.models.agent_action import AgentAction
-    from app.extensions import db as _db
-    from sqlalchemy import func as _func
+    """Growth Command Center v2 (GCC_V2_PLAN.md): five tabs, one request each.
+    Old tab links redirect to their new home, keeping every other parameter."""
+    from flask import request as _req, redirect, url_for, abort
+    from app.models.simulation import Simulation
+    from app.services import gcc_page
 
     sim = Simulation.query.get_or_404(sim_id)
     if sim.user_id != current_user.id:
-        from flask import abort
         abort(403)
 
-    # Active action items for Action Queue
-    active_items = ActionItem.query.filter_by(
-        simulation_id=sim_id,
-        user_id=current_user.id,
-        status=ActionItem.STATUS_ACTIVE,
-    ).order_by(ActionItem.urgency_tier.asc(), ActionItem.created_at.desc()).all()
+    target = gcc_page.legacy_target(_req.args)
+    if target is not None:
+        args, frag = target
+        url = url_for('pages.gcc_view', sim_id=sim_id, **args)
+        return redirect(url + ('#' + frag if frag else ''), 302)
 
-    # All orchestrator cycles (Cycle + Visuals tabs) — latest first
-    all_cycle_objs = Layer6Cycle.query.filter_by(simulation_id=sim_id).order_by(
-        Layer6Cycle.cycle_number.desc()
-    ).all()
-    latest_cycle = all_cycle_objs[0] if all_cycle_objs else None
+    tab = _req.args.get('tab')
+    ctx = gcc_page.context(sim, current_user)
+    header = gcc_page.build_gcc_header(ctx, tab)
+    run_videos_on = _run_videos_on()
+    from app.services import world_service
+    world_on = bool(world_service.setting('world_enabled'))
+    # Cycle replay on the Map needs the World and Run Videos, as on the old page
+    common = dict(sim=sim, header=header, tab=tab, run_videos_on=run_videos_on,
+                  map_replay=run_videos_on and world_on, layer6_config=header['config'])
+    if tab == 'today':
+        return render_template('simulations/gcc/today.html', vm=gcc_page.build_gcc_today(ctx), **common)
+    if tab == 'activity':
+        return render_template('simulations/gcc/activity.html',
+                               vm=gcc_page.build_gcc_activity(ctx, _req.args.get('cycle')), **common)
+    if tab == 'results':
+        return render_template('simulations/gcc/results.html', vm=gcc_page.build_gcc_results(ctx), **common)
+    if tab == 'agents':
+        view = _req.args.get('view') or 'table'
+        vm = gcc_page.build_gcc_agents(ctx, view, world_on=world_on, replay_on=run_videos_on)
+        return render_template('simulations/gcc/agents.html', vm=vm, world_enabled=world_on,
+                               code_labels=_gcc_code_labels() if vm['view'] == 'how' else None, **common)
+    return render_template('simulations/gcc/videos.html',
+                           vm=gcc_page.build_gcc_videos(ctx, run_videos_on), **common)
 
-    # Build diagram_cycle payload (latest cycle + its action queue)
-    diagram_cycle = None
-    if latest_cycle:
-        diagram_cycle = latest_cycle.to_dict()
-        dq_actions = Layer6ActionQueue.query.filter_by(cycle_id=latest_cycle.id).order_by(
-            Layer6ActionQueue.priority_score.desc()
-        ).all()
-        diagram_cycle['action_queue'] = [a.to_dict() for a in dq_actions]
 
-    # Latest momentum snapshot
-    momentum = Layer6Momentum.query.filter_by(simulation_id=sim_id).order_by(
-        Layer6Momentum.snapshot_date.desc()
-    ).first()
+def _gcc_code_labels():
+    from app.services import gcc_codes
+    return gcc_codes.labels()
 
-    # Per-layer income totals (My Layers + Income tab)
-    outcome_rows = _db.session.query(
-        Layer6Outcome.layer_number,
-        _func.sum(Layer6Outcome.actual_income).label('total'),
-    ).filter_by(simulation_id=sim_id).group_by(Layer6Outcome.layer_number).all()
-    income_by_layer = {r.layer_number: float(r.total or 0) for r in outcome_rows}
-    total_income = sum(income_by_layer.values())
 
-    # This month's income
-    from datetime import date
-    this_month = date.today().strftime('%Y-%m')
-    month_rows = _db.session.query(
-        _func.sum(Layer6Outcome.actual_income).label('total'),
-    ).filter_by(simulation_id=sim_id, reporting_month=this_month).scalar()
-    income_this_month = float(month_rows or 0)
-
-    # Completed action count per layer (My Layers status dot)
-    done_rows = _db.session.query(
-        AgentAction.layer_number,
-        _func.count(AgentAction.id).label('cnt'),
-    ).filter_by(simulation_id=sim_id, status=AgentAction.STATUS_COMPLETE).group_by(
-        AgentAction.layer_number
-    ).all()
-    complete_by_layer = {r.layer_number: r.cnt for r in done_rows}
-
-    # Layers with active tier-1 or tier-2 items (amber dot in My Layers)
-    urgent_layers = set(
-        i.layer_number for i in active_items
-        if i.urgency_tier in (1, 2) and i.layer_number
-    )
-
-    # Recent income events (Income tab — last 20)
-    recent_income = Layer6Outcome.query.filter_by(simulation_id=sim_id).order_by(
-        Layer6Outcome.created_at.desc()
-    ).limit(20).all()
-
-    # All agent actions across layers (Layer Actions tab)
-    layer_actions = AgentAction.query.filter_by(
-        simulation_id=sim_id,
-    ).order_by(AgentAction.created_at.desc()).all()
-
-    # SimulationLayer names for My Layers tab
-    sim_layers = SimulationLayer.query.filter_by(simulation_id=sim_id).order_by(
-        SimulationLayer.layer_number
-    ).all()
-
-    # Layer 6 config (for settings modal)
-    layer6_config = Layer6Config.query.filter_by(simulation_id=sim_id).first()
-
-    # Profile for header
-    from app.models.profile import UserProfile as _UP
-    profile = _UP.query.filter_by(user_id=current_user.id).first()
-
-    tab = _req.args.get('tab', 'queue')
-    _cycle_count = latest_cycle.cycle_number if latest_cycle else 0
-    _active_cycle_limit = int(layer6_config.active_cycle_limit) if layer6_config else 30
-
-    # SIM-PRD-SME-002 §5 — 'Your Simi Expert' card + pending recommendations
-    sme_expert = None
-    sme_pending = []
+@pages_bp.route('/simulations/<sim_id>/gcc/cycles')
+@login_required
+def gcc_cycles_fragment(sim_id):
+    """Activity "Load more": the next page of cycles as HTML, rendered by the same partial
+    as the first page so an earlier cycle expands to the same detail (GCC_V2_PLAN D9)."""
+    from flask import request as _req, abort
+    from app.models.simulation import Simulation
+    from app.services import gcc_page
+    sim = Simulation.query.get_or_404(sim_id)
+    if sim.user_id != current_user.id:
+        abort(403)
     try:
-        from app.services import sme_console_service as _smc
-        sme_expert = _smc.expert_card(profile)
-        if sme_expert:
-            sme_pending = [r.to_dict(include_sme=True)
-                           for r in _smc.pending_recommendations(current_user.id, simulation_id=sim_id)]
-    except Exception as _e:
-        logger.warning('gcc expert card build failed: %s', _e)
+        page = max(0, int(_req.args.get('page', 1)))
+    except (TypeError, ValueError):
+        page = 1
+    ctx = gcc_page.context(sim, current_user)
+    from app.services import world_service
+    rv = _run_videos_on()
+    return render_template('simulations/gcc/_cycles_page.html', sim=sim, page=gcc_page.cycles_page(ctx, page),
+                           run_videos_on=rv, map_replay=rv and bool(world_service.setting('world_enabled')))
 
-    # Voice + video data for Visuals tab (FR-VOICE-06/10)
-    from app.models.user import User as _User
-    _usr = _User.query.get(current_user.id)
-    voice_trained = bool(_usr and _usr.elevenlabs_voice_id)
-    voice_paid    = bool(_usr and _usr.voice_training_paid_at)
-    try:
-        from app.models.simulation_video import SimulationVideo
-        _sim_videos = SimulationVideo.query.filter_by(
-            simulation_id=sim_id, user_id=current_user.id,
-        ).order_by(SimulationVideo.created_at.desc()).all()
-        sim_videos = []
-        for v in _sim_videos:
-            dur = v.duration_seconds or 0
-            sim_videos.append({
-                'id':              v.id,
-                'format':          v.format,
-                'duration_label':  f'{dur // 60}:{dur % 60:02d}' if dur else '',
-                'duration_seconds': dur,
-                'embedded_on_bio': v.embedded_on_bio,
-                'status':          v.status,
-                'has_video':       bool(v.video_path and v.video_path.endswith('.mp4')),
-                'stream_url':      f'/api/voice/videos/{v.id}/stream',
-                'created_at':      v.created_at.strftime('%b %-d, %Y') if v.created_at else '',
-            })
-    except Exception:
-        sim_videos = []
 
-    return render_template(
-        'simulations/layer6.html',
-        sim=sim,
-        active_items=[i.to_dict() for i in active_items],
-        active_item_count=len(active_items),
-        latest_cycle=latest_cycle,
-        cycle_steps_list=_cycle_steps_for(latest_cycle),
-        momentum=momentum,
-        income_by_layer=income_by_layer,
-        total_income=total_income,
-        income_this_month=income_this_month,
-        complete_by_layer=complete_by_layer,
-        urgent_layers=list(urgent_layers),
-        recent_income=[r.to_dict() for r in recent_income],
-        sim_layers=sim_layers,
-        profile=profile,
-        active_tab=tab,
-        diagram_cycle=diagram_cycle,
-        all_cycles=[c.to_dict_summary() for c in all_cycle_objs],
-        layer_actions=[a.to_dict() for a in layer_actions],
-        layer6_config=layer6_config.to_dict() if layer6_config else None,
-        action_pills=[],
-        escalation_by_layer={},
-        active_flags=[],
-        active_suggestions=[],
-        zone_count=0,
-        projected_annual=0,
-        actual_income=total_income,
-        lifecycle_phase=sim.lifecycle_phase,
-        cycle_count=_cycle_count,
-        active_cycle_limit=_active_cycle_limit,
-        voice_trained=voice_trained,
-        voice_paid=voice_paid,
-        sim_videos=sim_videos,
-        sme_expert=sme_expert,
-        sme_pending=sme_pending,
-        run_videos_on=_run_videos_on(),
-        **_world_view_context(),
-    )
+@pages_bp.route('/simulations/<sim_id>/gcc/suggestion/dismiss', methods=['POST'])
+@login_required
+def gcc_dismiss_suggestion(sim_id):
+    """"Not now" on Today's suggested next step: recorded as an audit row (no table),
+    which hides that agent's suggestion for gcc_suggest_snooze_days."""
+    from app.models.simulation import Simulation
+    from app.models.audit_log import AuditLog
+    from app.services.agent_registry import get_all_agents, resolve_alias
+    sim = Simulation.query.filter_by(id=sim_id, user_id=current_user.id).first_or_404()
+    action_type = resolve_alias(str((request.get_json(silent=True) or {}).get('action_type') or ''))
+    if action_type not in {a['action_type'] for a in get_all_agents()}:
+        return jsonify({'error': 'Unknown agent'}), 400
+    AuditLog.log('gcc_suggestion_dismissed', user_id=current_user.id, resource_id=sim.id,
+                 metadata={'action_type': action_type})
+    db.session.commit()
+    return jsonify({'ok': True})
 
 
 @pages_bp.route('/simulations/<sim_id>/share-roi')

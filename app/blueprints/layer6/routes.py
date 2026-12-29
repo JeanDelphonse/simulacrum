@@ -1078,23 +1078,43 @@ def update_momentum(sim_id):
     if err:
         return err, code
 
-    data = request.get_json(force=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'invalid', 'errors': {}, 'message': 'Send the values as JSON.'}), 400
+    # Per-field validation (GCC_V2_PLAN D10). The opt-in rate keeps its stored form, a
+    # fraction; callers that send a percentage use "funnel_opt_in_pct".
+    from app.services.gcc_page import validate_momentum
+    raw = dict(data)
+    if 'funnel_opt_in_rate' in raw and 'funnel_opt_in_pct' not in raw:
+        try:
+            raw['funnel_opt_in_rate'] = float(raw['funnel_opt_in_rate']) * 100
+        except (TypeError, ValueError):
+            pass
+    elif 'funnel_opt_in_pct' in raw:
+        raw['funnel_opt_in_rate'] = raw.pop('funnel_opt_in_pct')
+    clean, errors = validate_momentum(raw)
+    if errors:
+        return jsonify({'error': 'invalid', 'errors': errors}), 400
     today = datetime.utcnow().date()
 
     snapshot = Layer6Momentum.query.filter_by(
         simulation_id=sim_id, snapshot_date=today
     ).first()
     if not snapshot:
+        # Start today's row from the latest one, so a single autosaved field does not
+        # zero the others.
+        prev = Layer6Momentum.query.filter_by(simulation_id=sim_id).order_by(
+            Layer6Momentum.snapshot_date.desc()).first()
         snapshot = Layer6Momentum(simulation_id=sim_id, snapshot_date=today)
+        if prev:
+            for f in ('email_list_size', 'linkedin_connections', 'course_enrollments', 'seo_organic_sessions',
+                      'newsletter_subscribers', 'consulting_bookings_mo', 'funnel_opt_in_rate',
+                      'pipeline_value', 'investment_balance'):
+                setattr(snapshot, f, getattr(prev, f))
         db.session.add(snapshot)
 
-    for field in ('email_list_size', 'linkedin_connections', 'course_enrollments',
-                  'seo_organic_sessions', 'newsletter_subscribers', 'consulting_bookings_mo'):
-        if field in data:
-            setattr(snapshot, field, int(data[field]))
-    for field in ('funnel_opt_in_rate', 'pipeline_value', 'investment_balance'):
-        if field in data:
-            setattr(snapshot, field, float(data[field]))
+    for field, value in clean.items():
+        setattr(snapshot, field, value)
 
     db.session.commit()
     return jsonify(snapshot.to_dict()), 200
