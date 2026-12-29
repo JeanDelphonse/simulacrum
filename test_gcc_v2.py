@@ -289,6 +289,11 @@ def main():
         kinds = re.findall(r'gcc-item-kind">\s*([^<]*?)\s*<', html)
         check('Today: escalations are labelled Decision, only the informational item says Update',
               kinds.count('Update') == 1 and kinds.count('Decision') >= 3, kinds)
+        check('Today: every item carries its bucket, matching the counts',
+              len(set(re.findall(r'data-key="([^"]+)"[^>]*data-bucket="decisions"', html))) == 3
+              and len(set(re.findall(r'data-key="([^"]+)"[^>]*data-bucket="drafts"', html))) == 1, html.count('data-bucket'))
+        check('Today: the three count tiles are addressable for live updates',
+              all('data-count="%s"' % b in html for b in ('drafts', 'decisions', 'expert')))
         check('Today: the explore line uses the engine switch point (cycle 20)',
               'From cycle 20 it focuses on what worked.' in visible(html))
         check('expert card: role from the expert zone', 'Product strategy expert' in visible(html))
@@ -716,6 +721,8 @@ def main():
         finally:
             _th.Thread = _real_thread
         today_js = open('app/static/js/gcc_today.js', encoding='utf-8').read()
+        check('Today: a decision lowers the tile, the summary line and the tab badge at once',
+              'function decrement(bucket)' in today_js and "'.gcc-badge'" in today_js and 'done[key]' in today_js)
         check('Today: a stale decision shows the message in error style and reloads',
               'e.status === 409' in today_js and "classList.add('gcc-err')" in today_js
               and 'window.location.reload()' in today_js)

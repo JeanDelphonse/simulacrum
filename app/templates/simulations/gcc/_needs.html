@@ -2,12 +2,16 @@
    from here — approving a draft records the decision, as before. #}
 {% macro needs_item(r, sim) %}
 {% set key = r.kind ~ '-' ~ r.id %}
-<li class="gcc-item" data-key="{{ key }}" data-kind="{{ r.kind }}" data-id="{{ r.id }}">
+{%- if r.kind in ('plan_step', 'variants') or (r.kind == 'item' and r.item_type in ('social_post_approval', 'agent_approval_required')) -%}{% set bucket = 'drafts' %}
+{%- elif r.kind == 'rec' -%}{% set bucket = 'expert' %}
+{%- elif r.is_update -%}{% set bucket = 'update' %}
+{%- else -%}{% set bucket = 'decisions' %}{%- endif %}
+<li class="gcc-item" data-key="{{ key }}" data-kind="{{ r.kind }}" data-id="{{ r.id }}" data-bucket="{{ bucket }}">
   <div class="gcc-item-top">
     <span class="gcc-item-kind">
-      {%- if r.kind in ('plan_step', 'variants') or (r.kind == 'item' and r.item_type in ('social_post_approval', 'agent_approval_required')) -%}Draft to approve
-      {%- elif r.kind == 'rec' -%}Expert suggestion
-      {%- elif r.is_update -%}Update
+      {%- if bucket == 'drafts' -%}Draft to approve
+      {%- elif bucket == 'expert' -%}Expert suggestion
+      {%- elif bucket == 'update' -%}Update
       {%- else -%}Decision{%- endif -%}
     </span>
     {% if r.agent %}<span>{{ r.agent }}{% if r.kind == 'rec' and not r.one_click %} · advice only{% endif %}</span>{% endif %}

@@ -13,8 +13,31 @@
     var t = document.querySelector(location.hash); if (t) t.scrollIntoView();
   }
 
+  // Counts on this page (the three tiles, the summary line, the Today tab badge) drop the
+  // moment a decision is made, once per item even though it can appear twice on the page.
+  var done = {};
+  function decrement(bucket) {
+    var tile = document.querySelector('.gcc-count[data-count="' + bucket + '"]');
+    if (!tile) return;
+    var b = tile.querySelector('b'), n = Math.max(0, (parseInt(b.textContent, 10) || 0) - 1);
+    b.textContent = n;
+    if (!n) tile.classList.remove('has');
+    var total = 0;
+    document.querySelectorAll('.gcc-count[data-count] b').forEach(function (x) { total += parseInt(x.textContent, 10) || 0; });
+    var line = document.getElementById('needsLine');
+    if (line && total) line.textContent = total + (total === 1 ? ' thing' : ' things') + ' waiting for you.';
+    document.querySelectorAll('.gcc-badge').forEach(function (badge) {
+      if (total) { badge.textContent = total; badge.setAttribute('aria-label', total + ' waiting for you'); }
+      else badge.remove();
+    });
+  }
   function resolved(li, text) {
     var key = li.getAttribute('data-key');
+    if (!done[key]) {
+      done[key] = true;
+      var bucket = li.getAttribute('data-bucket');
+      if (bucket && bucket !== 'update') decrement(bucket);
+    }
     document.querySelectorAll('.gcc-item[data-key="' + key + '"]').forEach(function (el) {
       el.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
       var m = el.querySelector('.gcc-item-msg'); if (m) m.textContent = text;

@@ -10,9 +10,9 @@
       <h2 id="needsTitle">Needs you</h2>
       <p class="gcc-sub" id="needsLine">{% if vm.needs.total %}{{ vm.needs.total }} thing{{ '' if vm.needs.total == 1 else 's' }} waiting for you.{% else %}{{ t.gcc_needs_empty }}{% endif %}</p>
       <div class="gcc-needs-counts">
-        <a class="gcc-count {% if vm.needs.counts.drafts %}has{% endif %}" href="#needs-drafts" data-open-all><b>{{ vm.needs.counts.drafts }}</b><span>Drafts to approve</span></a>
-        <a class="gcc-count {% if vm.needs.counts.decisions %}has{% endif %}" href="#needs-decisions" data-open-all><b>{{ vm.needs.counts.decisions }}</b><span>Decisions</span></a>
-        <a class="gcc-count {% if vm.needs.counts.expert %}has{% endif %}" href="#needs-expert" data-open-all><b>{{ vm.needs.counts.expert }}</b><span>Expert suggestions</span></a>
+        <a class="gcc-count {% if vm.needs.counts.drafts %}has{% endif %}" href="#needs-drafts" data-open-all data-count="drafts"><b>{{ vm.needs.counts.drafts }}</b><span>Drafts to approve</span></a>
+        <a class="gcc-count {% if vm.needs.counts.decisions %}has{% endif %}" href="#needs-decisions" data-open-all data-count="decisions"><b>{{ vm.needs.counts.decisions }}</b><span>Decisions</span></a>
+        <a class="gcc-count {% if vm.needs.counts.expert %}has{% endif %}" href="#needs-expert" data-open-all data-count="expert"><b>{{ vm.needs.counts.expert }}</b><span>Expert suggestions</span></a>
       </div>
       {% if vm.inline %}
       <ul class="gcc-items" aria-label="Newest items">
