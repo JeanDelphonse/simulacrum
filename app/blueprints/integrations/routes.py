@@ -1389,7 +1389,7 @@ def _queue_social_post(platform: str):
 
     action_item = None
     if sim_id:
-        gcc_url = f'/simulations/{sim_id}/gcc?tab=queue'
+        gcc_url = f'/simulations/{sim_id}/gcc?tab=today#needs-you'
         preview = text[:200] + ('…' if len(text) > 200 else '')
         action_item = create_action_item(
             simulation_id=sim_id,

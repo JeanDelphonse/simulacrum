@@ -542,7 +542,7 @@ def build_simulation_page(sim, user, requested_layer=None, can_edit: bool = None
     if can_edit and cfg['sp_next_step_enabled']:
         count, single = _pending_approvals(sim.id, [a.id for a in actions])
         review_url = ('/simulations/{}/artifacts/{}'.format(sim.id, single) if single
-                      else '/simulations/{}/gcc?tab=escalations'.format(sim.id))
+                      else '/simulations/{}/gcc?tab=today#needs-you'.format(sim.id))
         step = choose_next_step(
             generating=generating, pending_approvals=count, review_url=review_url,
             has_numbers=numbers['has_data'], rate_card_done=agent_selector.ROOT_AGENT_ID in done,

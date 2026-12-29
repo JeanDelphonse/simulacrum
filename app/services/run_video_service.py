@@ -804,7 +804,7 @@ def complete(video, mp4: bytes, thumb: bytes | None, duration_s: float, render_s
 def cycle_link(video) -> str:
     """The member's cycle card (never the video file: links to the file expire)."""
     from urllib.parse import quote
-    return '/simulations/%s/gcc?tab=cycle&cycle=%s' % (quote(video.simulation_id), quote(video.cycle_id))
+    return '/simulations/%s/gcc?tab=activity&cycle=%s' % (quote(video.simulation_id), quote(video.cycle_id))
 
 
 def notify_ready(video) -> None:

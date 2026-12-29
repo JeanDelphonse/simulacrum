@@ -1910,7 +1910,7 @@ def _notify_owner_blends(owner_user_id: str, simulation_id: str,
             body=('Your value, the peer range and the blended recommendation are '
                   'side by side in the Peers view. Nothing changes until you '
                   'accept it.'),
-            cta_url='%s/simulations/%s/gcc?tab=network&peers=1'
+            cta_url='%s/simulations/%s/gcc?tab=agents&view=map&peers=1'
                     % (_base_url(), simulation_id),
             cta_label='Review in the World →',
             simulation_id=simulation_id,

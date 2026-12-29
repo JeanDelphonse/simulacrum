@@ -137,7 +137,7 @@ def _check_income_milestones(sim):
         item_type='layer_unlocked',
         title=f'Income milestone: ${crossed:,} captured!',
         description=f'Your simulation has now captured ${total:,.0f} in total income.',
-        action_url=f'/simulations/{sim.id}/gcc?tab=income',
+        action_url=f'/simulations/{sim.id}/gcc?tab=results',
         emit_sse=True,
     )
 
@@ -188,7 +188,7 @@ def _check_layer_unlocks(sim):
             item_type='layer_unlocked',
             title=f'Layer {layer_num} ({name} Income) is now unlocked!',
             description=f'You completed {blocker_type.replace("_", " ")} — Layer {layer_num} is ready to run.',
-            action_url=f'/simulations/{sim.id}/gcc?tab=journey',
+            action_url=f'/simulations/{sim.id}/gcc?tab=today',
             layer_number=layer_num,
             emit_sse=True,
         )
@@ -234,7 +234,7 @@ def _check_cycle_due(sim):
         item_type='cycle_ready',
         title='Your orchestrator is overdue for a new cycle',
         description=f'Last cycle ran {int((datetime.utcnow() - last_cycle.cycle_started_at).total_seconds() / 3600)} hours ago. Run a new cycle to keep momentum.',
-        action_url=f'/simulations/{sim.id}/gcc?tab=journey',
+        action_url=f'/simulations/{sim.id}/gcc?tab=today',
         emit_sse=True,
     )
     logger.info('Cycle due alert for sim %s', sim.id)
