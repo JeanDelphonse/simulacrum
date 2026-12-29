@@ -620,3 +620,19 @@
 .gcc-coming-toggle:focus-visible { outline: 3px solid var(--gcc-teal); outline-offset: 2px; border-radius: 6px; }
 .gcc-coming-line { margin: 0 0 4px; color: var(--gcc-ink-2); }
 @media (prefers-reduced-motion: reduce) { .gcc-coming-toggle .gcc-chev { transition: none; } }
+
+/* Activity: cycle numbers colour-coded by phase; the latest cycle is solid, larger and ringed,
+   older ones a light tint of their phase colour (text contrast >= 4.5:1 in each) */
+.gcc-num.ph-explore { background: var(--gcc-mint-bg); color: var(--gcc-teal-text); }
+.gcc-num.ph-transition { background: var(--gcc-gold-bg); color: var(--gcc-warn); }
+.gcc-num.ph-exploit { background: #E6EAF2; color: var(--gcc-navy); }
+.gcc-num.latest { width: 44px; height: 44px; font-size: 1.05rem; color: #fff;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--gcc-gold); }
+.gcc-num.latest.ph-explore { background: var(--gcc-teal-text); }
+.gcc-num.latest.ph-transition { background: var(--gcc-warn); }
+.gcc-num.latest.ph-exploit { background: var(--gcc-navy); }
+.gcc-phase.ph-transition { color: var(--gcc-warn); background: var(--gcc-gold-bg); }
+.gcc-phase.ph-exploit { color: var(--gcc-navy); background: #E6EAF2; }
+.gcc-cycle.is-latest { border-color: var(--gcc-gold); box-shadow: 0 2px 10px rgba(201, 149, 42, .18); }
+.gcc-cycle-line b .gcc-latest { display: inline-block; margin-left: .35rem; padding: 1px 8px; border-radius: 999px;
+  background: var(--gcc-gold-bg); color: var(--gcc-warn); font-size: .75rem; font-weight: 700; vertical-align: 1px; }

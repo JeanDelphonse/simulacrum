@@ -741,6 +741,8 @@ def cycle_details(ctx: _Ctx, cycles: list) -> dict:
         out[c.id] = {
             'id': c.id, 'number': c.cycle_number, 'when': _fmt_dt(c.cycle_started_at),
             'date': _fmt_date(c.cycle_started_at), 'phase_word': PHASE_WORDS.get(c.phase, c.phase or ''),
+            'phase': c.phase if c.phase in PHASE_WORDS else 'explore',
+            'latest': bool(ctx.latest and c.id == ctx.latest.id),
             'agents_ran': len(names), 'names': names, 'done': done, 'escalated': escalated,
             'summary': ('%d agent%s ran' % (len(names), '' if len(names) == 1 else 's'))
                        + ((' · ' + ', '.join(n.lower() if i else n for i, n in enumerate(names[:3]))) if names else '')

@@ -423,13 +423,23 @@ def main():
         from app.services import sim_page_config
         r, html = page(busy, '?tab=activity')
         size = int(sim_page_config.all_settings()['gcc_cycles_page_size'])
-        check('page size comes from the Admin setting', html.count('class="gcc-cycle"') == min(size, 10), size)
+        check('page size comes from the Admin setting', len(re.findall(r'class="gcc-cycle(?: is-latest)?"', html)) == min(size, 10), size)
+        check('cycle numbers: colour-coded by phase, only the newest marked Latest',
+              html.count('class="gcc-cycle is-latest"') == 1 and html.count('>Latest</span>') == 1
+              and re.search(r'class="gcc-num ph-explore latest"[^>]*>\s*10\s*<', html) is not None
+              and re.search(r'class="gcc-num ph-explore"[^>]*>\s*9\s*<', html) is not None)
         r = client.get('/simulations/%s/gcc/cycles?page=1' % busy.id)
         frag = r.get_data(as_text=True)
         check('Load more returns the next cycles as HTML', r.status_code == 200 and
               frag.count('class="gcc-cycle"') == min(size, max(0, 10 - size)), frag.count('class="gcc-cycle"'))
         check('Load more for another member is 403',
               client.get('/simulations/%s/gcc/cycles?page=1' % theirs.id).status_code == 403)
+        PlatformSetting.set('gcc_cycles_page_size', '4')
+        g.pop('_gcc_ctx', None)
+        r2 = client.get('/simulations/%s/gcc/cycles?page=1' % busy.id).get_data(as_text=True)
+        PlatformSetting.set('gcc_cycles_page_size', str(size)); g.pop('_gcc_ctx', None)
+        check('cycle numbers: an older page is colour-coded with no Latest marker',
+              'is-latest' not in r2 and r2.count('gcc-num ph-explore"') == 4, r2.count('gcc-num'))
 
         # ------------------------------------------------------------------
         print('\n[4b] Explore / focus switch is honoured by the engine')
