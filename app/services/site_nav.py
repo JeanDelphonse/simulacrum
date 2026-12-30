@@ -200,6 +200,16 @@ def _href(spec: dict) -> tuple:
     return url, False
 
 
+def _is_current(spec: dict) -> bool:
+    """True when the item's endpoint is the page being shown (aria-current="page")."""
+    try:
+        from flask import has_request_context, request
+        return bool(has_request_context() and spec.get('endpoint') and not spec.get('anchor')
+                    and spec['endpoint'] == request.endpoint)
+    except Exception:
+        return False
+
+
 def _item(spec: dict, member: bool = False) -> dict:
     desc = spec.get('desc', '') if member else spec.get('desc_visitor', spec.get('desc', ''))
     out = {'id': spec['id'], 'title': spec['title'], 'desc': desc}
@@ -207,6 +217,7 @@ def _item(spec: dict, member: bool = False) -> dict:
         out.update(action=spec['action'], href=None, external=False)
     else:
         out['href'], out['external'] = _href(spec)
+        out['current'] = _is_current(spec)
     return out
 
 
@@ -261,6 +272,7 @@ def _member_item(spec: dict, user) -> dict:
         out.update(action=spec['action'], href=None, external=False)
     else:
         out['href'], out['external'] = _member_href(spec, user)
+        out['current'] = _is_current(spec)
     return out
 
 

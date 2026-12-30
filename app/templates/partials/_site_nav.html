@@ -16,7 +16,7 @@
 {% macro bar(nav) %}
 <ul class="ss-nav-links ss-aud-links">
   {% for g in nav.groups %}
-  <li class="ss-has-drop"><a class="ss-trigger" id="ssTrig-{{ g.id }}" href="{{ g.nojs_href }}" data-panel="{{ g.id }}">{{ g.label }}{{ _chevron() }}</a>{{ _drop(g) }}</li>
+  <li class="ss-has-drop"><a class="ss-trigger{{ ' is-current' if g['items']|selectattr('current')|list }}" id="ssTrig-{{ g.id }}" href="{{ g.nojs_href }}" data-panel="{{ g.id }}">{{ g.label }}{{ _chevron() }}</a>{{ _drop(g) }}</li>
   {% endfor %}
   {% for it in nav.links %}
   <li><a href="{{ it.href }}"{{ _target(it) }} data-nav-item="{{ it.id }}">{{ it.title }}</a></li>
@@ -38,7 +38,7 @@
   <div class="ss-dsec">
     <button type="button" class="ss-dsec-btn" aria-expanded="{{ 'true' if loop.first else 'false' }}" aria-controls="ssDsec-{{ g.id }}">{{ g.label }}{{ _chevron() }}</button>
     <ul id="ssDsec-{{ g.id }}"{% if not loop.first %} hidden{% endif %}>
-      {% for it in g['items'] %}<li><a href="{{ it.href }}"{{ _target(it) }} data-nav-item="{{ it.id }}">{{ it.title }}</a></li>{% endfor %}
+      {% for it in g['items'] %}<li><a href="{{ it.href }}"{{ _target(it) }} data-nav-item="{{ it.id }}"{% if it.current %} aria-current="page"{% endif %}>{{ it.title }}</a></li>{% endfor %}
     </ul>
   </div>
   {% endfor %}
@@ -58,7 +58,7 @@
 {% macro _drop_item(it, extra='') -%}
 {% if it.action == 'demo' %}<button type="button" class="ss-mi{{ extra }}" data-demo data-nav-item="{{ it.id }}">
 {% elif it.action == 'signout' %}<button type="button" class="ss-mi{{ extra }}" data-signout data-nav-item="{{ it.id }}">
-{% else %}<a class="ss-mi{{ extra }}" href="{{ it.href }}"{{ _target(it) }} data-nav-item="{{ it.id }}">{% endif %}
+{% else %}<a class="ss-mi{{ extra }}" href="{{ it.href }}"{{ _target(it) }} data-nav-item="{{ it.id }}"{% if it.current %} aria-current="page"{% endif %}>{% endif %}
   <span class="ss-mi-title">{{ it.title }}</span>{% if it.desc %}<span class="ss-mi-desc">{{ it.desc }}</span>{% endif %}
 {% if it.action %}</button>{% else %}</a>{% endif %}
 {%- endmacro %}
@@ -78,10 +78,10 @@
 {% macro member_bar(nav, endpoint) %}
 <ul class="ss-nav-links">
   {% for g in nav.groups %}
-  <li class="ss-has-drop"><a class="ss-trigger" id="ssTrig-{{ g.id }}" href="{{ g.nojs_href }}" data-panel="{{ g.id }}">{{ g.label }}{{ _chevron() }}</a>{{ _drop(g) }}</li>
+  <li class="ss-has-drop"><a class="ss-trigger{{ ' is-current' if g['items']|selectattr('current')|list }}" id="ssTrig-{{ g.id }}" href="{{ g.nojs_href }}" data-panel="{{ g.id }}">{{ g.label }}{{ _chevron() }}</a>{{ _drop(g) }}</li>
   {% endfor %}
   {% for g in nav.public_groups %}
-  <li class="ss-has-drop"><a class="ss-trigger" id="ssTrig-{{ g.id }}" href="{{ g.nojs_href }}" data-panel="{{ g.id }}">{{ g.label }}{{ _chevron() }}</a>{{ _drop(g) }}</li>
+  <li class="ss-has-drop"><a class="ss-trigger{{ ' is-current' if g['items']|selectattr('current')|list }}" id="ssTrig-{{ g.id }}" href="{{ g.nojs_href }}" data-panel="{{ g.id }}">{{ g.label }}{{ _chevron() }}</a>{{ _drop(g) }}</li>
   {% endfor %}
   {% for it in nav.links %}
   <li><a href="{{ it.href }}" data-nav-item="{{ it.id }}"{% if endpoint == 'marketing.transition_package' and it.id == 'employers' %} class="is-current" aria-current="page"{% endif %}>{{ it.title }}</a></li>
@@ -103,7 +103,7 @@
   <div class="ss-dsec">
     <button type="button" class="ss-dsec-btn" aria-expanded="{{ 'true' if loop.first else 'false' }}" aria-controls="ssDsec-{{ g.id }}">{{ g.label }}{{ _chevron() }}</button>
     <ul id="ssDsec-{{ g.id }}"{% if not loop.first %} hidden{% endif %}>
-      {% for it in g['items'] %}<li><a href="{{ it.href }}"{{ _target(it) }} data-nav-item="{{ it.id }}">{{ it.title }}</a></li>{% endfor %}
+      {% for it in g['items'] %}<li><a href="{{ it.href }}"{{ _target(it) }} data-nav-item="{{ it.id }}"{% if it.current %} aria-current="page"{% endif %}>{{ it.title }}</a></li>{% endfor %}
     </ul>
   </div>
   {% endfor %}
@@ -111,7 +111,7 @@
   <div class="ss-dsec">
     <button type="button" class="ss-dsec-btn" aria-expanded="false" aria-controls="ssDsec-{{ g.id }}">{{ g.label }}{{ _chevron() }}</button>
     <ul id="ssDsec-{{ g.id }}" hidden>
-      {% for it in g['items'] %}<li><a href="{{ it.href }}"{{ _target(it) }} data-nav-item="{{ it.id }}">{{ it.title }}</a></li>{% endfor %}
+      {% for it in g['items'] %}<li><a href="{{ it.href }}"{{ _target(it) }} data-nav-item="{{ it.id }}"{% if it.current %} aria-current="page"{% endif %}>{{ it.title }}</a></li>{% endfor %}
     </ul>
   </div>
   {% endfor %}
