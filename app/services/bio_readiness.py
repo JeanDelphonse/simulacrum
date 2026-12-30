@@ -66,13 +66,33 @@ SETTINGS_SPEC = {
 _TRUE = ('1', 'true', 'yes', 'on', 'True')
 
 
+def _request_settings():
+    """Per-request {key: raw value}: readiness() and source_verdicts() on one
+    page read each setting once. Outside a request nothing is cached."""
+    try:
+        from flask import g, has_request_context
+        if not has_request_context():
+            return None
+        if not hasattr(g, '_bio_ready_settings'):
+            g._bio_ready_settings = {}
+        return g._bio_ready_settings
+    except Exception:
+        return None
+
+
 def setting(key):
     """Read one readiness setting, coerced to the type declared in SETTINGS_SPEC."""
     from app.models.platform_settings import PlatformSetting
 
     kind, default = SETTINGS_SPEC[key][0], SETTINGS_SPEC[key][1]
+    cache = _request_settings()
     try:
-        raw = PlatformSetting.get(key)
+        if cache is not None and key in cache:
+            raw = cache[key]
+        else:
+            raw = PlatformSetting.get(key)
+            if cache is not None:
+                cache[key] = raw
     except Exception:
         return default
     if raw is None or raw == '':
@@ -113,6 +133,9 @@ def save_setting(key, value, updated_by=None):
             raise ValueError('%s is out of four, so it cannot exceed 4.' % label)
         stored = str(number)
     PlatformSetting.set(key, stored, updated_by=updated_by)
+    cache = _request_settings()
+    if cache is not None:
+        cache.pop(key, None)
     return setting(key)
 
 

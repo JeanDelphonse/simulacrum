@@ -94,6 +94,13 @@ _SPEC = {
     'gcc_run_poll_seconds': ('int', 5, (2, 120), 'GCC: how often running agents refresh (seconds)',
                              'While an agent is starting, running or waiting its turn, the GCC checks its status '
                              'this often and updates it in place. Nothing is checked when no agent is running.'),
+    'dash_show_all_after': ('int', 5, (1, 100), 'Dashboard: simulations listed before "Show all"',
+                            'Your simulations shows this many rows; the rest open with "Show all N". '
+                            'The Complete and Pending filters always list every match.'),
+    'dash_pickup_rule': ('choice', 'latest_cycle', ('latest_cycle', 'latest_created'),
+                         'Dashboard: which simulation "Pick up where you left off" shows',
+                         'latest_cycle: the complete simulation with the most recent cycle (on a tie or with no '
+                         'cycles, the newest one). latest_created: always the newest complete simulation.'),
     'agent_worker_budget_seconds': ('int', 600, (60, 3300), 'Agent worker: how long one run keeps starting agents (seconds)',
                                     'cron_agents.py runs every minute. After this long it starts no new agent and '
                                     'leaves the rest to the next run (the agent already running always finishes).'),
