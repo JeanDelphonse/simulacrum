@@ -574,6 +574,9 @@
 
 /* Agent runs: status, controls and results (gcc_runs.js, _run.html) */
 .gcc-run { display: inline-flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.gcc-run-why { flex-basis: 100%; font-size: .8rem; line-height: 1.4; color: var(--gcc-ink-2); max-width: 46ch; margin-left: auto; text-align: right; }
+.gcc-run-detail { display: block; margin-top: .2rem; font-family: ui-monospace, Consolas, monospace; font-size: .72rem; color: var(--gcc-ink-2); word-break: break-word; }
+td .gcc-run-why { margin-left: 0; text-align: left; }
 .gcc-runst { display: inline-flex; align-items: center; gap: .35rem; font-size: .85rem; font-weight: 600; white-space: nowrap; color: var(--gcc-ink-2); }
 .gcc-runst::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--gcc-rule); flex-shrink: 0; }
 .gcc-runst.complete, .gcc-runst.rejected { color: var(--gcc-ok); } .gcc-runst.complete::before { background: var(--gcc-ok); }

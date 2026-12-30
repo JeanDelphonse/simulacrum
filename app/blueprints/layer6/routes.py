@@ -684,9 +684,19 @@ def cycle_activity(sim_id, cycle_id):
             artifact_action_ids.add(av.action_id)
 
     agents_data = []
+    # Why each failed or stopped run ended (GCC Activity "Did not finish")
+    from app.services import run_failure as _rf
+    from app.models.agent_action import AgentAction
+    _errs = {}
+    _failed_ids = [q.agent_action_id for q in queue_items if q.status == 'failed' and q.agent_action_id]
+    if _failed_ids:
+        _errs = dict(AgentAction.query.with_entities(AgentAction.id, AgentAction.error_message)
+                     .filter(AgentAction.id.in_(_failed_ids)).all())
     for q in queue_items:
         d = q.to_dict()
         d['has_artifact'] = q.agent_action_id in artifact_action_ids
+        if q.status == 'failed':
+            d['fail_reason'] = _rf.reason(_errs.get(q.agent_action_id), started=bool(q.agent_action_id))
         agents_data.append(d)
 
     # Emails sent via direct agent dispatch or executed follow-up steps

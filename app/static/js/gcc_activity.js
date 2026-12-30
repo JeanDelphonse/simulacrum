@@ -68,7 +68,7 @@
       var failed = (d.agents || []).filter(function (a) { return a.status === 'failed'; });
       if (failed.length) {
         h += section('Did not finish', failed.length, '<ul>' + failed.map(function (a) {
-          return '<li>' + esc(words(a.action_type)) + ' — will retry next cycle</li>';
+          return '<li>' + esc(words(a.action_type)) + ' — ' + esc(a.fail_reason || 'It can run again next cycle.') + '</li>';
         }).join('') + '</ul>');
       }
       el.innerHTML = h;

@@ -958,10 +958,13 @@ _QUEUE_RUN = {'dispatched': 'waiting', 'escalated': 'escalated', 'rejected': 're
               'complete': 'complete'}
 
 
-def run_view(key: str, status: str, action_id: str | None, has_doc: bool, name: str, sim_id: str) -> dict:
+def run_view(key: str, status: str, action_id: str | None, has_doc: bool, name: str, sim_id: str,
+             error: str | None = None) -> dict:
     """What one agent run shows: its status in words, the buttons that apply, and its result.
-    The buttons call the existing stop/restart endpoints; Start and Retry are a restart."""
+    The buttons call the existing stop/restart endpoints; Start and Retry are a restart.
+    A failed or stopped run also says why (run_failure); `detail` is the raw error, admins only."""
     from flask import url_for
+    from app.services import run_failure
     controls = []
     if action_id:
         if status == 'in_progress':
@@ -976,6 +979,9 @@ def run_view(key: str, status: str, action_id: str | None, has_doc: bool, name: 
         'group': RUN_GROUPS.get(status, 'finished'), 'active': status in ACTIVE_RUNS,
         'action_id': action_id, 'name': name,
         'controls': [{'act': a, 'label': lbl} for a, lbl in controls],
+        'reason': run_failure.reason(error, started=bool(action_id)) if status in ('failed', 'cancelled') else None,
+        'detail': (run_failure.detail(error) if status in ('failed', 'cancelled') and error
+                   and run_failure.viewer_is_admin() else None),
         'open_url': url_for('artifact_view.page_full_view', sim_id=sim_id, artifact_id=action_id) if done else None,
         'pdf_url': url_for('artifact_view.api_export_pdf', artifact_id=action_id) if done else None,
     }
@@ -996,12 +1002,13 @@ def latest_runs(ctx: _Ctx, action_types=None) -> dict:
     from app.services.agent_registry import resolve_alias
     from app.models.layer6 import Layer6ActionQueue
     newest = {}
-    for aid, at, st, when in AgentAction.query.with_entities(AgentAction.id, AgentAction.action_type,
-                                                             AgentAction.status, AgentAction.created_at).filter_by(
-            simulation_id=ctx.sim.id).order_by(AgentAction.created_at.desc()).all():
+    for aid, at, st, when, err in AgentAction.query.with_entities(
+            AgentAction.id, AgentAction.action_type, AgentAction.status, AgentAction.created_at,
+            AgentAction.error_message).filter_by(simulation_id=ctx.sim.id).order_by(
+            AgentAction.created_at.desc()).all():
         key = resolve_alias(at)
         if key not in newest:
-            newest[key] = (aid, st, when)
+            newest[key] = (aid, st, when, err)
     # Sent to run in the latest cycle but not started yet: waiting its turn, as Activity says.
     if ctx.latest:
         for at, when in Layer6ActionQueue.query.with_entities(Layer6ActionQueue.action_type,
@@ -1012,12 +1019,12 @@ def latest_runs(ctx: _Ctx, action_types=None) -> dict:
             key = resolve_alias(at)
             prev = newest.get(key)
             if not prev or (when and prev[2] and when > prev[2]):
-                newest[key] = (None, 'waiting', when)
+                newest[key] = (None, 'waiting', when, None)
     docs = _with_docs([v[0] for v in newest.values()])
     out = {}
     for at in (action_types if action_types is not None else newest.keys()):
-        aid, st, _ = newest.get(at, (None, 'none', None))
-        out[at] = run_view('t:' + at, st, aid, aid in docs, _name_for(at, ctx.meta), ctx.sim.id)
+        aid, st, _, err = newest.get(at, (None, 'none', None, None))
+        out[at] = run_view('t:' + at, st, aid, aid in docs, _name_for(at, ctx.meta), ctx.sim.id, err)
     return out
 
 
@@ -1035,11 +1042,11 @@ def queue_runs(ctx: _Ctx, queue_rows: list, actions: dict | None = None, docs: s
     for q in rows:
         a = actions.get(q.agent_action_id) if q.agent_action_id else None
         if a:
-            st, aid = a.status, a.id
+            st, aid, err = a.status, a.id, a.error_message
         else:
-            st, aid = _QUEUE_RUN.get(q.status, q.status), None
+            st, aid, err = _QUEUE_RUN.get(q.status, q.status), None, None
         out[q.id] = run_view('q:' + q.id, st, aid, bool(aid and aid in docs), _name_for(q.action_type, ctx.meta),
-                             ctx.sim.id)
+                             ctx.sim.id, err)
     return out
 
 
