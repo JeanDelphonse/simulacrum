@@ -46,13 +46,35 @@ def _check_key(key: str) -> None:
         raise FounderError('Unknown Founder Track switch: %s' % key)
 
 
+def _request_modes():
+    """Per-request {key: mode}: the nav, the dashboard and the gates read the
+    same switch several times per page. Outside a request nothing is cached."""
+    try:
+        from flask import has_request_context, request
+        if not has_request_context():
+            return None
+        cache = getattr(request, '_founder_modes', None)
+        if cache is None:
+            cache = {}
+            setattr(request, '_founder_modes', cache)
+        return cache
+    except Exception:
+        return None
+
+
 def mode(key: str = TRACK) -> str:
     """off | allowlist | on. Fails closed (off) when the flag can't be read."""
     _check_key(key)
+    cache = _request_modes()
+    if cache is not None and key in cache:
+        return cache[key]
     try:
         from app.models.mail_crm import FeatureFlag
         row = FeatureFlag.query.filter_by(feature_key=key).first()
-        return row.mode if row and row.mode in MODES else DEFAULT_MODES[key]
+        value = row.mode if row and row.mode in MODES else DEFAULT_MODES[key]
+        if cache is not None:
+            cache[key] = value
+        return value
     except Exception as exc:
         logger.error('founder gate %s unreadable, treating as off: %s', key, exc)
         return 'off'
@@ -163,6 +185,9 @@ def set_mode(key: str, mode: str = None, admin_id: str = None, *, new_mode: str 
     row.mode, row.updated_by, row.updated_at = new_mode, admin_id, datetime.utcnow()
     AuditLog.log('founder_mode', user_id=admin_id, metadata={'key': key, 'mode': new_mode})
     db.session.commit()
+    cache = _request_modes()
+    if cache is not None:
+        cache.pop(key, None)
 
 
 def set_user_access(user_ids: list, state: str, admin_id: str, key: str = TRACK) -> int:

@@ -216,6 +216,7 @@ def main():
         check('sources: writes your bio', 'Writes your bio' in html)
         check('sources: last-source rule', 'You need at least one career source' in html and 'data-del-source="' not in html)
         check('no Founder card when off', 'dashFounderH' not in html)
+        check('no Own a venture card while /ventures is off', 'dashVentureH' not in html)
         r = client.get('/dashboard?all=1')
         check('?all=1 shows every row', 'data-extra hidden' not in r.get_data(as_text=True))
 
@@ -252,6 +253,11 @@ def main():
         db.session.commit()
         html = client.get('/dashboard').get_data(as_text=True)
         check('founder start', 'Start the Founder Track' in html and 'href="/founder"' in html)
+        check('Own a venture card when /ventures is on', 'dashVentureH' in html and 'href="/ventures"' in html
+              and 'See the ventures' in html)
+        check('Own a venture card sits below the Founder card', html.index('dashFounderH') < html.index('dashVentureH')
+              < html.index('dashSrcH'))
+        check('no price on the Own a venture card', '$' not in html.split('id="dashVentureH"')[1].split('</section>')[0])
         db.session.add(FounderVenture(id=generate_id(), owner_user_id=u.id, name='Buildline Example', stage='seed',
                                       status='active', rung=3))
         db.session.commit()

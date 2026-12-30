@@ -46,6 +46,7 @@ build follows the brief's written spec; the design comparison in the report is a
 | Filter chips | counts from the rows | `aria-pressed` |
 | Show all N | `dash_show_all_after` (sim_page_config) | Falls back to `?all=1` without JS |
 | Founder card | `founder_feature.is_enabled`; ventures not archived | Continue / Start → `founder.intro` |
+| Own a venture card (added at the member's request) | `site_nav.startup_pages_public` (same switch as the nav item) | "See the ventures" → `ventures.index`; no price |
 | Sources card | `_sources_context` (unchanged) + `Resume` | Same endpoints and JS as `/resumes` |
 
 ## 3. Files
@@ -70,6 +71,7 @@ Changed
 - `app/services/bio_readiness.py` — readiness settings read once per request (`g` cache, cleared on
   admin save). `readiness()` and `source_verdicts()` each re-read five settings, per resume; this is
   what keeps the page under today's query count.
+- `app/services/founder_feature.py` — `mode()` read once per request (cleared by `set_mode`).
 - `app/static/css/system.css` — style for the current nav item; cache-buster bumped in `base.html`.
 
 Deleted (only what nothing else uses — checked with grep over templates, JS and CSS)

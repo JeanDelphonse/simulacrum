@@ -34,6 +34,11 @@ and endpoints. Member-visible parts:
 - **Founder Track card** (same gate):
   - With no venture: the headline and line from `/founder`, and "Start the Founder Track".
   - With a venture: name · stage · "Evidence ladder: rung N of 5" and Continue.
+- **Own a venture card** (added at your request), under the Founder card:
+  - Eyebrow, headline "Take over a venture. Run it as yours.", the `/ventures` lede, and "See the
+    ventures" linking to `/ventures`.
+  - Shown under the same switch as the nav item (`startup_pages_public`). No price; `/ventures`
+    states it.
 - **Your career source:**
   - "+ Add" opens the existing uploader.
   - The bio source is listed first, with a PDF/DOCX/IN tile, a name that breaks after `_`, and
@@ -51,14 +56,14 @@ and endpoints. Member-visible parts:
 **Admin settings.**
 - Simulation page settings: `dash_show_all_after` (default 5) and `dash_pickup_rule`
   (`latest_cycle` | `latest_created`).
-- Legal text: 26 `dash_*` strings.
+- Legal text: 30 `dash_*` strings.
 
 ## Files
 
 - **Added:**
   - `app/services/dashboard_page.py`;
   - `app/templates/dashboard/_pickup.html`, `_sim_row.html`, `_founder_card.html`,
-    `_sources_card.html`, `_notices.html`;
+    `_venture_card.html`, `_sources_card.html`, `_notices.html`;
   - `app/static/css/dashboard.css`, `app/static/js/dashboard.js`;
   - `app/templates/resumes/_source_list_js.html`;
   - `test_dashboard_v2.py`.
@@ -67,6 +72,8 @@ and endpoints. Member-visible parts:
 - **Changed:**
   - `sim_page_config.py`, `legal_text.py`;
   - `bio_readiness.py`: settings are read once per request;
+  - `founder_feature.py`: the Founder Track switch is read once per request (cleared by `set_mode`).
+    The nav, the gates and the dashboard each read it several times per page.
   - `site_nav.py`, `_site_nav.html`, `system.css`, `base.html` (cache-buster);
   - `resumes/_source_list.html`: now includes the shared script.
 - **Deleted from `main.css`** (grep found no other users):
@@ -80,10 +87,10 @@ and endpoints. Member-visible parts:
 
 | Check | Result |
 |---|---|
-| `test_dashboard_v2.py` | **87 passed, 0 failed**. Covers: pick-up (latest cycle, no cycles, tie, nothing complete → hidden, rule setting); pick-up line (first today, yesterday, drafts, decisions, ready); name trimming; monogram + stable colour; layer segments; Open/Start/pending; chip counts; Show all + setting; Founder start/continue/archived; sources one/several; bio link; nav `aria-current`; Use for my bio; last source refused (409); links |
+| `test_dashboard_v2.py` | **91 passed, 0 failed**. Covers: pick-up (latest cycle, no cycles, tie, nothing complete → hidden, rule setting); pick-up line (first today, yesterday, drafts, decisions, ready); name trimming; monogram + stable colour; layer segments; Open/Start/pending; chip counts; Show all + setting; Founder start/continue/archived; Own a venture card on/off, its position and no price; sources one/several; bio link; nav `aria-current`; Use for my bio; last source refused (409); links |
 | Existing tests run | 30 suites pass, including bio_readiness 111, compliance 162, gcc_v2 258, simulation_page 172, site_nav 60, founder_* (all), sdva 188, transition 65, contact_masking 91 |
 | Failing before and after | `test_site_nav_browser` (4: "Own a venture" item; same failures on master), `test_favicon`, `test_footer`, `test_founder_foundation`, `test_admin_subnav`. All were already failing before this branch |
-| Query count (4 seeded accounts, warm) | old page **67 / 54 / 54 / 55** → new **57 / 53 / 53 / 55** (current / newbie / pending / drafts). None higher |
+| Query count (4 seeded accounts, warm) | old page **67 / 54 / 54 / 55** → new **52 / 48 / 48 / 50** (current / newbie / pending / drafts). None higher |
 | axe-core (WCAG 2.0/2.1 A+AA), 1440 + 390, 4 accounts | **0 violations** except the logo "SI" contrast you accepted |
 | Lighthouse | **Not run.** It needs a URL served by a running app, and the no-local-server rule rules that out. axe-core is the engine behind Lighthouse's accessibility audit, and it reports no violations; run Lighthouse on the deployed page after deploy |
 | Keyboard only (1440, current account) | The tab order follows reading order: check-in → bio page → New → pick-up buttons → chips → rows → Show all → Founder → + Add → sources. Focus is visible on every stop. Space/Enter toggle chips; Pending with none shows "No simulations here." Enter on Show all reveals the rest and moves focus to the first revealed row. + Add opens the uploader and focuses the file input. **No stop under 44px** (the moved check-in form was raised to 44px) |

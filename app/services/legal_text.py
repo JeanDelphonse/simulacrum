@@ -424,6 +424,12 @@ DEFAULTS = {
                           'The evaluation preview is free. Start with whatever you have: a deck, a plan, or just a spoken pitch.'),
     'dash_founder_start': ('Dashboard Founder card: start button', 'Start the Founder Track'),
     'dash_founder_continue': ('Dashboard Founder card: continue button', 'Continue'),
+    'dash_venture_eyebrow': ('Dashboard "Own a venture" card: small heading', 'Own a venture'),
+    'dash_venture_headline': ('Dashboard "Own a venture" card: headline', 'Take over a venture. Run it as yours.'),
+    'dash_venture_line': ('Dashboard "Own a venture" card: line under the headline',
+                          "SimiSI's venture agent finds a problem and writes the starting plan. You bring the "
+                          'industry knowledge and find the first customer.'),
+    'dash_venture_button': ('Dashboard "Own a venture" card: button', 'See the ventures'),
     'dash_sources_title': ('Dashboard: career source card heading', 'Your career source'),
     'dash_sources_writes': ('Dashboard: label on the source the bio is written from', 'Writes your bio'),
     'dash_sources_note': ('Dashboard: how the bio source is chosen',

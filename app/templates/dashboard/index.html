@@ -52,8 +52,9 @@
       {% endif %}
     </section>
 
-    <aside class="dash-side" aria-label="Founder Track and career source">
+    <aside class="dash-side" aria-label="Founder Track, ventures and career source">
       {% if dash.founder %}{% include 'dashboard/_founder_card.html' %}{% endif %}
+      {% if dash.venture %}{% include 'dashboard/_venture_card.html' %}{% endif %}
       {% include 'dashboard/_sources_card.html' %}
       {% if partner %}
       <section class="dash-card dash-small" aria-labelledby="dashPartnerH">

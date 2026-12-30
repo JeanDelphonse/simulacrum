@@ -1,0 +1,8 @@
+{#- "Own a venture" card (dashboard_page.build_venture_card); same switch as the nav item. -#}
+{% set X = dash.venture %}
+<section class="dash-card dash-venture" aria-labelledby="dashVentureH">
+  <p class="dash-eyebrow">{{ X.eyebrow }}</p>
+  <h2 id="dashVentureH">{{ X.headline }}</h2>
+  <p class="dash-sub">{{ X.line }}</p>
+  <a class="btn btn-ghost" href="{{ X.href }}">{{ X.button }}</a>
+</section>

@@ -23,6 +23,7 @@ TEXT_KEYS = (
     'dash_pickup_needs_one', 'dash_pickup_needs_many', 'dash_pickup_ready', 'dash_pickup_gcc',
     'dash_pickup_view', 'dash_sims_title', 'dash_sims_empty', 'dash_founder_eyebrow',
     'dash_founder_headline', 'dash_founder_line', 'dash_founder_start', 'dash_founder_continue',
+    'dash_venture_eyebrow', 'dash_venture_headline', 'dash_venture_line', 'dash_venture_button',
     'dash_sources_title', 'dash_sources_writes', 'dash_sources_note', 'dash_sources_empty',
 )
 
@@ -267,6 +268,22 @@ def build_founder(user, enabled: bool, ventures: list, text: dict) -> dict | Non
     return card
 
 
+def build_venture_card(text: dict) -> dict | None:
+    """"Own a venture" (/ventures): shown under the same switch as the nav item
+    (site_nav.startup_pages_public). No price on the card; /ventures states it."""
+    try:
+        from flask import url_for
+        from app.services.site_nav import startup_pages_public
+        if not startup_pages_public():
+            return None
+        return {'href': url_for('ventures.index'), 'eyebrow': text['dash_venture_eyebrow'],
+                'headline': text['dash_venture_headline'], 'line': text['dash_venture_line'],
+                'button': text['dash_venture_button']}
+    except Exception:
+        logger.warning('dashboard: venture card failed', exc_info=True)
+        return None
+
+
 def build_bio_link(user_id: str, text: dict) -> dict | None:
     """Link to the member's bio page at /u/<username>. The owner can preview it
     before it is published, so the link shows whenever a username exists."""
@@ -354,5 +371,6 @@ def build_dashboard(user, simulations: list, resumes: list, bio_src: dict, found
                  'total': len(rows), 'complete': n_complete, 'pending': len(rows) - n_complete,
                  'cap': cap, 'hidden': sum(1 for r in rows if r['extra'])},
         'founder': build_founder(user, founder_enabled, ventures or [], text),
+        'venture': build_venture_card(text),
         'sources': build_sources(resumes, bio_src, text),
     }
