@@ -56,7 +56,7 @@ window.GCC_AGENTS = {
 window.GCC_CODE_LABELS = {{ code_labels | tojson }};
 window.GCC_HOW = {
   d3: {{ url_for('static', filename='js/d3.min.js') | tojson }},
-  scripts: [{{ (url_for('static', filename='js/agent_network.js') ~ '?v=20261229a') | tojson }},
+  scripts: [{{ (url_for('static', filename='js/agent_network.js') ~ '?v=20261230a') | tojson }},
             {{ (url_for('static', filename='js/swimlane.js') ~ '?v=20261229a') | tojson }}]
 };
 </script>

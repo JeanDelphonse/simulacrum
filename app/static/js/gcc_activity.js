@@ -228,27 +228,30 @@
     saveEditor(form.closest('.gcc-up'), form);
   });
 
-  /* ── The run-order DAG, mounted on request ───────────────────────────── */
-  var diagramReady = null;
+  /* ── "Show the run order": the agent network, mounted on request ──────
+     One graph (agent_network.js, the same one Agents -> How shows), moved into the cycle
+     that asks for it and opened on that cycle's network. D3 and the scripts load once. */
+  var graphReady = null, graphStarted = false;
   function loadScript(src) {
     return new Promise(function (res, rej) {
       var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej;
       document.head.appendChild(s);
     });
   }
-  function diagram() {
-    if (!diagramReady) {
-      diagramReady = (window.d3 ? Promise.resolve() : loadScript(A.d3).catch(function () { /* list fallback */ }))
-        .then(function () { return window.OrchDiagram ? null : loadScript(A.diagram); });
+  function graphScripts() {
+    if (!graphReady) {
+      var chain = window.d3 ? Promise.resolve() : loadScript(A.d3);
+      (A.graph || []).forEach(function (src) { chain = chain.then(function () { return loadScript(src); }); });
+      graphReady = chain.catch(function (e) { graphReady = null; throw e; });
     }
-    return diagramReady;
+    return graphReady;
   }
   var dagOpenFor = null;
   function closeDag() {
     if (!dagOpenFor) return;
     var b = document.querySelector('[data-dag="' + dagOpenFor + '"]');
     if (b) { b.setAttribute('aria-expanded', 'false'); b.textContent = 'Show the run order'; }
-    document.getElementById('orchPark').appendChild(document.getElementById('panel-schedule'));
+    document.getElementById('orchPark').appendChild(document.getElementById('runGraph'));
     dagOpenFor = null;
   }
   function toggleDag(btn) {
@@ -256,13 +259,21 @@
     if (dagOpenFor === cid) { closeDag(); return; }
     closeDag();
     var mount = document.getElementById('dag-' + cid);
-    var panel = document.getElementById('panel-schedule');
-    mount.appendChild(panel);
+    var old = mount.querySelector('.gcc-err');
+    if (old) old.remove();
+    mount.appendChild(document.getElementById('runGraph'));
     dagOpenFor = cid;
     btn.setAttribute('aria-expanded', 'true');
     btn.textContent = 'Hide the run order';
-    diagram().then(function () { return window.OrchDiagram.load(cid); }).catch(function (e) {
-      mount.insertAdjacentHTML('beforeend', '<p class="gcc-small gcc-muted">Could not draw the run order: ' + esc(e.message || '') + '</p>');
+    graphScripts().then(function () {
+      if (!graphStarted) {
+        graphStarted = true;
+        window.initAgentNetwork(window.GCC.simId, U.API + '/layer6', { cycleId: cid, view: 'network' });
+      } else {
+        window.agentNetworkShow(cid, 'network');
+      }
+    }).catch(function () {
+      mount.insertAdjacentHTML('beforeend', '<p class="gcc-err">The agent network could not load. Please try again.</p>');
     });
   }
 

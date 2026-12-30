@@ -38,21 +38,11 @@
 </div>
 {% endif %}
 
-{# The run-order DAG: one instance, moved into the cycle that asks for it (orchestrator_diagram.js). #}
+{# "Show the run order": the agent network (agent_network.js), one instance moved into the
+   cycle that asks for it and opened on that cycle. Loaded only when first opened. #}
 <div class="orch-park" id="orchPark" aria-hidden="true">
-  <div class="orch-panel" id="panel-schedule">
-    <div class="dag-controls" role="group" aria-label="Show layers">
-      <button type="button" class="layer-btn layer-btn-active" data-layer="all" id="dagFilterAll">All layers</button>
-      {% for n in range(1, 6) %}<button type="button" class="layer-btn" data-layer="{{ n }}" id="dagFilterL{{ n }}">Layer {{ n }}</button>{% endfor %}
-      <button type="button" class="dag-reset-btn" id="dagResetView">Reset view</button>
-    </div>
-    <div id="dagContainer">
-      <svg id="dagSvg" role="img" aria-label="Run order of this cycle's actions, by layer"></svg>
-      <div id="dagFallback"></div>
-    </div>
-    <div id="dagTooltip"></div>
-    <div class="escalation-label" id="escalation-list-label" style="display:none">Waiting for your decision</div>
-    <div id="escalation-list"></div>
+  <div class="gcc-graph gcc-run-graph" id="runGraph">
+    {% with all_cycles=[] %}{% include "simulations/_agent_network.html" %}{% endwith %}
   </div>
 </div>
 {% endblock %}
@@ -63,10 +53,11 @@ window.GCC_ACTIVITY = {
   openCycle: {{ vm.open_cycle | tojson }},
   cyclesUrl: {{ url_for('pages.gcc_cycles_fragment', sim_id=sim.id) | tojson }},
   d3: {{ url_for('static', filename='js/d3.min.js') | tojson }},
-  diagram: {{ (url_for('static', filename='js/orchestrator_diagram.js') ~ '?v=20261229a') | tojson }},
+  graph: [{{ (url_for('static', filename='js/agent_network.js') ~ '?v=20261230a') | tojson }},
+          {{ (url_for('static', filename='js/swimlane.js') ~ '?v=20261229a') | tojson }}],
   runVideos: {{ 'true' if run_videos_on else 'false' }}
 };
 </script>
 {% if run_videos_on %}<link rel="stylesheet" href="{{ url_for('static', filename='css/run_storyboard.css') }}?v=20261229"><script src="{{ url_for('static', filename='js/run_storyboard.js') }}?v=20261229"></script>{% endif %}
-<script src="{{ url_for('static', filename='js/gcc_activity.js') }}?v=20261230a"></script>
+<script src="{{ url_for('static', filename='js/gcc_activity.js') }}?v=20261230b"></script>
 {% endblock %}

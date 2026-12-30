@@ -411,8 +411,8 @@ def main():
               'Next cycle: exploring' in visible(html) and 'id="phaseToggle" data-phase="explore"' in html
               and 'Switch to focusing now' in html)
         check('Activity: four plain steps', all(w in html for w in ('1 Gather', '2 Rank', '3 Run', '4 Report')))
-        check('Activity: "Show the run order" mounts the DAG', 'data-dag="%s"' % last.id in html
-              and 'id="dagSvg"' in html)
+        check('Activity: "Show the run order" mounts the agent network', 'data-dag="%s"' % last.id in html
+              and 'id="runGraph"' in html and 'id="anv-canvas"' in html and 'id="dagSvg"' not in html)
         check('Activity: produced links Open + PDF', '/artifacts/' in html and 'PDF' in html)
         check('Activity: Watch replay links to the Map replay',
               'view=map&amp;replay=%s' % last.id in html or 'replay=%s&amp;view=map' % last.id in html

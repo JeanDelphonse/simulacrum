@@ -63,8 +63,17 @@
         if (el) el.style.display = 'none';
       });
     }
-    loadNetwork(null);
-    _switchView('swimlane');
+    // opts.cycleId / opts.view: open on one cycle's agent network (GCC Activity "Show the run order")
+    loadNetwork(opts.cycleId || null);
+    _activeView = null;            // apply the view even when it matches the default, so the
+    _switchView(opts.view || 'swimlane');   // buttons match it (the markup marks "Layer actions")
+  };
+
+  // Show another cycle in an already-initialised graph (GCC Activity, a different cycle's button).
+  window.agentNetworkShow = function (cycleId, view) {
+    _updateCycleSelectorValue(cycleId || '');
+    loadNetwork(cycleId || null);
+    if (view) _switchView(view);
   };
 
   window.closeAgentNetwork = function () {
@@ -106,6 +115,7 @@
     try {
       _networkData = await api(url);
       _currentCycleId = (_networkData.cycle || {}).id || null;
+      if (cycleId) _updateCycleSelectorValue(cycleId);
       _renderDiagram(_networkData.nodes, _networkData.edges);
       const _cyc = _networkData.cycle || {};
       _updatePhaseBadge(_cyc.phase, _cyc.transition_countdown);
@@ -904,6 +914,7 @@
         cycles.map(c =>
           `<option value="${esc(c.id)}">Cycle ${esc(String(c.cycle_number))} — ${esc((c.cycle_started_at||'').slice(0,10))} — ${esc(c.phase)}</option>`
         ).join('');
+      sel.value = _currentCycleId || '';     // the cycle already shown (opts.cycleId)
       sel.addEventListener('change', () => {
         if (sel.value) loadNetwork(sel.value);
         else loadNetwork(null);
