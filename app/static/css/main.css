@@ -722,53 +722,6 @@ img {
   margin-bottom: 2.75rem;
 }
 
-/* ── Simulation Grid (Dashboard) ──────────────────────────── */
-.sim-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 1.25rem;
-}
-
-.sim-card {
-  background: #fff;
-  border: 1px solid rgba(0, 0, 0, 0.07);
-  border-radius: 12px;
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.sim-card:hover {
-  border-color: rgba(0, 0, 0, 0.15);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.07);
-}
-
-.sim-card.status-complete {
-  border-left: 3px solid #22c55e;
-}
-
-.sim-card.status-processing,
-.sim-card.status-streaming {
-  border-left: 3px solid var(--gold);
-}
-
-.sim-card.status-pending {
-  border-left: 3px solid #9CA3AF;
-}
-
-.sim-card.status-failed {
-  border-left: 3px solid #dc2626;
-}
-
-.sim-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
 .sim-name {
   font-size: 1rem;
   font-weight: 700;
@@ -781,16 +734,6 @@ img {
   font-size: 0.82rem;
   color: var(--muted);
   font-family: 'Archivo', sans-serif;
-}
-
-.sim-meta {
-  font-size: 0.78rem;
-  color: var(--mute);
-  font-family: 'Archivo', sans-serif;
-}
-
-.sim-actions {
-  margin-top: 0.5rem;
 }
 
 /* ── Status Badges ────────────────────────────────────────── */
@@ -1520,28 +1463,6 @@ img {
 .stripe-field-input { color: var(--dark); font-size: 0.95rem; font-family: 'Archivo', sans-serif; outline: none; width: 100%; box-sizing: border-box; background: transparent; border: none; }
 .stripe-field-input::placeholder { color: var(--mute); }
 
-/* ── Collab Invites ───────────────────────────────────────── */
-.collab-invites {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.invite-card {
-  background: rgba(15, 123, 114, 0.05);
-  border: 1px solid rgba(15, 123, 114, 0.2);
-  border-radius: 10px;
-  padding: 1rem 1.25rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  font-size: 0.88rem;
-  color: var(--navy);
-  flex-wrap: wrap;
-  font-family: 'Archivo', sans-serif;
-}
-
 /* ── Empty State ──────────────────────────────────────────── */
 .empty-state {
   background: #fff;
@@ -1753,10 +1674,6 @@ img {
   .sim-detail-header {
     flex-direction: column;
     align-items: flex-start;
-  }
-
-  .sim-grid {
-    grid-template-columns: 1fr;
   }
 
   .zones-grid {
@@ -2085,14 +2002,6 @@ img {
   font-family: 'Archivo', sans-serif;
 }
 
-/* ── Dashboard sim notices ────────────────────────────────── */
-.sim-notice {
-  font-size: 0.75rem;
-  color: var(--muted);
-  font-family: 'Archivo', sans-serif;
-}
-.sim-notice-error { color: #b91c1c; }
-
 /* ── Admin subnav ─────────────────────────────────────────── */
 .admin-subnav {
   display: flex;
@@ -2255,17 +2164,3 @@ img {
   font-family: 'Archivo', sans-serif;
 }
 
-/* ── Partner shortcut card ────────────────────────────────── */
-.partner-shortcut-card {
-  background: #fff;
-  border: 1px solid rgba(0,0,0,0.07);
-  border-radius: 12px;
-  padding: 1rem 1.25rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.partner-shortcut-info { display: flex; flex-direction: column; gap: 0.25rem; }
-.partner-shortcut-label { font-size: 0.82rem; font-weight: 700; color: var(--teal); text-transform: uppercase; letter-spacing: 0.04em; font-family: 'Archivo', sans-serif; }
-.partner-shortcut-stats { font-size: 0.82rem; color: var(--muted); display: flex; gap: 0.5rem; align-items: center; font-family: 'Archivo', sans-serif; }

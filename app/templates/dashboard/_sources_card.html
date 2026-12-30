@@ -1,0 +1,56 @@
+{#- "Your career source" (dashboard_page.build_sources). Same endpoints and
+    script as /resumes (resumes/_source_list_js.html); "+ Add" opens the
+    existing uploader (resumes/_uploader.html). -#}
+{% set C = dash.sources %}
+<section class="dash-card dash-sources" aria-labelledby="dashSrcH">
+  <div class="dash-card-head">
+    <h2 id="dashSrcH">{{ C.title }}</h2>
+    <button type="button" class="btn btn-ghost" id="srcAddBtn" aria-expanded="{{ 'false' if C.count else 'true' }}" aria-controls="srcAdd">+ Add</button>
+  </div>
+  <div id="srcAdd" class="dash-src-add" {{ 'hidden' if C.count }}>
+    {% include 'resumes/_uploader.html' %}
+  </div>
+
+  {% if C.count %}
+  <ul class="dash-src-list">
+    {% for r in C.rows %}
+    <li class="dash-src{{ ' is-bio' if r.used }}" data-source="{{ r.id }}">
+      <span class="dash-tile dash-tile--{{ 'in' if r.linkedin else 'file' }}" aria-hidden="true">{{ r.tile }}</span>
+      <div class="dash-src-body">
+        <span class="dash-src-name">{% for p in r.parts %}{{ p }}{% if not loop.last %}<wbr>{% endif %}{% endfor %}</span>
+        <span class="dash-src-meta">{{ r.verb }} {{ r.date }}{% if r.used %} · <b class="dash-writes">{{ C.writes }}</b>{% endif %}</span>
+        <span class="dash-src-acts">
+          {% if not r.used %}
+            {% if r.ok %}<button type="button" class="dash-linkbtn" data-bio-src="{{ r.id }}">Use for my bio</button>
+            {% else %}<span class="dash-thin" title="A bio needs dated roles with employers">Not enough detail for a bio</span>{% endif %}
+          {% endif %}
+          <a class="dash-linkbtn" href="{{ r.href }}" aria-label="Open {{ r.label }}">Open</a>
+          {% if C.count > 1 %}
+          <button type="button" class="dash-linkbtn dash-linkbtn--danger" data-del-source="{{ r.id }}" data-label="{{ r.label }}"
+                  data-bio="{{ '1' if r.used else '' }}" aria-label="Delete {{ r.label }}">Delete</button>
+          {% endif %}
+        </span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="dash-src-note" role="status">
+    {% if C.bio and C.chosen %}
+      Your bio is written from <b>{{ C.bio.label }}</b>. You chose it.
+      <button type="button" class="dash-linkbtn" data-bio-src="">Go back to automatic</button>
+    {% elif C.bio %}
+      {{ C.note }}
+    {% elif C.kind == 'manual' %}
+      Your bio is written from the career history you entered in Settings, because none of these sources has enough career detail yet.
+    {% else %}
+      None of these sources has enough career detail for a bio yet (dated roles with employers).
+    {% endif %}
+    {% if C.warn %}<span class="dash-warn">{{ C.warn }}</span>{% endif %}
+  </div>
+  {% if C.count == 1 %}<p class="dash-thin">You need at least one career source. To remove this one, upload or import another first.</p>{% endif %}
+  {% else %}
+  <p class="dash-sub">{{ C.empty }}</p>
+  {% endif %}
+  <p class="form-error hidden" id="srcMsg" role="status"></p>
+</section>
+{% include 'resumes/_source_list_js.html' %}

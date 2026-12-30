@@ -1,0 +1,11 @@
+{#- "Pick up where you left off" (dash.pickup, dashboard_page.build_pickup). -#}
+{% set P = dash.pickup %}
+<section class="dash-pickup" aria-labelledby="dashPickH">
+  <p class="dash-eyebrow">{{ P.eyebrow }}</p>
+  <h2 id="dashPickH">{{ P.name }}</h2>
+  <p class="dash-pickup-line">{{ P.line }}</p>
+  <div class="dash-pickup-acts">
+    <a class="btn btn-gold" href="{{ P.gcc_href }}">{{ P.gcc_label }}</a>
+    <a class="btn dash-btn-onnavy" href="{{ P.view_href }}">{{ P.view_label }}</a>
+  </div>
+</section>

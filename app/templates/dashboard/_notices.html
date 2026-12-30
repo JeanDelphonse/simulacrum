@@ -1,0 +1,178 @@
+{#- Notices above the dashboard columns: outcome check-in, expert meetings,
+    transition and sponsor banners, concierge, founder and collaboration invites.
+    Moved from the old dashboard (DASHBOARD_V2_PLAN.md section 1). -#}
+{# Outcome check-in at day 30/90/180 (COMPLIANCE_PLAN A6). Internal only: the
+   answers are never shown publicly until counsel approves how. #}
+{% if outcome_due %}
+<form class="oc-card" id="outcomeCard" data-sim="{{ outcome_due.simulation_id }}" data-day="{{ outcome_due.day }}">
+  <div class="oc-head">
+    <div><b>How is it going, {{ outcome_due.day }} days in?</b>
+      <span>A few questions about {{ outcome_due.simulation_name }}. Your answers are private: they help us
+        measure how SimiSI works for people and are never shown on your page or used in marketing.</span></div>
+    <button type="button" class="oc-x" data-act="later" aria-label="Ask me later">Later</button>
+  </div>
+  <div class="oc-row">
+    <label>Income from what you built since your simulation
+      <select name="income_gained_range">
+        <option value="">Choose…</option>
+        {% for k, v in [('0','Nothing yet'),('under_1k','Under $1,000'),('1k_5k','$1,000–$5,000'),('5k_20k','$5,000–$20,000'),('20k_plus','Over $20,000'),('prefer_not',"I'd rather not say")] %}
+        <option value="{{ k }}">{{ v }}</option>{% endfor %}
+      </select></label>
+    <label class="oc-yn">First paying client? <select name="first_client"><option value="">–</option><option value="1">Yes</option><option value="0">Not yet</option></select></label>
+    <label class="oc-yn">Landed a job? <select name="job_landed"><option value="">–</option><option value="1">Yes</option><option value="0">No</option></select></label>
+  </div>
+  <label class="oc-notes">Anything else? <span>(optional)</span><textarea name="notes" maxlength="1000" rows="2"></textarea></label>
+  <div class="oc-acts">
+    <button type="submit" class="btn btn-sm btn-primary">Send</button>
+    <button type="button" class="btn btn-sm" data-act="dismiss">Don't ask again</button>
+    <span class="oc-msg" role="status"></span>
+  </div>
+</form>
+<style>
+  .oc-card { background: #fff; border: 1px solid var(--rule); border-radius: 12px; padding: 1rem 1.1rem; margin-bottom: 1.25rem; }
+  .oc-head { display: flex; gap: 1rem; align-items: flex-start; }
+  .oc-head > div { flex: 1; } .oc-head b { display: block; } .oc-head span { font-size: 14px; color: var(--ink-2); }
+  .oc-x { background: none; border: 0; color: var(--ink-2); cursor: pointer; font: inherit; font-size: 14px; text-decoration: underline; min-height: 44px; min-width: 44px; }
+  .oc-row { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; margin-top: .85rem; }
+  .oc-row label, .oc-notes { display: flex; flex-direction: column; gap: .25rem; font-size: 14px; font-weight: 600; color: var(--ink); }
+  .oc-notes { margin-top: .75rem; } .oc-notes span { font-weight: 400; color: var(--mute); }
+  .oc-row select, .oc-notes textarea { font: inherit; font-weight: 400; padding: .4rem .5rem; border: 1px solid var(--rule); border-radius: 8px; }
+  .oc-row select { min-height: 44px; }
+  .oc-acts { display: flex; gap: .5rem; align-items: center; margin-top: .85rem; flex-wrap: wrap; }
+  .oc-msg { font-size: 14px; color: var(--mute); }
+</style>
+<script>
+(function () {
+  var f = document.getElementById('outcomeCard'); if (!f) return;
+  var key = 'oc-later-' + f.dataset.sim + '-' + f.dataset.day;
+  if (sessionStorage.getItem(key)) { f.remove(); return; }
+  var send = function (body) {
+    body.simulation_id = f.dataset.sim; body.day = +f.dataset.day;
+    return fetch(ROOT + '/api/outcome-checkins', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+      .then(function (r) { if (!r.ok) throw r; f.innerHTML = '<p style="margin:0;font-size:15px">Thank you. That helps.</p>'; })
+      .catch(function () { f.querySelector('.oc-msg').textContent = 'Could not save. Try again later.'; });
+  };
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = function (n) { return f.elements[n].value; };
+    send({income_gained_range: v('income_gained_range'), first_client: v('first_client') === '' ? null : v('first_client') === '1',
+          job_landed: v('job_landed') === '' ? null : v('job_landed') === '1', notes: v('notes')});
+  });
+  f.querySelector('[data-act="dismiss"]').addEventListener('click', function () { send({dismiss: true}); });
+  f.querySelector('[data-act="later"]').addEventListener('click', function () { sessionStorage.setItem(key, '1'); f.remove(); });
+})();
+</script>
+{% endif %}
+{# PRD-SIM-SME-003: meeting requests from the member's Simi Expert, waiting on an answer. #}
+{% if sme_meetings %}
+<div class="mtg-card" id="sme-meetings" style="scroll-margin-top:80px">
+  <style>
+    .mtg-card { border:1px solid var(--mint); background:var(--mint-bg); border-radius:12px; padding:1rem 1.15rem; margin-bottom:1.25rem; }
+    .mtg-card h2 { font-size:1rem; margin:0 0 .2rem; color:var(--ink); }
+    .mtg-item { background:#fff; border:1px solid var(--mint); border-radius:10px; padding:.85rem 1rem; margin-top:.75rem; }
+    .mtg-item b { color:var(--ink); } .mtg-item .mtg-msg { white-space:pre-line; font-size:.88rem; color:var(--ink-2); margin:.35rem 0 .6rem; }
+    .mtg-row { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+    .mtg-row input { border:1px solid var(--rule); border-radius:6px; padding:.4rem .5rem; font:inherit; font-size:.85rem; }
+    .mtg-note { font-size:.8rem; color:var(--ink-2); margin-top:.4rem; }
+  </style>
+  <h2>Your Simi Expert would like to meet</h2>
+  <div class="mtg-note" style="margin:0">A short 15–20 minute call about your simulation. Book a time, then confirm it here so your expert knows.</div>
+  {% for m in sme_meetings %}
+  <div class="mtg-item" data-id="{{ m.id }}">
+    <div><b>{{ m.subject }}</b> <span class="mtg-note">from {{ m.sme_name or 'your Simi Expert' }}</span></div>
+    <div class="mtg-msg">{{ m.message_text }}</div>
+    <div class="mtg-row">
+      {% if m.scheduling_url %}<a class="btn btn-secondary btn-sm" href="{{ m.scheduling_url }}" target="_blank" rel="noopener">Book a time ↗</a>{% endif %}
+      <label class="mtg-note" style="margin:0">Meeting time <input type="datetime-local" class="mtg-time" aria-label="Meeting time"></label>
+      <button type="button" class="btn btn-primary btn-sm" data-act="confirm">Confirm</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-act="decline">Decline</button>
+    </div>
+    <div class="mtg-note mtg-msgline" role="status"></div>
+  </div>
+  {% endfor %}
+  <script>
+  (function () {
+    document.querySelectorAll('#sme-meetings .mtg-item').forEach(function (it) {
+      var id = it.dataset.id, line = it.querySelector('.mtg-msgline');
+      function post(path, body) {
+        return fetch(ROOT + '/api/sme-advisor/meeting-requests/' + id + path, {method: 'POST', credentials: 'same-origin',
+          headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return {ok: r.ok, d: d}; }); });
+      }
+      function done(msg) { it.querySelector('.mtg-row').remove(); line.style.color = 'var(--ok-text)'; line.textContent = msg; }
+      function fail(msg) { line.style.color = 'var(--danger-text)'; line.textContent = msg || 'Something went wrong. Please try again.'; }
+      it.querySelector('[data-act="confirm"]').addEventListener('click', function () {
+        var v = it.querySelector('.mtg-time').value;
+        if (!v) { fail('Choose the meeting time you booked.'); return; }
+        var when = new Date(v);
+        if (isNaN(when)) { fail('Choose a valid date and time.'); return; }
+        post('/schedule', {scheduled_time: when.toISOString()}).then(function (x) {
+          x.ok ? done('Confirmed for ' + when.toLocaleString() + '. Your expert has been told.') : fail(x.d.error);
+        }).catch(function () { fail(); });
+      });
+      it.querySelector('[data-act="decline"]').addEventListener('click', function () {
+        var reason = prompt('Decline this meeting? You can add a short reason for your expert (optional):');
+        if (reason === null) return;
+        post('/decline', {notes: reason.trim()}).then(function (x) {
+          x.ok ? done('Declined. Your expert has been told.') : fail(x.d.error);
+        }).catch(function () { fail(); });
+      });
+    });
+  })();
+  </script>
+</div>
+{% endif %}
+{# The SME Console (goal setting with Simi) now opens from each simulation:
+   /simulations/<id> and its Growth Command Center Journey tab. #}
+{# PRD-SIM-TRANS-001: transition package (employer-paid) #}
+{% if transition_banner %}
+<div class="dash-banner dash-banner--teal">
+  <div class="dash-banner-text">
+    {% if transition_banner.kind == 'live' %}
+    <div class="dash-banner-title">Your {{ transition_banner.tier }} transition package is active until {{ transition_banner.expires }}.</div>
+    <div class="dash-banner-sub">Simulations, coaching and outcomes are on your package page. Your employer sees only aggregate numbers.</div>
+    {% else %}
+    <div class="dash-banner-title">You have a transition package waiting to be activated.</div>
+    {% endif %}
+  </div>
+  {% if transition_banner.kind == 'live' %}
+  <a href="{{ url_for('transition.employee_page') }}" class="btn btn-secondary btn-sm">My package →</a>
+  {% else %}
+  <a href="{{ url_for('transition.join_page', token=transition_banner.token) }}" class="btn btn-primary btn-sm">Activate →</a>
+  {% endif %}
+</div>
+{% endif %}
+{# SIM-PRD-ORG-001: sponsoring-org banner + transparency on what the org sees #}
+{% if org_banner %}
+<div class="org-banner dash-banner">
+  {% if org_banner.logo_url %}<img src="{{ org_banner.logo_url }}" alt="{{ org_banner.name }}" class="dash-banner-logo">{% endif %}
+  <div class="dash-banner-text">
+    <div class="dash-banner-title">{{ org_banner.name }} sponsors your SimiSI access.</div>
+    <div class="dash-banner-sub">They can see that you activated — not what you build. Your account, bio page, and work are yours.</div>
+  </div>
+  {% if org_banner.is_admin %}
+  <a href="/corporate/{{ org_banner.org_id }}" class="btn btn-secondary btn-sm">Org dashboard →</a>
+  {% endif %}
+</div>
+<label class="dash-cobrand">
+  <input type="checkbox" id="hideCobrand" {% if org_banner.hide_cobrand %}checked{% endif %}
+         onchange="fetch('/api/corporate/cobrand',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hide:this.checked})})">
+  Hide the sponsor badge on my public bio page
+</label>
+{% endif %}
+
+{% include 'founder/_concierge_pending.html' %}
+{% include 'founder/_founder_invites.html' %}
+
+{% if pending_collabs %}
+<section class="dash-banner" aria-label="Collaboration invites">
+  <div class="dash-banner-text">
+    {% for c in pending_collabs %}
+    <div class="dash-invite">
+      <span>You've been invited to collaborate on a Simulation</span>
+      <a href="{{ url_for('collaboration.accept_invite', token=c.share_token) }}" class="btn btn-primary">Accept</a>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}

@@ -1,0 +1,40 @@
+{#- One simulation row (dashboard_page.build_row). Needs `row`. -#}
+<li class="dash-row dash-row--{{ row.group }}" data-group="{{ row.group }}"{% if row.extra %} data-extra hidden{% endif %}>
+  <span class="dash-mono dash-mono--{{ row.mono_colour }}" aria-hidden="true">{{ row.mono }}</span>
+  <div class="dash-row-body">
+    <h3 class="dash-row-name" title="{{ row.full_name }}">{{ row.name }}</h3>
+    <p class="dash-row-meta">Created {{ row.created }} ·
+      {% if row.cycles %}last cycle {{ row.last_cycle }}{% elif row.group == 'complete' %}no cycles yet{% else %}generating{% endif %}
+      · <span class="dash-status dash-status--{{ row.status }}">{{ row.status_word }}</span></p>
+    {% if row.group == 'complete' %}
+    <div class="dash-layers">
+      <span class="dash-layerbar" role="img" aria-label="{{ row.layers_done }} of {{ row.layers|length }} layers have a completed cycle action">
+        {% for l in row.layers %}<span class="dash-seg dash-seg--l{{ l.n }}{{ ' is-done' if l.done }}"></span>{% endfor %}
+      </span>
+      <span class="dash-layers-text">{% if row.cycles %}{{ row.layers|length }} layers · {{ row.cycles }} cycle{{ 's' if row.cycles != 1 }} run{% else %}ready to start{% endif %}</span>
+    </div>
+    {% else %}
+    <div class="dash-layers">
+      <span class="dash-progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{ row.progress.of }}"
+            aria-valuenow="{{ row.progress.done }}" aria-label="Layers generated"><span style="width:{{ row.progress.pct }}%"></span></span>
+      <span class="dash-layers-text">{{ row.progress.done }} of {{ row.progress.of }} layers{% if row.progress.eta %} · {{ row.progress.eta }}{% endif %}</span>
+    </div>
+    {% if row.status == 'refunded' %}<p class="dash-row-notice">Refund issued — generation failed</p>
+    {% elif row.status == 'error' %}<p class="dash-row-notice dash-row-notice--error">Generation failed</p>{% endif %}
+    {% endif %}
+  </div>
+  <div class="dash-row-act">
+    {% if row.action.kind == 'open' %}
+    <a class="btn btn-primary" href="{{ row.action.href }}" aria-label="Open: {{ row.name }}">Open</a>
+    {% elif row.action.kind == 'start' %}
+    <a class="btn btn-ghost" href="{{ row.action.href }}" aria-label="Start: {{ row.name }}">Start</a>
+    {% else %}
+      {% if row.live %}<a class="btn btn-ghost" href="{{ row.view_href }}" aria-label="Watch live: {{ row.name }}">Watch live</a>
+      {% else %}<span class="dash-progress-label">{{ row.action.label }}</span>{% endif %}
+      <form method="post" action="{{ row.remove_href }}" class="dash-remove"
+            onsubmit="return confirm('Permanently remove this simulation? This cannot be undone.')">
+        <button type="submit" class="dash-linkbtn dash-linkbtn--danger" aria-label="Remove: {{ row.name }}">Remove</button>
+      </form>
+    {% endif %}
+  </div>
+</li>

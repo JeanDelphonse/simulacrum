@@ -457,20 +457,8 @@ def dashboard():
     from app.models.resume import Resume
     from app.models.collaboration import Collaboration
     from app.models.partner import ReferralPartner
-    from app.models.layer6 import Layer6Cycle
     from app.extensions import db as _db
-    from sqlalchemy import func
     simulations = Simulation.query.filter_by(user_id=current_user.id).order_by(Simulation.created_at.desc()).all()
-    sim_ids = [s.id for s in simulations]
-    last_cycle_map = {}
-    if sim_ids:
-        rows = (
-            _db.session.query(Layer6Cycle.simulation_id, func.max(Layer6Cycle.cycle_completed_at))
-            .filter(Layer6Cycle.simulation_id.in_(sim_ids))
-            .group_by(Layer6Cycle.simulation_id)
-            .all()
-        )
-        last_cycle_map = {row[0]: row[1] for row in rows}
     resumes = Resume.query.filter_by(user_id=current_user.id).order_by(Resume.created_at.desc()).all()
     pending_collabs = Collaboration.query.filter_by(
         invitee_email=current_user.email,
@@ -534,12 +522,12 @@ def dashboard():
         pass
 
     # Founder Track shortcut: only for members the track is enabled for.
-    founder_card = None
+    founder_enabled, ventures = False, []
     try:
         from app.services import founder_feature as _ff
         if _ff.is_enabled(current_user):
             from app.services import founder_ventures as _fv
-            founder_card = {'ventures': _fv.ventures_for_user(current_user.id)}
+            founder_enabled, ventures = True, _fv.ventures_for_user(current_user.id)
     except Exception:
         logger.warning('founder shortcut lookup failed', exc_info=True)
 
@@ -562,15 +550,19 @@ def dashboard():
     except Exception:
         logger.warning('sources context failed', exc_info=True)
         sources_ctx = {'linkedin_enabled': False, 'bio_src': {'source': None, 'kind': None, 'note': None, 'ok': {}}}
+    # Dashboard v2 (DASHBOARD_V2_PLAN.md): the greeting, pick-up card, simulation
+    # rows, Founder card and career-source card as plain data. No model call.
+    from app.services.dashboard_page import build_dashboard
+    dash = build_dashboard(current_user, simulations, resumes, sources_ctx['bio_src'],
+                           founder_enabled=founder_enabled, ventures=ventures,
+                           show_all=request.args.get('all') == '1')
     return render_template('dashboard/index.html',
+                           dash=dash,
                            sme_meetings=sme_meetings,
                            **sources_ctx,
                            guide_enabled=guide_enabled,
-                           founder_card=founder_card,
                            outcome_due=outcome_due,
                            transition_banner=transition_banner,
-                           simulations=simulations,
-                           last_cycle_map=last_cycle_map,
                            resumes=resumes,
                            pending_collabs=pending_collabs,
                            partner=partner,

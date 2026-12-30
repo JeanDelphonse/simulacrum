@@ -1,0 +1,15 @@
+{#- Founder Track card (dashboard_page.build_founder); shown only when the track is enabled. -#}
+{% set F = dash.founder %}
+<section class="dash-card dash-founder" aria-labelledby="dashFounderH">
+  <p class="dash-eyebrow">{{ F.eyebrow }}</p>
+  {% if F.venture %}
+  {% set V = F.venture %}
+  <h2 id="dashFounderH">{{ V.name }}</h2>
+  <p class="dash-sub">{{ V.stage }} · Evidence ladder: rung {{ V.rung }} of 5{% if V.paused %} · Paused{% endif %}</p>
+  {% if V.more %}<p class="dash-sub">+ {{ V.more }} more venture{{ 's' if V.more != 1 }}</p>{% endif %}
+  {% else %}
+  <h2 id="dashFounderH">{{ F.headline }}</h2>
+  <p class="dash-sub">{{ F.line }}</p>
+  {% endif %}
+  <a class="btn btn-gold" href="{{ F.href }}">{{ F.button }}</a>
+</section>
