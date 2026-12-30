@@ -16,7 +16,7 @@
 {% macro bar(nav) %}
 <ul class="ss-nav-links ss-aud-links">
   {% for g in nav.groups %}
-  <li class="ss-has-drop"><a class="ss-trigger{{ ' is-current' if g['items']|selectattr('current')|list }}" id="ssTrig-{{ g.id }}" href="{{ g.nojs_href }}" data-panel="{{ g.id }}">{{ g.label }}{{ _chevron() }}</a>{{ _drop(g) }}</li>
+  <li class="ss-has-drop"><a class="ss-trigger"{{ ' data-current' if g['items']|selectattr('current')|list }} id="ssTrig-{{ g.id }}" href="{{ g.nojs_href }}" data-panel="{{ g.id }}">{{ g.label }}{{ _chevron() }}</a>{{ _drop(g) }}</li>
   {% endfor %}
   {% for it in nav.links %}
   <li><a href="{{ it.href }}"{{ _target(it) }} data-nav-item="{{ it.id }}">{{ it.title }}</a></li>
@@ -78,10 +78,10 @@
 {% macro member_bar(nav, endpoint) %}
 <ul class="ss-nav-links">
   {% for g in nav.groups %}
-  <li class="ss-has-drop"><a class="ss-trigger{{ ' is-current' if g['items']|selectattr('current')|list }}" id="ssTrig-{{ g.id }}" href="{{ g.nojs_href }}" data-panel="{{ g.id }}">{{ g.label }}{{ _chevron() }}</a>{{ _drop(g) }}</li>
+  <li class="ss-has-drop"><a class="ss-trigger"{{ ' data-current' if g['items']|selectattr('current')|list }} id="ssTrig-{{ g.id }}" href="{{ g.nojs_href }}" data-panel="{{ g.id }}">{{ g.label }}{{ _chevron() }}</a>{{ _drop(g) }}</li>
   {% endfor %}
   {% for g in nav.public_groups %}
-  <li class="ss-has-drop"><a class="ss-trigger{{ ' is-current' if g['items']|selectattr('current')|list }}" id="ssTrig-{{ g.id }}" href="{{ g.nojs_href }}" data-panel="{{ g.id }}">{{ g.label }}{{ _chevron() }}</a>{{ _drop(g) }}</li>
+  <li class="ss-has-drop"><a class="ss-trigger"{{ ' data-current' if g['items']|selectattr('current')|list }} id="ssTrig-{{ g.id }}" href="{{ g.nojs_href }}" data-panel="{{ g.id }}">{{ g.label }}{{ _chevron() }}</a>{{ _drop(g) }}</li>
   {% endfor %}
   {% for it in nav.links %}
   <li><a href="{{ it.href }}" data-nav-item="{{ it.id }}"{% if endpoint == 'marketing.transition_package' and it.id == 'employers' %} class="is-current" aria-current="page"{% endif %}>{{ it.title }}</a></li>

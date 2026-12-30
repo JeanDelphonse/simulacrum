@@ -346,6 +346,7 @@ html.ss-lock, html.ss-lock body { overflow: hidden; }
 .ss-subtabs a:hover { color: var(--ink); }
 .ss-subtabs a[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--gold); }
 .ss-mi[aria-current="page"] { box-shadow: inset 3px 0 0 var(--gold); }
+.ss-nav-links > li > a.ss-trigger[data-current] { color: var(--ink); font-weight: 600; }
 .ss-mi[aria-current="page"] .ss-mi-title, .ss-drawer a[aria-current="page"] { font-weight: 700; color: var(--ink); }
 @media (max-width: 640px) { .ss-subtabs { padding: 10px 16px 0; } }
 .main-content select, .main-content input, .main-content textarea { max-width: 100%; }
