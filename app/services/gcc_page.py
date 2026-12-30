@@ -973,12 +973,16 @@ def run_view(key: str, status: str, action_id: str | None, has_doc: bool, name: 
             controls = [('stop', 'Stop'), ('restart', 'Start now')]
         elif status in ('failed', 'cancelled'):
             controls = [('restart', 'Retry')]
+    elif status == 'failed' and key.startswith('q:'):
+        # Never started (no agent run): Retry puts the cycle's entry back in the queue
+        controls = [('requeue', 'Retry')]
     done = status == 'complete' and action_id and has_doc
     return {
         'key': key, 'status': status, 'word': RUN_WORDS.get(status, status.replace('_', ' ')),
         'group': RUN_GROUPS.get(status, 'finished'), 'active': status in ACTIVE_RUNS,
         'action_id': action_id, 'name': name,
-        'controls': [{'act': a, 'label': lbl} for a, lbl in controls],
+        'controls': [{'act': a, 'label': lbl, 'target': key[2:] if a == 'requeue' else action_id}
+                     for a, lbl in controls],
         'reason': run_failure.reason(error, started=bool(action_id)) if status in ('failed', 'cancelled') else None,
         'detail': (run_failure.detail(error) if status in ('failed', 'cancelled') and error
                    and run_failure.viewer_is_admin() else None),
@@ -1009,17 +1013,17 @@ def latest_runs(ctx: _Ctx, action_types=None) -> dict:
         key = resolve_alias(at)
         if key not in newest:
             newest[key] = (aid, st, when, err)
-    # Sent to run in the latest cycle but not started yet: waiting its turn, as Activity says.
-    if ctx.latest:
-        for at, when in Layer6ActionQueue.query.with_entities(Layer6ActionQueue.action_type,
-                                                              Layer6ActionQueue.created_at).filter(
-                Layer6ActionQueue.cycle_id == ctx.latest.id,
-                Layer6ActionQueue.status == Layer6ActionQueue.STATUS_DISPATCHED,
-                Layer6ActionQueue.agent_action_id.is_(None)).all():
-            key = resolve_alias(at)
-            prev = newest.get(key)
-            if not prev or (when and prev[2] and when > prev[2]):
-                newest[key] = (None, 'waiting', when, None)
+    # Sent to run but not started yet: waiting its turn, as Activity says. Any cycle, because
+    # a Retry puts an older cycle's entry back in the queue (agent_worker.requeue).
+    for at, when in Layer6ActionQueue.query.with_entities(Layer6ActionQueue.action_type,
+                                                          Layer6ActionQueue.dispatched_at).filter(
+            Layer6ActionQueue.simulation_id == ctx.sim.id,
+            Layer6ActionQueue.status == Layer6ActionQueue.STATUS_DISPATCHED,
+            Layer6ActionQueue.agent_action_id.is_(None)).all():
+        key = resolve_alias(at)
+        prev = newest.get(key)
+        if not prev or (when and prev[2] and when > prev[2]):
+            newest[key] = (None, 'waiting', when, None)
     docs = _with_docs([v[0] for v in newest.values()])
     out = {}
     for at in (action_types if action_types is not None else newest.keys()):

@@ -1029,17 +1029,9 @@ def approve_escalation(sim_id, escalation_id):
         from app.tasks.layer6 import dispatch_layer6_action
         dispatch_layer6_action.delay(item.id)
     else:
-        import threading
-        from app.services.layer6 import _execute_action_sync
-        _app = _ca._get_current_object()
-        _item_id = item.id
-
-        def _run():
-            with _app.app_context():
-                from app.models.layer6 import Layer6ActionQueue as _Q
-                _execute_action_sync(_Q.query.get(_item_id))
-
-        threading.Thread(target=_run, daemon=True).start()
+        # cron_agents.py runs it (or a background thread when the worker isn't running)
+        from app.services import agent_worker
+        agent_worker.hand_off([item.id], _ca._get_current_object())
 
     return jsonify(item.to_dict()), 200
 

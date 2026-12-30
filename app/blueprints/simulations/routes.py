@@ -1208,6 +1208,33 @@ def stop_agent(sim_id, action_id):
     return jsonify({'action_id': action_id, 'status': 'cancelled'}), 200
 
 
+@simulations_bp.route('/<sim_id>/queue/<entry_id>/retry', methods=['POST'])
+@login_required
+def retry_queue_entry(sim_id, entry_id):
+    """Retry a cycle agent that never started (failed with no agent run): put its queue
+    entry back to waiting. cron_agents.py runs it, or a background thread without a worker."""
+    sim, _ = _check_sim_access(sim_id)
+    if not sim:
+        return jsonify({'error': 'Not found'}), 404
+    if sim.user_id != current_user.id:
+        return jsonify({'error': 'Only the simulation owner can retry agents'}), 403
+    from app.models.layer6 import Layer6ActionQueue as _L6Q
+    from app.services import agent_worker
+    entry = _L6Q.query.filter_by(id=entry_id, simulation_id=sim_id).first()
+    if not entry:
+        return jsonify({'error': 'Not found'}), 404
+    if entry.status != _L6Q.STATUS_FAILED or entry.agent_action_id:
+        return jsonify({'error': 'already_handled', 'status': entry.status}), 409
+    layer_number, _defn = _get_action_layer(entry.action_type)
+    from app.services import l5_feature as _l5
+    if layer_number is not None and _l5.blocks(layer_number):
+        return _l5.refusal()
+    agent_worker.requeue(entry)
+    db.session.commit()
+    how = agent_worker.hand_off([entry.id])
+    return jsonify({'entry_id': entry.id, 'status': 'queued', 'runner': how}), 200
+
+
 @simulations_bp.route('/<sim_id>/agents/<action_id>/restart', methods=['POST'])
 @login_required
 def restart_agent(sim_id, action_id):
@@ -1238,6 +1265,22 @@ def restart_agent(sim_id, action_id):
     from app.services import l5_feature as _l5
     if _l5.blocks(layer_number):
         return _l5.refusal()
+
+    # A cycle's agent: put its queue entry back to waiting and let cron_agents.py run
+    # it, outside the web server (Celery is eager without Redis, so .delay below would
+    # run the whole agent inside this request). Without a live worker, as before.
+    from app.models.layer6 import Layer6ActionQueue as _L6Q
+    from app.services import agent_worker
+    _entry = _L6Q.query.filter_by(agent_action_id=action_id).first()
+    if _entry is not None and agent_worker.is_alive():
+        agent_worker.requeue(_entry)
+        db.session.commit()
+        return jsonify({
+            'action_id': None,
+            'action_type': saved_action_type,
+            'status': 'queued',
+            'label': defn.get('label', saved_action_type.replace('_', ' ').title()),
+        }), 200
 
     new_action = AgentAction(
         id=generate_id(),

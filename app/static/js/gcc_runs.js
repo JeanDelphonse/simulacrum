@@ -47,7 +47,8 @@
       .then(function () { busy = false; schedule(); });
   }
 
-  var WORDS = { stop: 'Stopped.', restart: 'Started again. It runs in the background.' };
+  var WORDS = { stop: 'Stopped.', restart: 'Started again. It runs in the background.',
+                requeue: 'Back in the queue. It starts in a minute or so.' };
 
   document.addEventListener('click', function (ev) {
     var btn = ev.target.closest('[data-run-act]');
@@ -56,7 +57,9 @@
     var cell = btn.closest('.gcc-run');
     if (!id || !cell) return;
     cell.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
-    U.api(U.API + '/agents/' + encodeURIComponent(id) + '/' + act, { method: 'POST' }).then(function () {
+    var url = act === 'requeue' ? U.API + '/queue/' + encodeURIComponent(id) + '/retry'
+                                : U.API + '/agents/' + encodeURIComponent(id) + '/' + act;
+    U.api(url, { method: 'POST' }).then(function () {
       U.toast(WORDS[act] || 'Done.');
       return refresh();
     }).catch(function (e) {

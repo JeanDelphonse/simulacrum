@@ -7,7 +7,7 @@
   <span class="gcc-runst {{ v.status }}">{{ v.word }}</span>
   {% if v.open_url %}<a class="gcc-btn sm" href="{{ v.open_url }}">Open<span class="gcc-sr"> {{ v.name }}</span></a>
   <a class="gcc-btn sm" href="{{ v.pdf_url }}">PDF<span class="gcc-sr"> of {{ v.name }}</span></a>{% endif %}
-  {% for c in v.controls %}<button type="button" class="gcc-btn sm{% if c.act == 'restart' %} navy{% endif %}" data-run-act="{{ c.act }}" data-action="{{ v.action_id }}">{{ c.label }}<span class="gcc-sr"> {{ v.name }}</span></button>
+  {% for c in v.controls %}<button type="button" class="gcc-btn sm{% if c.act == 'restart' %} navy{% endif %}" data-run-act="{{ c.act }}" data-action="{{ c.target }}">{{ c.label }}<span class="gcc-sr"> {{ v.name }}</span></button>
   {% endfor %}
   {% if v.reason %}<span class="gcc-run-why"><span class="gcc-sr">Why: </span>{{ v.reason }}{% if v.detail %}<span class="gcc-run-detail" title="Shown to admins only">Admin: {{ v.detail }}</span>{% endif %}</span>{% endif %}
 </div>

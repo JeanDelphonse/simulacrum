@@ -473,7 +473,7 @@ def main():
         check('…and the Compliance page shows it off',
               'Switch Layer 5 on' in client.get('/admin/compliance').get_data(as_text=True))
         routes_src = open('app/blueprints/simulations/routes.py', encoding='utf-8').read()
-        check('every run endpoint refuses Layer 5 while it is off', routes_src.count('_l5.blocks(') == 3)
+        check('every run endpoint refuses Layer 5 while it is off', routes_src.count('_l5.blocks(') == 4)
         q = Layer6ActionQueue(id=generate_id(), simulation_id=sim.id, action_type='income_allocation', source_layer=5)
         cols = {c.name for c in Layer6ActionQueue.__table__.columns}
         for col, val in (('cycle_id', generate_id()), ('priority', 1), ('bayesian_score', 0.5)):

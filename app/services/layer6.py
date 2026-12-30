@@ -731,17 +731,25 @@ STALE_RUN_MESSAGE = ('Interrupted: the server stopped this run before it finishe
 
 
 def recover_stale_dispatches(simulation_id: str, commit: bool = True) -> int:
-    """Fail dispatched entries (and their agent runs) whose background thread died.
+    """Deal with dispatched entries whose runner died. Returns the number recovered.
 
-    Used to run only at the start of the next cycle, so on a daily cadence a dead
-    run showed "in progress" on the Journey tab for up to a day. Now also called
-    when the Journey tab loads. Returns the number of entries recovered.
+    - A run that started and stopped reporting (in progress past STALE_RUNNING_MINUTES):
+      its agent run is marked interrupted. When the cron worker is alive the entry goes
+      back in the queue once (agent_worker); a second interruption fails it.
+    - An entry that never started: with a live worker it waits for the worker, unless it
+      has waited past agent_worker_max_wait_hours; without one it fails after
+      STALE_WAITING_MINUTES, as before (its thread is gone).
+
+    Called at the start of each cycle, by the worker, and when the GCC loads.
     """
     from app.extensions import db
     from app.models.agent_action import AgentAction
     from app.models.layer6 import Layer6ActionQueue
+    from app.services import agent_worker
 
     now = datetime.utcnow()
+    worker_on = agent_worker.is_alive(now)
+    oldest_ok = now - agent_worker.max_wait()
     recovered = 0
     for q in Layer6ActionQueue.query.filter(
         Layer6ActionQueue.simulation_id == simulation_id,
@@ -749,24 +757,46 @@ def recover_stale_dispatches(simulation_id: str, commit: bool = True) -> int:
     ).all():
         action = AgentAction.query.get(q.agent_action_id) if q.agent_action_id else None
         if action is not None and action.status == AgentAction.STATUS_IN_PROGRESS:
-            dead = action.created_at and action.created_at < now - timedelta(minutes=STALE_RUNNING_MINUTES)
-        elif action is None:
-            dead = q.dispatched_at and q.dispatched_at < now - timedelta(minutes=STALE_WAITING_MINUTES)
-        else:
-            dead = False          # finished; the runner will close the entry
-        if not dead:
-            continue
-        q.status = Layer6ActionQueue.STATUS_FAILED
-        if action is not None:
+            if not (action.created_at and action.created_at < now - timedelta(minutes=STALE_RUNNING_MINUTES)):
+                continue
             action.status = AgentAction.STATUS_FAILED
             action.error_message = STALE_RUN_MESSAGE
             action.completed_at = now
+            if worker_on and not _interrupted_before(q, action):
+                agent_worker.requeue(q, now)
+                logger.warning('Requeued interrupted entry %s (%s, sim=%s)', q.id, q.action_type, simulation_id)
+            else:
+                q.status = Layer6ActionQueue.STATUS_FAILED
+        elif action is None:
+            if worker_on:
+                dead = q.dispatched_at and q.dispatched_at < oldest_ok
+            else:
+                dead = q.dispatched_at and q.dispatched_at < now - timedelta(minutes=STALE_WAITING_MINUTES)
+            if not dead:
+                continue
+            q.status = Layer6ActionQueue.STATUS_FAILED
+        else:
+            continue          # finished; the runner will close the entry
         recovered += 1
         logger.warning('Recovered stale dispatched entry %s (%s, sim=%s)',
                        q.id, q.action_type, simulation_id)
     if recovered and commit:
         db.session.commit()
     return recovered
+
+
+def _interrupted_before(entry, current_action) -> bool:
+    """True when this entry already lost a run to an interruption (it was requeued once)."""
+    from app.models.agent_action import AgentAction
+    q = AgentAction.query.filter(
+        AgentAction.simulation_id == entry.simulation_id,
+        AgentAction.action_type == entry.action_type,
+        AgentAction.error_message == STALE_RUN_MESSAGE,
+        AgentAction.id != current_action.id,
+    )
+    if entry.created_at:
+        q = q.filter(AgentAction.created_at >= entry.created_at)
+    return q.first() is not None
 
 
 # Agents whose runs take minutes (prospect research, long multi-email drafts).
@@ -1177,38 +1207,13 @@ def run_orchestrator_cycle(simulation_id: str, force_rerun: bool = False) -> dic
     if _has_redis:
         _dispatch_with_celery(dispatch_entries, simulation_id)
     else:
-        # Run in a background thread so the web response returns immediately.
-        # GoDaddy shared hosting kills long-running requests before Claude responds.
-        import threading as _threading
+        # No Celery: cron_agents.py (agent_worker) runs the entries from the database,
+        # outside the web server, so a Passenger restart can't take them with it.
+        # Without a live worker, hand_off runs them in a background thread as before.
         entries_to_run = [entry.id for entry, within_bounds in sorted(
             dispatch_entries, key=lambda e: _run_order_key(e[0].action_type)) if within_bounds]
-        if entries_to_run:
-            def _bg_runner(eids, app=_app_obj):
-                # Execute dispatched agents SEQUENTIALLY, not one thread per agent.
-                # Heavy agents (cold_email_campaign, consulting_outreach) make long
-                # Claude/Apollo calls; running them all concurrently exhausts the
-                # DB pool + shared-hosting MySQL connection limit, which surfaces as
-                # "MySQL server has gone away" for the scheduler and other requests.
-                # This whole runner is already a background thread, so nothing is
-                # blocked by serializing the agents.
-                from app.extensions import db as _db
-                from app.models.layer6 import Layer6ActionQueue as _Q
-                for eid in eids:
-                    try:
-                        with app.app_context():
-                            fresh = _db.session.get(_Q, eid)
-                            if fresh and fresh.status == _Q.STATUS_DISPATCHED:
-                                _execute_action_sync(fresh)
-                    except Exception as ex:
-                        logger.error('Background action execution failed for entry %s: %s', eid, ex)
-                    finally:
-                        # Return this agent's connection to the pool before the next.
-                        try:
-                            _db.session.remove()
-                        except Exception:
-                            pass
-
-            _threading.Thread(target=_bg_runner, args=(entries_to_run,), daemon=True).start()
+        from app.services import agent_worker
+        agent_worker.hand_off(entries_to_run, _app_obj)
 
     # Check for re-calibration trigger
     try:
@@ -1350,7 +1355,17 @@ def _execute_action_sync(entry) -> None:
     )
     db.session.add(agent_action)
     db.session.flush()
-    entry.agent_action_id = agent_action.id
+    # Claim the entry atomically: the cron worker (agent_worker), the fallback thread
+    # and a member's click can all reach the same entry; only the first one runs it.
+    claimed = db.session.execute(
+        db.text('UPDATE layer6_action_queue SET agent_action_id = :aid '
+                'WHERE id = :eid AND agent_action_id IS NULL AND status = :st'),
+        {'aid': agent_action.id, 'eid': entry.id, 'st': Layer6ActionQueue.STATUS_DISPATCHED},
+    ).rowcount
+    if not claimed:
+        db.session.rollback()          # drops the unused AgentAction too
+        logger.info('Layer 6: entry %s already taken by another runner, skipped', entry.id)
+        return
     db.session.commit()
 
     from utils.model_router import get_tier

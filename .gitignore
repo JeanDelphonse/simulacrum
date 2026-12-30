@@ -26,3 +26,6 @@ founder_private/
 .ds_tmp/
 send_checklist.py
 simisi_videos.zip
+
+# cron overlap locks (cron_*.py)
+.cron_*.lock

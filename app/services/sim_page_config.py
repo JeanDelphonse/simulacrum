@@ -94,6 +94,15 @@ _SPEC = {
     'gcc_run_poll_seconds': ('int', 5, (2, 120), 'GCC: how often running agents refresh (seconds)',
                              'While an agent is starting, running or waiting its turn, the GCC checks its status '
                              'this often and updates it in place. Nothing is checked when no agent is running.'),
+    'agent_worker_budget_seconds': ('int', 600, (60, 3300), 'Agent worker: how long one run keeps starting agents (seconds)',
+                                    'cron_agents.py runs every minute. After this long it starts no new agent and '
+                                    'leaves the rest to the next run (the agent already running always finishes).'),
+    'agent_worker_alive_seconds': ('int', 300, (90, 3600), 'Agent worker: counts as running if seen within (seconds)',
+                                   'If cron_agents.py has not checked in for this long, cycles fall back to running '
+                                   'agents inside the web server, as before, so nothing waits on a missing cron.'),
+    'agent_worker_max_wait_hours': ('int', 24, (1, 168), 'Agent worker: oldest waiting agent it will still start (hours)',
+                                    'An agent that has waited longer than this is marked "never started" instead of '
+                                    'being run late (for example after the worker was down for days).'),
 }
 
 DEFAULTS = {k: v[1] for k, v in _SPEC.items()}
