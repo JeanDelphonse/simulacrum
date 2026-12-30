@@ -70,12 +70,14 @@ def _request_settings():
     """Per-request {key: raw value}: readiness() and source_verdicts() on one
     page read each setting once. Outside a request nothing is cached."""
     try:
-        from flask import g, has_request_context
+        from flask import has_request_context, request
         if not has_request_context():
             return None
-        if not hasattr(g, '_bio_ready_settings'):
-            g._bio_ready_settings = {}
-        return g._bio_ready_settings
+        cache = getattr(request, '_bio_ready_settings', None)
+        if cache is None:
+            cache = {}
+            setattr(request, '_bio_ready_settings', cache)
+        return cache
     except Exception:
         return None
 
