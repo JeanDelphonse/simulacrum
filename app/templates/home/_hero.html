@@ -1,0 +1,44 @@
+{#- Hero (HOME_V2_PLAN.md §2): H1, existing subheadline, two buttons, the note
+    line, the sample plan card (example figures) and the faded mascot. -#}
+{% import 'partials/_mascot_svg.html' as mascot_ui %}
+<header class="hm-hero has-mascot-bg" id="top">
+  {# Simi printed faintly over the hero; a copy lifts off every 5 s (css/mascot_bg.css).
+     Decorative, never clickable, still under reduced motion. #}
+  <div class="mascot-bg" aria-hidden="true">
+    <span class="shadow"></span>
+    {{ mascot_ui.mascot_svg('print') }}
+    {{ mascot_ui.mascot_svg('lift') }}
+  </div>
+  <div class="hm-wrap hm-hero-grid">
+    <div class="hm-hero-copy">
+      <p class="hm-eyebrow">For professionals after a layoff, or planning to go independent</p>
+      <h1>Your next 21 days, mapped out before you live them.</h1>
+      <p class="hm-lede">Upload your resume. SimiSI shows what you could realistically earn from consulting, speaking, courses and more, and which step to take first. Then AI helps you take it.</p>
+      {% include 'home/_ctas.html' %}
+    </div>
+
+    {# The sample plan card: example figures from the existing sample plan, labelled. #}
+    <figure class="hm-card" aria-labelledby="hmCardCap">
+      <div class="hm-card-top">
+        <span class="hm-card-who">A sample plan</span>
+        <span class="hm-tag">Example figures</span>
+      </div>
+      <div class="hm-tl" role="list">
+        {% for r in h.rows %}
+        <div class="hm-tl-row" role="listitem">
+          <div class="hm-tl-label"><b>{{ r.stream }}</b><span>{{ r.when }} · <strong>{{ r.range }}</strong>{{ r.per }}</span></div>
+          <div class="hm-tl-track"><span class="hm-tl-bar hm-tl-bar--{{ loop.index }}" style="left:{{ r.left }}%;width:{{ r.width }}%"></span></div>
+        </div>
+        {% endfor %}
+        <div class="hm-tl-axis" aria-hidden="true">
+          {% for t in h.ticks %}<span style="left:{{ t.left }}%">{{ t.label }}</span>{% endfor %}
+        </div>
+      </div>
+      <div class="hm-step">
+        <span class="hm-step-lbl">Your first step · confidence: moderate</span>
+        <p>{{ h.first_step }} Simi drafts it. You review it and choose the channels it can use.</p>
+      </div>
+      <figcaption class="hm-card-cap" id="hmCardCap">Example figures. {{ legal('estimate_label') }}.</figcaption>
+    </figure>
+  </div>
+</header>

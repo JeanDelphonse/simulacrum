@@ -1,0 +1,40 @@
+{#- How it works: three cards with CSS illustrations, existing step copy, and the
+    existing 60-second overview video below them. -#}
+<section class="hm-sec hm-how" id="how" aria-labelledby="hmHowH">
+  <div class="hm-wrap">
+    <h2 id="hmHowH">From resume to first paying client, in three steps</h2>
+    <ol class="hm-steps">
+      <li class="hm-stepcard">
+        <div class="hm-ill hm-ill-drop" aria-hidden="true"><span class="hm-file"><i></i><i></i><i></i></span><span class="hm-drop-arrow"></span></div>
+        <span class="hm-num" aria-hidden="true">1</span>
+        <h3>Upload your resume</h3>
+        <p>SimiSI reads your experience and finds the skills people pay for.</p>
+      </li>
+      <li class="hm-stepcard">
+        <div class="hm-ill hm-ill-bars" aria-hidden="true"><span style="height:38%"></span><span style="height:58%"></span><span style="height:80%"></span><em>Ranges, never promises</em></div>
+        <span class="hm-num" aria-hidden="true">2</span>
+        <h3>See your plan</h3>
+        <p>Get realistic income ranges for the next 24 months, from your fastest option (consulting) to longer-term ones (courses, a newsletter, investing what you earn). Each range shows how confident the estimate is.</p>
+      </li>
+      <li class="hm-stepcard">
+        <div class="hm-ill hm-ill-draft" aria-hidden="true"><span class="hm-draft-line"><i></i><i></i></span><span class="hm-pill">Approve</span></div>
+        <span class="hm-num" aria-hidden="true">3</span>
+        <h3>Take the first step, with help</h3>
+        <p>AI assistants draft your outreach emails, your service page and your posts. You review every draft, and they send only on the channels you switch on.</p>
+      </li>
+    </ol>
+    {# The 60-second overview (existing): muted loop with burned-in captions. #}
+    <figure class="hm-video">
+      <video id="heroVideo" muted loop playsinline preload="metadata"
+             poster="{{ url_for('static', filename='media/simisi_onboarding_60s.jpg') }}"
+             aria-label="A one-minute overview of SimiSI, with captions">
+        <source src="{{ url_for('static', filename='media/simisi_onboarding_60s.mp4') }}" type="video/mp4">
+      </video>
+      <button type="button" class="hv-sound" id="heroSound" aria-pressed="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path class="hv-wave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+        <span>Sound on</span>
+      </button>
+    </figure>
+    <div class="hm-ctas hm-center"><a class="btn primary" href="{{ h.links.plan }}">See my plan</a></div>
+  </div>
+</section>

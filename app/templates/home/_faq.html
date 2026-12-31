@@ -1,0 +1,18 @@
+{#- FAQ: the six existing questions and answers, verbatim; first one open. -#}
+{% set pricing = h.pricing %}
+<section class="hm-sec hm-grey" id="faq" aria-labelledby="hmFaqH">
+  <div class="hm-wrap">
+    <div class="hm-faq-head">
+      <h2 id="hmFaqH">Questions</h2>
+      <p class="hm-body">Anything else? Email <a class="hm-textlink" href="mailto:simi@simisi.io">simi@simisi.io</a>.</p>
+    </div>
+    <div class="hm-qa">
+      <details open><summary>Who is this for?</summary><div class="hm-a">Experienced professionals who were laid off, or who want to earn on their own terms.</div></details>
+      <details><summary>Is this financial advice?</summary><div class="hm-a">No. It's a planning tool. Plans show estimated ranges, not a guarantee. {{ legal('l5_note_short') }}</div></details>
+      <details><summary>Do I need a business already?</summary><div class="hm-a">No. Most people start with only a resume.</div></details>
+      <details><summary>What do the AI assistants actually do?</summary><div class="hm-a">They write first drafts of emails, pages and posts, and send only on the channels you switch on. Turn a channel off and nothing goes out on it until you approve.</div></details>
+      <details><summary>Will SimiSI email people without my permission?</summary><div class="hm-a">Only on channels you allow. Outreach runs on your plan's email channel, which is on by default so your campaign can start; switch it off and every message waits for your okay. A one-off send always asks you to confirm the exact emails first, with an unsubscribe link in each. Anyone who opts out or is marked do-not-contact is never emailed.</div></details>
+      <details><summary>Is it a subscription?</summary><div class="hm-a">No. The full plan is a one-time payment{% if pricing.is_discounted %}: normally {{ pricing.original_price }}, now {{ pricing.current_price }}{% elif pricing.available and not pricing.free %} of {{ pricing.current_price }}{% endif %}.</div></details>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,27 @@
+{#- You stay in control: four trust points, the top approved testimonial with its
+    disclaimer, and the founder note. First point keeps the 2026-10-29 wording. -#}
+<section class="hm-sec hm-teal" id="trust" aria-labelledby="hmTrustH">
+  <div class="hm-wrap">
+    <h2 id="hmTrustH">You stay in control.</h2>
+    <ul class="hm-trust">
+      <li><b>You decide what goes out.</b><span>You review every draft and choose which channels each assistant can use. Switch a channel off and every message on it waits for your okay.</span></li>
+      <li><b>Every action is logged.</b><span>See what was drafted, sent or published, and when.</span></li>
+      <li><b>We never touch your money.</b><span>SimiSI doesn't trade, invest or transfer funds.</span></li>
+      <li><b>Ranges, not promises.</b><span>Plans show ranges and confidence levels, not promises.</span></li>
+    </ul>
+    <div class="hm-voices">
+      {% set t = h.testimonial %}
+      {% if t %}
+      <figure class="hm-quote">
+        <blockquote>“{{ t.quote_text }}”</blockquote>
+        <figcaption><b>{{ t.display_name }}</b>{% if t.expertise_zone %}, {{ t.expertise_zone }}{% endif %}</figcaption>
+        <p class="hm-disclose">{{ legal('typical_results') }}</p>
+      </figure>
+      {% endif %}
+      <div class="hm-founder">
+        <span class="hm-av" aria-hidden="true">JD</span>
+        <p>Built by JD Delphonse, a program manager with 15+ years at Adobe, Dell, JPMorgan Chase and Wells Fargo, who went independent himself.</p>
+      </div>
+    </div>
+  </div>
+</section>

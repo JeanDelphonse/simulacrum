@@ -1,0 +1,8 @@
+{#- The two hero / closing buttons and the note line (same destinations as before v2). -#}
+<div class="hm-ctas">
+  <a class="btn primary" href="{{ h.links.plan }}">See my plan</a>
+  {% if h.member %}<a class="btn hm-btn-outline" href="{{ h.links.dashboard }}">Go to your dashboard</a>
+  {% else %}<a class="btn hm-btn-outline" href="{{ h.links.register }}">Start with a free bio page</a>{% endif %}
+</div>
+<p class="hm-note">Free to start · no credit card · about {{ h.setup_minutes }} minutes ·
+  <button type="button" class="hm-video-link" data-walkthrough>Watch the {{ h.walkthrough_minutes }}-minute walkthrough</button></p>

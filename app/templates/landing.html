@@ -1,27 +1,26 @@
 {% extends 'base.html' %}
-{# The home page (homepage rewrite, Dec 2026). Goal: a first-time visitor knows
-   what SimiSI does, who it's for and why it matters within 5 seconds.
-   Styles in css/home.css, the price countdown in js/home.js; nav and footer
-   come from base.html.
+{# The home page, v2 (HOME_V2_PLAN.md). One partial per section in templates/home/;
+   the data is app/services/home_page.build_home() (`h`). Styles: css/home_v2.css,
+   the mascot lift-off: css/mascot_bg.css, the price countdown and the video
+   players: js/home.js. Menu bar, sub-menu bar and footer are the shared
+   partials, unchanged.
 
-   Live, never hardcoded: the simulation price is pricing_context() (Admin ->
-   Pricing, the source checkout charges); the partner share is the
-   partner_commission_rate setting; the testimonial is the top approved one.
-   The plan card and the sample plan are examples and say so.
+   Live, never hardcoded: the price is pricing_context() (Admin -> Pricing, the
+   source checkout charges); the partner share is partner_commission_rate; the
+   minutes figures are Admin -> Simulation page (home_*); the testimonial is the
+   top approved one. The sample plan and case study are examples and say so.
 
-   Copy honesty (owner decision 2026-10-29, SITE_UPDATE_PLAN §2): outreach runs
-   on the email channels a member allows (on by default), so the page never
-   claims "nothing goes out without your approval". It says what is true: you
-   choose the channels, and a switched-off channel waits for your okay.
-   test_site_pricing.py and test_home_rewrite.py guard this. #}
+   Copy honesty (owner decision 2026-10-29): outreach runs on the email channels
+   a member allows (on by default), so the page never claims "nothing goes out
+   without your approval". test_home_v2.py and test_home_rewrite.py guard this. #}
 
-{% block full_title %}SimiSI: your next 24 months, mapped out before you live them{% endblock %}
-{% block body_class %}home{% endblock %}
+{% block full_title %}SimiSI: your next 21 days, mapped out before you live them{% endblock %}
+{% block body_class %}home-v2{% endblock %}
 
 {% block head %}
   <meta name="description" content="For professionals after a layoff or planning to go independent. Upload your resume and SimiSI shows what you could realistically earn from consulting, speaking, courses and more, which step to take first, and AI helps you take it.">
   <link rel="canonical" href="https://simisi.io">
-  <meta property="og:title" content="SimiSI: your next 24 months, mapped out before you live them">
+  <meta property="og:title" content="SimiSI: your next 21 days, mapped out before you live them">
   <meta property="og:description" content="Upload your resume. See realistic income ranges from consulting, speaking, courses and more, and the first step to take.">
   <meta property="og:image" content="https://simisi.io/static/icons/simulacrum-icon-512.png">
   <meta property="og:image:width" content="512">
@@ -29,236 +28,27 @@
   <meta property="og:url" content="https://simisi.io">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="SimiSI: your next 24 months, mapped out before you live them">
+  <meta name="twitter:title" content="SimiSI: your next 21 days, mapped out before you live them">
   <meta name="twitter:description" content="Upload your resume. See realistic income ranges and the first step to take. Then AI helps you take it.">
   <meta name="twitter:image" content="https://simisi.io/static/icons/simulacrum-icon-512.png">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}?v=20261217c">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/home_v2.css') }}?v=20261230a">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mascot_bg.css') }}?v=20261230a">
 {% endblock %}
 
 {% block content %}
-{% import 'partials/_mascot_svg.html' as mascot_ui %}
-{% set register = url_for('pages.register_page') %}
-{# "See my plan": visitors sign up (the onboarding wizard walks them to the
-   resume upload); members go to their most recent resume, /resumes/<id>, or
-   to /resumes when they have none yet (pages.routes._member_plan_url). #}
-{% set plan_url = (member_plan_url or url_for('pages.resumes_view')) if current_user.is_authenticated else register %}
-{% set member = current_user.is_authenticated %}
-
-<!-- ON THIS PAGE: section links, pinned under the main menu (like /transition-package) -->
+{# Sub-menu bar: the shared macro, same links and button as before v2. #}
 {% import 'partials/_page_subnav.html' as subnav_ui %}
-{{ subnav_ui.subnav([('how', 'How it works'), ('plan', 'What you get'), ('pricing', 'Pricing'), ('faq', 'FAQ')], plan_url, 'See my plan') }}
+{{ subnav_ui.subnav([('how', 'How it works'), ('plan', 'What you get'), ('pricing', 'Pricing'), ('faq', 'FAQ')], h.links.plan, 'See my plan') }}
 
-{# Section backgrounds alternate in render order (first one after the hero is tinted),
-   so a section that's hidden for lack of data never leaves two tints side by side. #}
-{% set bg = namespace(n=0) %}
-
-<!-- 1. HERO -->
-<header class="hero has-mascot-bg" id="top">
-  {# Simi printed faintly over the hero; a copy lifts off every 10 s (css/home.css).
-     Decorative, never clickable. #}
-  <div class="mascot-bg" aria-hidden="true">
-    <span class="shadow"></span>
-    {{ mascot_ui.mascot_svg('print') }}
-    {{ mascot_ui.mascot_svg('lift') }}
-  </div>
-  <div class="wrap hp-hero">
-    <div class="hp-hero-copy">
-      <p class="hp-eyebrow">For professionals after a layoff, or planning to go independent</p>
-      <h1>Your next 24 months, mapped out before you live them.</h1>
-      <p class="lede">Upload your resume. SimiSI shows what you could realistically earn from consulting, speaking, courses and more, and which step to take first. Then AI helps you take it.</p>
-      <div class="ctas">
-        <a class="btn primary" href="{{ plan_url }}">See my plan</a>
-        {% if member %}<a class="btn" href="{{ url_for('pages.dashboard') }}">Go to your dashboard</a>
-        {% else %}<a class="btn" href="{{ register }}">Start with a free bio page</a>{% endif %}
-      </div>
-      <p class="small">Free to start. No credit card. Takes about 3 minutes.</p>
-      <p class="hv-full"><button type="button" class="demo-link" id="fullVideoBtn">&#9654; Watch the walkthrough (3&nbsp;min)</button></p>
-    </div>
-
-    {# One plan card, not a chart. Example figures, labelled as such. #}
-    <figure class="hp-card">
-      <div class="hp-card-top"><span class="hp-tag">Example</span><span class="hp-card-who">A sample plan</span></div>
-      <div class="hp-card-range">
-        <span class="hp-card-when">Months 1–6</span>
-        <strong>$4K–$9K<small>/month</small></strong>
-        <span class="hp-card-src">from consulting</span>
-      </div>
-      <div class="hp-card-conf"><span class="hp-dot" aria-hidden="true"></span>Confidence: moderate. {{ legal('estimate_label') }}.</div>
-      <div class="hp-card-step">
-        <span class="hp-card-lbl">First step</span>
-        <p class="hp-check"><span class="hp-box" aria-hidden="true"></span>Email 10 former colleagues offering a 4-week program review</p>
-      </div>
-      <figcaption class="sr">An example plan card. Example figures only.</figcaption>
-    </figure>
-  </div>
-</header>
-
-<!-- 2. PROBLEM -->
-{% set bg.n = bg.n + 1 %}<section id="problem"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
-  <div class="sec-head">
-    <h2>You have years of experience. You don't have a plan.</h2>
-    <p>After a layoff, most people do one thing: apply for the same job again. Meanwhile, the skills that took 10 or 20 years to build could earn money in other ways, through consulting, advising, teaching or writing. Most people never see those options laid out, so they never try them.</p>
-  </div>
-  <div class="hp-cards">
-    <div class="hp-pcard">
-      <svg class="hp-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5v11M14.6 9.2c0-1.1-1.2-1.8-2.6-1.8s-2.6.7-2.6 1.8 1.2 1.6 2.6 1.9 2.6.9 2.6 2-1.2 1.8-2.6 1.8-2.6-.7-2.6-1.8"/></svg>
-      <h3>“What am I actually worth on my own?”</h3>
-      <p>No one has shown you real numbers.</p>
-    </div>
-    <div class="hp-pcard">
-      <svg class="hp-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>
-      <h3>“Where do I even start?”</h3>
-      <p>Too many options, no order to do them in.</p>
-    </div>
-    <div class="hp-pcard">
-      <svg class="hp-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-      <h3>“I don't have time to build all of it.”</h3>
-      <p>Pages, outreach and content take weeks.</p>
-    </div>
-  </div>
-</div></section>
-
-<!-- 3. HOW IT WORKS (with the 60-second overview video) -->
-{% set bg.n = bg.n + 1 %}<section id="how"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
-  <h2 class="hp-h2">From resume to first paying client, in three steps</h2>
-  <div class="hp-how">
-    <div>
-      <ol class="hp-steps">
-        <li><h3>Upload your resume</h3><p>SimiSI reads your experience and finds the skills people pay for.</p></li>
-        <li><h3>See your plan</h3><p>Get realistic income ranges for the next 24 months, from your fastest option (consulting) to longer-term ones (courses, a newsletter, investing what you earn). Each range shows how confident the estimate is.</p></li>
-        <li><h3>Take the first step, with help</h3><p>AI assistants draft your outreach emails, your service page and your posts. You review every draft, and they send only on the channels you switch on.</p></li>
-      </ol>
-      <div class="ctas"><a class="btn primary" href="{{ plan_url }}">See my plan</a></div>
-    </div>
-    {# 60-second overview: plays muted with burned-in captions; the full
-       walkthrough opens with sound (static/media). #}
-    <figure class="hero-video">
-      <video id="heroVideo" muted loop playsinline preload="metadata"
-             poster="{{ url_for('static', filename='media/simisi_onboarding_60s.jpg') }}"
-             aria-label="A one-minute overview of SimiSI, with captions">
-        <source src="{{ url_for('static', filename='media/simisi_onboarding_60s.mp4') }}" type="video/mp4">
-      </video>
-      <button type="button" class="hv-sound" id="heroSound" aria-pressed="false">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path class="hv-wave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
-        <span>Sound on</span>
-      </button>
-    </figure>
-  </div>
-</div></section>
-
-<!-- 4. WHAT YOU GET -->
-{% set bg.n = bg.n + 1 %}<section id="plan"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
-  <h2 class="hp-h2">Your plan includes</h2>
-  <ul class="hp-gets">
-    <li><b>24-month income plan</b><span>Realistic monthly ranges for each way you could earn, in the order to try them.</span></li>
-    <li><b>Your first 5 steps</b><span>A checklist you can start today, not a strategy deck.</span></li>
-    <li><b>Free professional bio page</b><span>Built from your resume, with an assistant that answers visitors' questions and collects leads.</span></li>
-    <li><b>AI assistants</b><span>Draft outreach, pages and posts, and act only on the channels you allow.</span></li>
-    <li><b>Skills map</b><span>Which of your skills are worth the most outside a full-time job.</span></li>
-  </ul>
-
-  <details class="hp-sample">
-    <summary><span class="hp-tag">Example</span><span class="hp-sample-t">Sample plan: senior program manager, 15 years, laid off in 2026</span><span class="hp-pm" aria-hidden="true"></span></summary>
-    <div class="hp-sample-cols">
-      <div><span class="hp-when">Months 1–3</span><b>Consulting</b><strong>$4K–$9K<small>/month</small></strong><p><span>First action:</span> email 10 former colleagues offering a 4-week program review.</p></div>
-      <div><span class="hp-when">Months 4–12</span><b>Advising and workshops</b><strong>$2K–$5K<small>/month</small></strong><p><span>First action:</span> turn your best project into a 90-minute paid workshop.</p></div>
-      <div><span class="hp-when">Months 13–24</span><b>An online course</b><strong>$1K–$4K<small>/month</small></strong><p><span>First action:</span> outline a course from your workshop material.</p></div>
-    </div>
-    <p class="disclose">{{ legal('illustrative_label') }} {{ legal('estimate_label') }}.</p>
-  </details>
-  <p class="hp-method"><a class="link" href="{{ url_for('pages.methodology_page') }}">Built on the SimiSI five-layer model</a></p>
-</div></section>
-
-<!-- 5. TRUST AND CONTROL -->
-{% set bg.n = bg.n + 1 %}<section id="trust"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
-  <h2 class="hp-h2">You stay in charge</h2>
-  <div class="hp-trust">
-    <div><h3>You decide what goes out.</h3><p>You review every draft and choose which channels each assistant can use. Switch a channel off and every message on it waits for your okay.</p></div>
-    <div><h3>Every action is logged.</h3><p>See what was drafted, sent or published, and when.</p></div>
-    <div><h3>Your money never moves.</h3><p>SimiSI doesn't trade, invest or transfer funds.</p></div>
-    <div><h3>Honest numbers.</h3><p>Plans show ranges and confidence levels, not promises.</p></div>
-  </div>
-  {% set t = testimonials[0] if testimonials else None %}
-  {% if t %}
-  <figure class="hp-voice">
-    <span class="hp-av" aria-hidden="true">{{ (t.display_name or '?')[0]|upper }}</span>
-    <div>
-      <blockquote>“{{ t.quote_text }}”</blockquote>
-      <figcaption><b>{{ t.display_name }}</b>{% if t.expertise_zone %}, {{ t.expertise_zone }}{% endif %}</figcaption>
-    </div>
-  </figure>
-  <p class="disclose">{{ legal('typical_results') }}</p>
-  {% endif %}
-  <p class="hp-founder">Built by JD Delphonse, a program manager with 15+ years at Adobe, Dell, JPMorgan Chase and Wells Fargo, who went independent himself.</p>
-</div></section>
-
-<!-- 6. PRICING AND FAQ -->
-{% set bg.n = bg.n + 1 %}<section id="pricing"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
-  <h2 class="hp-h2">Start free. Pay once if you want the full plan.</h2>
-  <div class="prices hp-prices">
-    <div class="tier">
-      <span class="badge ghost">Free, no card</span>
-      <h3>Bio page</h3>
-      <div class="amt">Free</div>
-      <ul><li>Professional page from your resume</li><li>Visitor assistant that answers questions for you</li><li>Lead capture</li><li>Listing in the SimiSI professionals directory</li><li>Free Founder Track preview of your startup idea</li><li>Eligibility to apply as a partner and earn commission</li><li>No credit card required</li></ul>
-      <div class="go">{% if member %}<a class="btn" href="{{ url_for('pages.dashboard') }}">Go to your dashboard</a>{% else %}<a class="btn" href="{{ register }}">Start with a free bio page</a>{% endif %}</div>
-    </div>
-    <div class="tier feature">
-      <span class="badge">One time</span>
-      <h3>Full plan</h3>
-      {% if pricing.is_discounted %}
-      <div class="price-discounted">
-        <span class="price-current">{{ pricing.current_price }}</span>
-        <span class="price-original">{{ pricing.original_price }}</span>
-        <span class="price-label-badge">{{ pricing.label or (pricing.discount_pct ~ '% launch pricing') }}</span>
-      </div>
-      {% if pricing.expires_at %}<div class="price-countdown" id="priceCountdown" data-expires="{{ pricing.expires_at }}"></div>{% endif %}
-      {% elif pricing.available %}
-      <div class="amt">{{ pricing.current_price }}</div>
-      {% else %}
-      <div class="amt" style="font-size:32px;">See price at checkout</div>
-      {% endif %}
-      <div class="terms">One-time payment, no subscription</div>
-      <ul><li>24-month income plan</li><li>Your first steps</li><li>AI assistants</li><li>Skills map</li></ul>
-      <div class="go"><a class="btn primary" href="{{ plan_url }}">See my plan</a></div>
-    </div>
-  </div>
-  <p class="price-note">Prices in US dollars. The current price is always confirmed at checkout.</p>
-</div></section>
-
-{% set bg.n = bg.n + 1 %}<section id="faq"{% if bg.n is odd %} class="tint"{% endif %}><div class="wrap">
-  <div class="faq">
-    <div class="intro"><h2>Questions</h2><p>Anything else? Email <a class="link" href="mailto:simi@simisi.io">simi@simisi.io</a>.</p></div>
-    <div class="qa">
-      <details open><summary>Who is this for?</summary><div class="a">Experienced professionals who were laid off, or who want to earn on their own terms.</div></details>
-      <details><summary>Is this financial advice?</summary><div class="a">No. It's a planning tool. Plans show estimated ranges, not a guarantee. {{ legal('l5_note_short') }}</div></details>
-      <details><summary>Do I need a business already?</summary><div class="a">No. Most people start with only a resume.</div></details>
-      <details><summary>What do the AI assistants actually do?</summary><div class="a">They write first drafts of emails, pages and posts, and send only on the channels you switch on. Turn a channel off and nothing goes out on it until you approve.</div></details>
-      <details><summary>Will SimiSI email people without my permission?</summary><div class="a">Only on channels you allow. Outreach runs on your plan's email channel, which is on by default so your campaign can start; switch it off and every message waits for your okay. A one-off send always asks you to confirm the exact emails first, with an unsubscribe link in each. Anyone who opts out or is marked do-not-contact is never emailed.</div></details>
-      <details><summary>Is it a subscription?</summary><div class="a">No. The full plan is a one-time payment{% if pricing.is_discounted %}: normally {{ pricing.original_price }}, now {{ pricing.current_price }}{% elif pricing.available and not pricing.free %} of {{ pricing.current_price }}{% endif %}.</div></details>
-    </div>
-  </div>
-</div></section>
-
-<!-- 7. FINAL CALL TO ACTION -->
-<section class="close" id="begin" aria-labelledby="closeH"><div class="wrap">
-  <h2 id="closeH">See where your experience can take you.</h2>
-  <p class="lede">Upload your resume and get your plan in about 3 minutes.</p>
-  <div class="ctas"><a class="btn primary" href="{{ plan_url }}">See my plan</a></div>
-  <p class="small">{% if member %}Or <a class="link" href="{{ url_for('pages.dashboard') }}">go to your dashboard</a>{% else %}Or <a class="link" href="{{ register }}">start with a free bio page</a>{% endif %}</p>
-</div></section>
-
-<!-- 8. ALSO FOR -->
-<aside class="hp-also" aria-labelledby="alsoH"><div class="wrap">
-  <h2 id="alsoH">Also for</h2>
-  <ul>
-    <li><b>Employers and HR</b><span>Help your departing employees land on their feet.</span><a class="link" href="{{ url_for('marketing.transition_package') }}">Transition Package</a></li>
-    {# Same gate as the menu and footer: /founder 404s while the track is off. #}
-    {% if founder_public() %}<li><b>Founders</b><span>Turn your idea into a plan, a team of AI agents and an investor page.</span><a class="link" href="{{ url_for('founder.intro') }}">Founder Track</a></li>{% endif %}
-    <li><b>Coaches and advisors</b><span>Give clients a plan, and earn {{ partner_pct }}% when they use it.</span><a class="link" href="{{ url_for('pages.partner_apply_page') }}">Partner program</a></li>
-    {% if playbook_url %}<li><b>Readers</b><span>The method behind SimiSI, in book form.</span><a class="link" href="{{ playbook_url }}" target="_blank" rel="noopener">The Playbook</a></li>{% endif %}
-  </ul>
-</div></aside>
+{% include 'home/_hero.html' %}
+{% include 'home/_audience.html' %}
+{% include 'home/_problem.html' %}
+{% include 'home/_how.html' %}
+{% include 'home/_case.html' %}
+{% include 'home/_trust.html' %}
+{% include 'home/_pricing.html' %}
+{% include 'home/_faq.html' %}
+{% include 'home/_closing.html' %}
 {% endblock %}
 
 {% block footer %}
@@ -275,34 +65,5 @@
     <source src="{{ url_for('static', filename='media/simisi_onboarding_full.mp4') }}" type="video/mp4">
   </video>
 </dialog>
-<script>
-(function () {
-  var v = document.getElementById('heroVideo'), snd = document.getElementById('heroSound');
-  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (v) {
-    if (still) { v.controls = true; } else { v.play().catch(function () { v.controls = true; }); }
-    snd.addEventListener('click', function () {
-      v.muted = !v.muted;
-      if (!v.muted) { v.currentTime = 0; v.play().catch(function () {}); }
-      snd.setAttribute('aria-pressed', String(!v.muted));
-      snd.querySelector('span').textContent = v.muted ? 'Sound on' : 'Sound off';
-    });
-  }
-  var dlg = document.getElementById('fullVideoModal'), fv = document.getElementById('fullVideo');
-  var btn = document.getElementById('fullVideoBtn');
-  if (dlg && btn && typeof dlg.showModal === 'function') {
-    btn.addEventListener('click', function () {
-      if (v) v.pause();
-      dlg.showModal(); fv.currentTime = 0; fv.play().catch(function () {});
-    });
-    var close = function () { fv.pause(); if (dlg.open) dlg.close(); if (v && !still) v.play().catch(function () {}); };
-    document.getElementById('fullVideoClose').addEventListener('click', close);
-    dlg.addEventListener('click', function (e) { if (e.target === dlg) close(); });
-    dlg.addEventListener('cancel', function () { fv.pause(); });
-  } else if (btn) {
-    btn.addEventListener('click', function () { window.open(fv.querySelector('source').src, '_blank'); });
-  }
-})();
-</script>
-<script src="{{ url_for('static', filename='js/home.js', v='20261217') }}" defer></script>
+<script src="{{ url_for('static', filename='js/home.js', v='20261230a') }}" defer></script>
 {% endblock %}

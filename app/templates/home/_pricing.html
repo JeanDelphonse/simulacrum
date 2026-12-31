@@ -1,0 +1,43 @@
+{#- Plan and pricing: id="plan" on the section, id="pricing" on the cards, so both
+    sub-menu links land. Prices from pricing_context() via home_page.price_view. -#}
+<section class="hm-sec" id="plan" aria-labelledby="hmPlanH">
+  <div class="hm-wrap">
+    <h2 id="hmPlanH">Start free. Pay once if you want the full plan.</h2>
+    <p class="hm-body">No subscription. Prices in US dollars, confirmed at checkout.</p>
+    <div class="hm-prices" id="pricing">
+      <div class="hm-tier">
+        <h3>Bio page</h3>
+        <div class="hm-amt">Free</div>
+        <div class="hm-terms">No card needed</div>
+        <ul class="hm-ticks">
+          <li>Professional page from your resume</li><li>Visitor assistant that answers questions for you</li>
+          <li>Lead capture</li><li>Listing in the SimiSI professionals directory</li>
+          <li>Free Founder Track preview of your startup idea</li><li>Eligibility to apply as a partner and earn commission</li>
+          <li>No credit card required</li>
+        </ul>
+        <div class="hm-go">{% if h.member %}<a class="btn hm-btn-outline" href="{{ h.links.dashboard }}">Go to your dashboard</a>{% else %}<a class="btn hm-btn-outline" href="{{ h.links.register }}">Start with a free bio page</a>{% endif %}</div>
+      </div>
+      <div class="hm-tier hm-tier--full">
+        {% set P = h.price %}
+        <div class="hm-tier-top"><h3>Full plan</h3>{% if P.pill %}<span class="hm-pill-gold">{{ P.pill }}</span>{% endif %}</div>
+        {% if P.kind == 'launch' %}
+        <div class="hm-amt">{{ P.amount }} <s class="hm-was"><span class="sr">Regular price </span>{{ P.was }}</s></div>
+        {% if P.expires_at %}<div class="hm-countdown" id="priceCountdown" data-expires="{{ P.expires_at }}"></div>{% endif %}
+        {% elif P.kind in ('regular', 'free') %}
+        <div class="hm-amt">{{ P.amount }}</div>
+        {% else %}
+        <div class="hm-amt hm-amt--sm">See price at checkout</div>
+        {% endif %}
+        <div class="hm-terms">One-time payment</div>
+        <ul class="hm-ticks">
+          <li><b>24-month income plan</b> Realistic monthly ranges for each way you could earn, in the order to try them.</li>
+          <li><b>Your first 5 steps</b> A checklist you can start today, not a strategy deck.</li>
+          <li><b>AI assistants</b> Draft outreach, pages and posts, and act only on the channels you allow.</li>
+          <li><b>Skills map</b> Which of your skills are worth the most outside a full-time job.</li>
+          <li><b>Everything in the free bio page</b></li>
+        </ul>
+        <div class="hm-go"><a class="btn primary" href="{{ h.links.plan }}">See my plan</a></div>
+      </div>
+    </div>
+  </div>
+</section>

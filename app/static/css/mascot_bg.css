@@ -1,0 +1,38 @@
+/* Simi mascot lift-off background (moved from css/home.css for home v2).
+   Markup: <div class="mascot-bg" aria-hidden="true"><span class="shadow"></span>
+   {{ mascot_svg('print') }}{{ mascot_svg('lift') }}</div> inside a .has-mascot-bg box.
+   Home v2 (HOME_V2_PLAN.md decision 10): the print sits at ~13% opacity, a copy
+   lifts every 5 s and never gets brighter than the print, so Simi stays faded.
+   Decorative: pointer-events none, aria-hidden, still under reduced motion. */
+.has-mascot-bg { position: relative; overflow: hidden; isolation: isolate; }
+.mascot-bg { position: absolute; z-index: 2; pointer-events: none; aspect-ratio: 180/330;
+  left: clamp(280px, 44.5vw, 660px); top: 48px; width: clamp(150px, 15vw, 210px); }
+.mascot-bg svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* 1. the flat print: always there, part of the background */
+.mascot-bg .print { opacity: .13; filter: grayscale(1) brightness(.4); }
+/* 2. the copy that peels up off the print */
+.mascot-bg .lift { opacity: 0; transform-origin: 50% 100%; animation: mbLift 5s cubic-bezier(.3,.6,.2,1) infinite; }
+/* 3. its shadow on the page */
+.mascot-bg .shadow { position: absolute; left: 18%; right: 18%; bottom: -6px; height: 18px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(13,27,62,.25), rgba(13,27,62,0)); opacity: 0;
+  animation: mbShadow 5s cubic-bezier(.3,.6,.2,1) infinite; }
+/* 5 s loop (the original demo timing): rise 0.5 s, hold ~1 s, lift away and
+   vanish 0.7 s, rest. Peak opacity .13 = the print, so it stays faded. */
+@keyframes mbLift {
+  0%   { opacity: 0;   transform: translateY(0) scale(1); }
+  10%  { opacity: .13; transform: translateY(-14px) scale(1.04); }
+  30%  { opacity: .13; transform: translateY(-20px) scale(1.06); }
+  44%  { opacity: 0;   transform: translateY(-56px) scale(1.08); }
+  100% { opacity: 0;   transform: translateY(0) scale(1); }
+}
+@keyframes mbShadow {
+  0%   { opacity: 0;   transform: scaleX(.9); }
+  10%  { opacity: .2;  transform: scaleX(1); }
+  30%  { opacity: .15; transform: scaleX(.95); }
+  44%  { opacity: 0;   transform: scaleX(.7); }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .mascot-bg .lift, .mascot-bg .shadow { animation: none; opacity: 0; } }
+/* The artwork is the logo SVG (partials/_mascot_svg.html); its blink and wave
+   hooks from css/system.css stay off here, so only the lift-off moves. */
+.mascot-bg .lm-eyes, .mascot-bg .lm-arm { animation: none; }

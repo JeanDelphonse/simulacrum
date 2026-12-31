@@ -1,0 +1,24 @@
+{#- Case study: the existing sample plan, labelled as a composite example. id="model"
+    is the footer's "The model for professionals" anchor. -#}
+<section class="hm-sec hm-grey" id="model" aria-labelledby="hmCaseH">
+  <div class="hm-wrap">
+    <div class="hm-case-head">
+      <div>
+        <h2 id="hmCaseH">One career, five ways to earn</h2>
+        <p class="hm-body">Sample plan: senior program manager, 15 years, laid off in 2026.</p>
+        <p class="hm-disclose">{{ legal('illustrative_label') }} {{ legal('estimate_label') }}.</p>
+      </div>
+      <a class="hm-textlink" href="{{ h.links.methodology }}">How the five-layer model works →</a>
+    </div>
+    <div class="hm-case-cols">
+      {% for r in h.rows %}
+      <div class="hm-case-col">
+        <span class="hm-when">{{ r.when }}</span>
+        <b>{{ r.stream }}</b>
+        <strong>{{ r.range }}<small>{{ r.per }}</small></strong>
+        <p><span>First action:</span> {{ r.action }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>

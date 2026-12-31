@@ -1,0 +1,14 @@
+{#- Who it's for: four link cards (HOME_V2_PLAN.md §7 "sorting"). The Founder card
+    follows founder_public() like the menu. -#}
+<nav class="hm-aud" aria-label="Who it's for">
+  <div class="hm-wrap">
+    <ul class="hm-aud-list">
+      {% for c in h.audience %}
+      <li><a class="hm-aud-card{{ ' is-selected' if c.selected }}" href="{{ c.href }}">
+        <span class="hm-aud-who">{{ c.who }}</span>
+        <span class="hm-aud-title">{{ c.title }} <span aria-hidden="true">→</span></span>
+      </a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</nav>
