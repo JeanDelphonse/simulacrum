@@ -397,13 +397,13 @@ def _get_hero_cards(limit: int = 4) -> list:
 @pages_bp.route('/')
 def index():
     from app.services import site_context
+    from app.services.home_page import build_home
     data = _get_landing_data()
-    return render_template('landing.html',
-                           testimonials=data['testimonials'],
-                           pricing=site_context.pricing_context(),
-                           partner_pct=_partner_commission_pct(),
-                           member_plan_url=_member_plan_url(),
-                           playbook_url=current_app.config['PLAYBOOK_URL'])
+    playbook_url = current_app.config['PLAYBOOK_URL']
+    # Home v2 (HOME_V2_PLAN.md): every value the page shows, as plain data.
+    h = build_home(current_user, data['testimonials'], site_context.pricing_context(),
+                   _partner_commission_pct(), _member_plan_url(), playbook_url)
+    return render_template('landing.html', h=h, playbook_url=playbook_url)
 
 
 def _member_plan_url():

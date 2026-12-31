@@ -101,6 +101,10 @@ _SPEC = {
                          'Dashboard: which simulation "Pick up where you left off" shows',
                          'latest_cycle: the complete simulation with the most recent cycle (on a tie or with no '
                          'cycles, the newest one). latest_created: always the newest complete simulation.'),
+    'home_setup_minutes': ('int', 3, (1, 60), 'Home page: minutes to get a plan ("about N minutes")',
+                           'Shown in the hero and closing note lines on the home page.'),
+    'home_walkthrough_minutes': ('int', 3, (1, 60), 'Home page: length of the walkthrough video (minutes)',
+                                 'Shown in "Watch the N-minute walkthrough". Change it when the video changes.'),
     'agent_worker_budget_seconds': ('int', 600, (60, 3300), 'Agent worker: how long one run keeps starting agents (seconds)',
                                     'cron_agents.py runs every minute. After this long it starts no new agent and '
                                     'leaves the rest to the next run (the agent already running always finishes).'),
