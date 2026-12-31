@@ -1,38 +1,100 @@
-/* Simi mascot lift-off background (moved from css/home.css for home v2).
-   Markup: <div class="mascot-bg" aria-hidden="true"><span class="shadow"></span>
-   {{ mascot_svg('print') }}{{ mascot_svg('lift') }}</div> inside a .has-mascot-bg box.
-   Home v2 (HOME_V2_PLAN.md decision 10): the print sits at ~13% opacity, a copy
-   lifts every 5 s and never gets brighter than the print, so Simi stays faded.
-   Decorative: pointer-events none, aria-hidden, still under reduced motion. */
+/* Simi under the white page: the home hero's mascot effect
+   (docs/CLAUDE_CODE_PROMPT_Home_Mascot_Update.md, HOME_MASCOT_LIFT_REPORT.md).
+
+   Markup (home/_hero.html), inside a .has-mascot-bg box:
+     <div class="mascot-stage" aria-hidden="true">
+       <div class="mascot-sheet"></div>                          behind Simi: the white page shifting
+       <div class="mascot-bg">{{ mascot_svg('print') }}</div>   Simi, whitened, pushing up
+       <div class="mascot-veil"></div>                           over Simi: the white surface he is under
+     </div>
+   plus .warp on each headline word and on the subheadline, which ride the bulge.
+
+   All four animations share one loop: flat until 60%, peak at 78%, settled by 90%.
+   The un-animated styles equal the rest frame, so reduced motion shows Simi still.
+   Decorative only: aria-hidden, pointer-events none, below the hero content. */
+
 .has-mascot-bg { position: relative; overflow: hidden; isolation: isolate; }
-.mascot-bg { position: absolute; z-index: 2; pointer-events: none; aspect-ratio: 180/330;
-  left: clamp(280px, 44.5vw, 660px); top: 48px; width: clamp(150px, 15vw, 210px); }
-.mascot-bg svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-/* 1. the flat print: always there, part of the background */
-.mascot-bg .print { opacity: .13; filter: grayscale(1) brightness(.4); }
-/* 2. the copy that peels up off the print */
-.mascot-bg .lift { opacity: 0; transform-origin: 50% 100%; animation: mbLift 5s cubic-bezier(.3,.6,.2,1) infinite; }
-/* 3. its shadow on the page */
-.mascot-bg .shadow { position: absolute; left: 18%; right: 18%; bottom: -6px; height: 18px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(13,27,62,.25), rgba(13,27,62,0)); opacity: 0;
-  animation: mbShadow 5s cubic-bezier(.3,.6,.2,1) infinite; }
-/* 5 s loop (the original demo timing): rise 0.5 s, hold ~1 s, lift away and
-   vanish 0.7 s, rest. Peak opacity .13 = the print, so it stays faded. */
-@keyframes mbLift {
-  0%   { opacity: 0;   transform: translateY(0) scale(1); }
-  10%  { opacity: .13; transform: translateY(-14px) scale(1.04); }
-  30%  { opacity: .13; transform: translateY(-20px) scale(1.06); }
-  44%  { opacity: 0;   transform: translateY(-56px) scale(1.08); }
-  100% { opacity: 0;   transform: translateY(0) scale(1); }
+
+/* ---- Tuning: every size and timing in one place ---- */
+.has-mascot-bg {
+  --ml-loop: 5s;                 /* one loop shared by emerge, sheet, veil, warp */
+  --ml-ease: ease-in-out;
+  --ml-sheet: 560px;             /* sheet circle diameter */
+  --ml-veil-w: 420px;            /* veil size */
+  --ml-veil-h: 440px;
+  --ml-ks: 1;                    /* multiplier on every word's --k (halved under 900px) */
 }
-@keyframes mbShadow {
-  0%   { opacity: 0;   transform: scaleX(.9); }
-  10%  { opacity: .2;  transform: scaleX(1); }
-  30%  { opacity: .15; transform: scaleX(.95); }
-  44%  { opacity: 0;   transform: scaleX(.7); }
-  100% { opacity: 0; }
+
+/* ---- The stage: Simi's box; sheet and veil are centred on it ---- */
+.mascot-stage { position: absolute; z-index: 0; pointer-events: none; aspect-ratio: 180/330; }
+.mascot-stage > * { pointer-events: none; }
+
+/* ---- Sheet: faint shadow ring with a white highlight outside it ---- */
+.mascot-sheet { position: absolute; width: var(--ml-sheet); height: var(--ml-sheet); border-radius: 50%;
+  left: calc(50% - var(--ml-sheet) / 2); top: calc(50% - var(--ml-sheet) / 2);
+  background: radial-gradient(closest-side, rgba(255,255,255,0) 52%, rgba(13,27,62,.055) 72%,
+                              rgba(255,255,255,.9) 86%, rgba(255,255,255,0) 100%);
+  opacity: .2; transform: scale(.9);
+  animation: ml-sheet var(--ml-loop) var(--ml-ease) infinite; }
+@keyframes ml-sheet {
+  0%, 60%, 100% { transform: scale(.9); opacity: .2; }
+  78%           { transform: scale(1.07) translateY(-10px) skewX(-2deg); opacity: 1; }
+  90%           { transform: scale(.97) translateY(-2px); opacity: .5; }
 }
-@media (prefers-reduced-motion: reduce) { .mascot-bg .lift, .mascot-bg .shadow { animation: none; opacity: 0; } }
-/* The artwork is the logo SVG (partials/_mascot_svg.html); its blink and wave
-   hooks from css/system.css stay off here, so only the lift-off moves. */
+
+/* ---- Simi (the ghost): whitened, white on white with pale-grey features ---- */
+.mascot-bg { position: absolute; inset: 0; transform-origin: 50% 100%;
+  opacity: .9; filter: blur(1.4px) drop-shadow(0 1px 1px rgba(13,27,62,.05));
+  animation: ml-emerge var(--ml-loop) var(--ml-ease) infinite; }
+.mascot-bg svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
+  filter: grayscale(1) contrast(.14) brightness(1.85); }
+@keyframes ml-emerge {
+  0%, 60%, 100% { transform: translateY(0) scale(1); opacity: .9;
+                  filter: blur(1.4px) drop-shadow(0 1px 1px rgba(13,27,62,.05)); }
+  78%           { transform: translateY(-14px) scale(1.025); opacity: .68;
+                  filter: blur(.6px) drop-shadow(0 18px 26px rgba(13,27,62,.14)); }
+  90%           { transform: translateY(-3px) scale(1.005); opacity: .82;
+                  filter: blur(1.1px) drop-shadow(0 6px 10px rgba(13,27,62,.08)); }
+}
+/* The artwork is the logo SVG (partials/_mascot_svg.html); its blink and wave hooks
+   from css/system.css stay off here. There is no random body colour on this site;
+   if one is added, keep it out of the hero, where the whitening would wash it out. */
 .mascot-bg .lm-eyes, .mascot-bg .lm-arm { animation: none; }
+
+/* ---- Veil: the white surface over Simi ---- */
+.mascot-veil { position: absolute; width: var(--ml-veil-w); height: var(--ml-veil-h);
+  left: calc(50% - var(--ml-veil-w) / 2); top: calc(50% - var(--ml-veil-h) / 2);
+  background: radial-gradient(ellipse at 42% 32%, rgba(255,255,255,.78), rgba(255,255,255,.5) 55%,
+                              rgba(255,255,255,0) 72%);
+  opacity: 1; animation: ml-veil var(--ml-loop) var(--ml-ease) infinite; }
+@keyframes ml-veil {
+  0%, 60%, 100% { opacity: 1; transform: none; }
+  78%           { opacity: .55; transform: translateY(-12px) scale(1.03); }
+  90%           { opacity: .85; transform: translateY(-3px); }
+}
+
+/* ---- Words ride the bulge: --k how much (0..1), --d tilt direction ---- */
+.has-mascot-bg .warp { display: inline-block; transform-origin: 50% 100%;
+  animation: ml-warp var(--ml-loop) var(--ml-ease) infinite; }
+.has-mascot-bg p.warp { display: block; transform-origin: 100% 0; }
+@keyframes ml-warp {
+  0%, 60%, 100% { transform: none; text-shadow: none; }
+  78%           { transform: translateY(calc(var(--k) * var(--ml-ks) * -9px))
+                             scale(calc(1 + var(--k) * var(--ml-ks) * .045))
+                             rotate(calc(var(--k) * var(--ml-ks) * var(--d) * 1.6deg));
+                  text-shadow: 0 calc(var(--k) * var(--ml-ks) * 6px) calc(var(--k) * var(--ml-ks) * 10px) rgba(13,27,62,.12); }
+  90%           { transform: translateY(calc(var(--k) * var(--ml-ks) * -2px))
+                             scale(calc(1 + var(--k) * var(--ml-ks) * .01));
+                  text-shadow: none; }
+}
+@media (max-width: 900px) {           /* the hero stacks: half the ride */
+  .has-mascot-bg { --ml-ks: .5; }
+}
+@media (max-width: 640px) {           /* a smaller Simi needs a smaller sheet and veil */
+  .has-mascot-bg { --ml-sheet: 320px; --ml-veil-w: 240px; --ml-veil-h: 250px; }
+}
+
+/* ---- Reduced motion: everything still, at the rest frame ---- */
+@media (prefers-reduced-motion: reduce) {
+  .mascot-bg, .mascot-sheet, .mascot-veil, .has-mascot-bg .warp { animation: none; }
+}

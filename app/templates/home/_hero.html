@@ -2,18 +2,20 @@
     line, the sample plan card (example figures) and the faded mascot. -#}
 {% import 'partials/_mascot_svg.html' as mascot_ui %}
 <header class="hm-hero has-mascot-bg" id="top">
-  {# Simi printed faintly over the hero; a copy lifts off every 5 s (css/mascot_bg.css).
-     Decorative, never clickable, still under reduced motion. #}
-  <div class="mascot-bg" aria-hidden="true">
-    <span class="shadow"></span>
-    {{ mascot_ui.mascot_svg('print') }}
-    {{ mascot_ui.mascot_svg('lift') }}
+  {# Simi under the white page (css/mascot_bg.css): the sheet shifts behind him, he
+     pushes up (whitened), the veil is the white surface over him; the headline
+     words ride the bulge. One 5 s loop. Decorative: aria-hidden, never clickable,
+     still under reduced motion. #}
+  <div class="mascot-stage" aria-hidden="true">
+    <div class="mascot-sheet"></div>
+    <div class="mascot-bg">{{ mascot_ui.mascot_svg('print') }}</div>
+    <div class="mascot-veil"></div>
   </div>
   <div class="hm-wrap hm-hero-grid">
     <div class="hm-hero-copy">
       <p class="hm-eyebrow">For professionals after a layoff, or planning to go independent</p>
-      <h1>Your next 21 days, mapped out before you live them.</h1>
-      <p class="hm-lede">Upload your resume. SimiSI shows what you could realistically earn from consulting, speaking, courses and more, and which step to take first. Then AI helps you take it.</p>
+      <h1 aria-label="{{ h.headline }}">{% for w in h.headline_words %}<span class="warp" style="--k:{{ w.k }};--d:{{ w.d }}">{{ w.word }}</span>{{ ' ' if not loop.last }}{% endfor %}</h1>
+      <p class="hm-lede warp" style="--k:.3;--d:1">Upload your resume. SimiSI shows what you could realistically earn from consulting, speaking, courses and more, and which step to take first. Then AI helps you take it.</p>
       {% include 'home/_ctas.html' %}
     </div>
 
