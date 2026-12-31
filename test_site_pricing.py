@@ -83,9 +83,10 @@ def main():
         check('checkout charges $83.50', api['amount_usd'] == '$83.50', api)
         pricing_html = page.split('id="pricing"')[1].split('</section>')[0]
         check('card shows the original struck through next to the current price',
-              '<span class="price-original">$167</span>' in pricing_html
-              and '<span class="price-current">$83.50</span>' in pricing_html)
-        check('card labels it "50% launch pricing"', '50% launch pricing' in text_of(pricing_html))
+              '<s class="hm-was"><span class="sr">Regular price </span>$167</s>' in pricing_html
+              and '<div class="hm-amt">$83.50 ' in pricing_html)
+        check('card labels it "Launch special" (Home v2; an Admin label replaces it)',
+              'class="hm-pill-gold">Launch special<' in pricing_html)
         check('FAQ quotes original and current from the same source (the old bug)',
               'normally $167, now $83.50' in text)
         check('FAQ doesn\'t quote the undiscounted price alone', 'one-time payment of $167' not in text)
@@ -132,10 +133,10 @@ def main():
               desc.group(1) if desc else None)
         how_html = page.split('id="how"')[1].split('</section>')[0]
         check('B: three how-it-works steps, upload / plan / first step with help',
-              how_html.count('<li><h3>') == 3 and all(t in text_of(how_html) for t in (
+              how_html.count('class="hm-stepcard"') == 3 and all(t in text_of(how_html) for t in (
                   'Upload your resume', 'See your plan', 'Take the first step, with help')))
-        check('C: the trust section says who is in charge', 'You stay in charge' in text
-              and 'Your money never moves.' in text)
+        check('C: the trust section says who is in charge', 'You stay in control.' in text
+              and 'We never touch your money.' in text)
         check('F: no integrations section on the home page', 'id="integrations"' not in page)
         check('G: no agent-count headline', '49 agents' not in text and '49 AI agents' not in text)
         check('H: FAQ "Will SimiSI email people without my permission?"',

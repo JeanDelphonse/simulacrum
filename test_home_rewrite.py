@@ -1,4 +1,6 @@
-"""Homepage rewrite (Dec 2026): the page a first-time visitor sees.
+"""Homepage rewrite (Dec 2026), updated for Home v2 (HOME_V2_PLAN.md): the page a
+first-time visitor sees. test_home_v2.py covers the v2-only checks (menu/footer
+snapshots, launch pricing, settings, the mascot).
 
 Checks the section order and copy, that the removed blocks are gone, that the
 price and the partner share come from Admin (never hardcoded), that every
@@ -68,43 +70,44 @@ def main():
         page = r.get_data(as_text=True)
         text = text_of(page)
         check('the home page renders', r.status_code == 200, r.status_code)
-        order = ['id="top"', 'id="problem"', 'id="how"', 'id="plan"', 'id="trust"', 'id="pricing"', 'id="faq"',
-                 'id="begin"', 'id="alsoH"']
+        order = ['id="top"', 'class="hm-aud"', 'id="problem"', 'id="how"', 'id="model"', 'id="trust"', 'id="plan"',
+                 'id="pricing"', 'id="faq"', 'id="begin"']
         pos = [page.find(x) for x in order]
-        check('sections in order: hero, problem, how it works, what you get, trust, pricing, FAQ, final CTA, Also for',
+        check('sections in order: hero, who it\'s for, problem, how it works, case study, trust, pricing, FAQ, closing',
               all(p > 0 for p in pos) and pos == sorted(pos), pos)
         footer_at = page.find('<footer class="pf"')
-        check('the "Also for" strip sits right above the existing footer', 0 < pos[-1] < footer_at)
+        check('the closing section sits right above the existing footer', 0 < pos[-1] < footer_at)
         for s in ('For professionals after a layoff, or planning to go independent',
-                  'Your next 24 months, mapped out before you live them.',
+                  'Your next 21 days, mapped out before you live them.',
                   'Upload your resume. SimiSI shows what you could realistically earn from consulting, speaking, '
                   'courses and more, and which step to take first. Then AI helps you take it.',
-                  'Free to start. No credit card. Takes about 3 minutes.',
+                  'Free to start · no credit card · about 3 minutes',
                   "You have years of experience. You don't have a plan.",
                   'What am I actually worth on my own?', 'Where do I even start?',
                   "I don't have time to build all of it.",
                   'From resume to first paying client, in three steps',
-                  'Your plan includes', '24-month income plan', 'Your first 5 steps', 'Free professional bio page',
-                  'Skills map', 'Sample plan: senior program manager, 15 years, laid off in 2026',
-                  'You stay in charge', 'Every action is logged.', 'Your money never moves.', 'Honest numbers.',
+                  '24-month income plan', 'Your first 5 steps', 'Skills map', 'Everything in the free bio page',
+                  'One career, five ways to earn', 'Sample plan: senior program manager, 15 years, laid off in 2026',
+                  'You stay in control.', 'You decide what goes out.', 'Every action is logged.',
+                  'We never touch your money.', 'Ranges, not promises.',
                   'Built by JD Delphonse', 'Start free. Pay once if you want the full plan.',
                   'Who is this for?', 'Is this financial advice?', 'Do I need a business already?',
                   'What do the AI assistants actually do?', 'Is it a subscription?',
-                  'See where your experience can take you.', 'Employers and HR', 'Coaches and advisors'):
+                  'See where your experience can take you.', 'Transition Package', 'Partner program'):
             check('copy: "%s"' % s[:60], s in text)
-        hero = page[page.find('id="top"'):page.find('id="problem"')]
-        check('hero visual is a plan card labelled Example, with a First step item (no chart)',
-              'class="hp-card"' in hero and '>Example<' in hero and 'Months 1–6' in hero and 'First step' in hero
-              and '<svg id="svg"' not in page and 'id="legend"' not in page)
-        check('the faint mascot background stays in the hero', '<header class="hero has-mascot-bg" id="top">' in page
-              and 'class="mascot-bg"' in hero)
+        hero = page[page.find('id="top"'):page.find('class="hm-aud"')]
+        check('hero visual is the sample plan card labelled Example figures, three bars and a first step (no chart)',
+              'class="hm-card"' in hero and 'Example figures' in hero and hero.count('class="hm-tl-bar') == 3
+              and 'Your first step · confidence: moderate' in hero and '<svg id="svg"' not in page and 'id="legend"' not in page)
+        check('the faint mascot background stays in the hero', '<header class="hm-hero has-mascot-bg" id="top">' in page
+              and '<div class="mascot-bg" aria-hidden="true">' in hero)
         how = section(page, 'how')
-        check('the onboarding video stays: 60s loop beside How it works, full walkthrough in a dialog',
+        check('the onboarding video stays: 60s loop in How it works, full walkthrough in a dialog',
               'id="heroVideo"' in how and 'simisi_onboarding_60s.mp4' in how and 'id="fullVideoModal"' in page
-              and 'simisi_onboarding_full.mp4' in page and 'id="fullVideoBtn"' in hero)
-        sample = page[page.find('class="hp-sample"'):page.find('</details>', page.find('class="hp-sample"'))]
-        check('the sample plan is a closed expander marked Example, three columns',
-              '<details class="hp-sample">' in page and '>Example<' in sample and sample.count('class="hp-when"') == 3)
+              and 'simisi_onboarding_full.mp4' in page and 'data-walkthrough' in hero)
+        case = section(page, 'model')
+        check('the case study has three columns of example figures with its composite label',
+              case.count('class="hm-when"') == 3 and legal_text.get('illustrative_label') in text_of(case))
 
         print('\n2. Removed from the home page')
         main_part = page[page.find('class="ss-subnav"'):page.find('<footer class="pf"')]   # not the menus or footer
@@ -125,8 +128,9 @@ def main():
               len(plan_hrefs) >= 4 and set(plan_hrefs) == {'/register'}, plan_hrefs)
         bio = re.findall(r'href="([^"]+)">\s*Start with a free bio page', page)
         check('"Start with a free bio page" goes to the bio page sign-up', bio and set(bio) == {'/register'}, bio)
-        check('"Or start with a free bio page" under the final CTA',
-              'Or <a class="link" href="/register">start with a free bio page</a>' in page)
+        close = section(page, 'begin')
+        check('the closing repeats both buttons', 'href="/register">See my plan' in close
+              and 'href="/register">Start with a free bio page' in close)
         local = sorted({h.split('#')[0] for h in re.findall(r'href="(/[^"]*)"', page)} - {''})
         bad = []
         for h in local:
@@ -134,11 +138,10 @@ def main():
             if code not in (200, 301, 302):
                 bad.append((h, code))
         check('every local link on the page resolves (no 404/500)', not bad and len(local) > 10, bad or local)
-        also = page[page.find('id="alsoH"'):page.find('</aside>')]
-        check('"Also for" links: Transition Package, /partners, the Playbook',
-              all(x in also for x in ('href="/transition-package"', 'href="/partners"',
-                                      'href="https://www.amazon.com/dp/EXAMPLE"')))
-        check('...Founders is hidden while the Founder Track is off (no 404 link)', 'href="/founder"' not in also)
+        aud = page[page.find('class="hm-aud"'):page.find('</nav>', page.find('class="hm-aud"'))]
+        check('Who it\'s for links: #how, Transition Package, /partners',
+              all(x in aud for x in ('href="#how"', 'href="/transition-package"', 'href="/partners"')))
+        check('...Founders is hidden while the Founder Track is off (no 404 link)', 'href="/founder"' not in aud)
         from app.services import founder_feature
         admin = User(id=generate_id(), email='admin@example.com', full_name='Ada Admin', password_hash='x',
                      is_admin=True, email_verified=True)
@@ -146,36 +149,38 @@ def main():
         db.session.commit()
         founder_feature.set_mode('founder_track', 'on', admin.id)
         on = fresh()
-        also_on = on[on.find('id="alsoH"'):on.find('</aside>')]
-        check('...and links /founder once the track is on', 'href="/founder"' in also_on
+        aud_on = on[on.find('class="hm-aud"'):on.find('</nav>', on.find('class="hm-aud"'))]
+        check('...and links /founder once the track is on', 'href="/founder"' in aud_on
               and client.get('/founder').status_code == 200)
         check('the methodology link resolves', 'href="/methodology"' in page and client.get('/methodology').status_code == 200)
 
         print('\n4. Numbers come from Admin')
-        tier = page[page.find('class="tier feature"'):page.find('class="price-note"')]
-        check('the full plan shows the Admin price ($167)', '<div class="amt">$167</div>' in tier, tier[:300])
+        tier = page[page.find('hm-tier--full'):page.find('</section>', page.find('hm-tier--full'))]
+        check('the full plan shows the Admin price ($167)', '<div class="hm-amt">$167</div>' in tier, tier[:300])
         PlatformSetting.set('simulation_price', '9900')
         db.session.commit()
         page = fresh()
-        tier = page[page.find('class="tier feature"'):page.find('class="price-note"')]
-        check('...and follows a change in Admin -> Pricing ($99)', '<div class="amt">$99</div>' in tier and '$167' not in page)
+        tier = page[page.find('hm-tier--full'):page.find('</section>', page.find('hm-tier--full'))]
+        check('...and follows a change in Admin -> Pricing ($99)', '<div class="hm-amt">$99</div>' in tier and '$167' not in page)
         check('the FAQ quotes the same price', 'one-time payment of $99' in text_of(page))
-        src = open(os.path.join(ROOT, 'app', 'templates', 'landing.html'), encoding='utf-8').read()
+        import glob
+        src = ''.join(open(f, encoding='utf-8').read() for f in
+                      [os.path.join(ROOT, 'app', 'templates', 'landing.html')] + glob.glob(os.path.join(ROOT, 'app', 'templates', 'home', '*.html')))
         body_src = re.sub(r'(?is)<(style|script)\b.*?</\1>', ' ', src)
         prices = [m.group(0) for m in re.finditer(r'\$\d[\d,]*(?:\.\d+)?', body_src)
                   if not body_src[m.end():m.end() + 1] == 'K']
-        check('no price literal in landing.html (only the $xK example ranges)', not prices, prices)
-        check('the partner share comes from the setting (default 20%)', 'earn 20% when they use it' in text_of(page))
+        check('no price literal in landing.html or home/*.html', not prices, prices)
+        check('the partner share comes from the setting (default 20%)', 'Partner program · 20%' in text_of(page))
         PlatformSetting.set('partner_commission_rate', '0.35')
         db.session.commit()
-        check('...35% when Admin sets 0.35', 'earn 35% when they use it' in text_of(fresh()))
+        check('...35% when Admin sets 0.35', 'Partner program · 35%' in text_of(fresh()))
         PlatformSetting.set('partner_commission_rate', '0.125')
         db.session.commit()
-        check('...and 12.5% stays exact', 'earn 12.5% when they use it' in text_of(fresh()))
+        check('...and 12.5% stays exact', 'Partner program · 12.5%' in text_of(fresh()))
 
         print('\n5. Trust, testimonial and disclaimers')
         page = fresh()
-        check('no testimonial slot while there are no approved testimonials', 'class="hp-voice"' not in page)
+        check('no testimonial slot while there are no approved testimonials', 'class="hm-quote"' not in page)
         u = User(id=generate_id(), email='quote@example.com', full_name='Dana Rivers', password_hash='x',
                  email_verified=True, onboarding_completed_at=datetime.utcnow())
         db.session.add(u)
@@ -187,7 +192,7 @@ def main():
         page = fresh()
         voice = section(page, 'trust')
         check('an approved testimonial fills the slot (name, area, one sentence) with the earnings disclaimer',
-              'class="hp-voice"' in voice and 'I had my first paid client within a month.' in voice
+              'class="hm-quote"' in voice and 'I had my first paid client within a month.' in voice
               and 'Program management' in voice and legal_text.get('typical_results') in voice)
         text = text_of(page)
         check('examples carry the illustrative and estimate labels',
