@@ -313,6 +313,9 @@ def main():
             return reply(tool('save_draft', kind='report', title='Weekly growth report', content=last),
                          tool('finish', result='Report saved', needs_you='none', not_verified='visitors, spend', hand_off='none'))
         fake = FakeClaude([reply(tool('run_report', report='signup_report')), after_report])
+        held = []
+        _create = fake.create
+        fake.create = lambda **kw: (held.append(db.session().in_transaction()), _create(**kw))[1]
         team.client_factory = lambda: fake
         run = team.enqueue('growth', 'weekly-report', '', 'Ada')
         check('cron-style work() runs one job', team.work() == 1)
@@ -322,6 +325,8 @@ def main():
         check('the filed report carries the live signup total',
               rep is not None and 'Total in file: %d' % sql('people') in rep.content)
         check('cost recorded', float(run.cost_usd) > 0, run.cost_usd)
+        check('no database transaction is held open during a Claude call (MySQL idle timeout)',
+              held and not any(held), held)
         obs = admin.get('/api/admin/observability/ai-team').get_json()
         row = [r for r in obs['runs'] if r['id'] == run.id]
         check('observability lists the run with status and cost',

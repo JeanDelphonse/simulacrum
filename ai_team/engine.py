@@ -70,6 +70,11 @@ class Engine:
             tokens = self.room(system, messages, tools)
             if tokens < 1000:
                 raise Halt(f"Budget reached (${run.cost_usd:.2f} spent). Work saved so far is kept")
+            # Hand the database connection back before the call: a long answer (an article
+            # with web search) can outlast MySQL's idle timeout (~300 s on GoDaddy), and a
+            # connection held open through it is dropped, failing the next save with
+            # OperationalError. The next query checks out a fresh, pre-pinged connection.
+            self.db.session.commit()
             r = self.client.messages.create(
                 model=self.model, max_tokens=tokens, tools=tools, messages=messages,
                 system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}])
