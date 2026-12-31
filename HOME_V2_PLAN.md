@@ -63,6 +63,9 @@ Changed
 - `app/services/sim_page_config.py` — `home_setup_minutes`, `home_walkthrough_minutes`.
 - `partials/_footer_public.html` — adds "People on SimiSI" to Company (the brief: only if missing; it was).
 - `test_home_rewrite.py` — updated for the new structure (same guarantees: prices from Admin, partner share, honesty, disclaimers, links).
+- `test_site_pricing.py` — the launch-price and trust-copy assertions follow the new markup ("Launch special" pill, `hm-was` strikethrough, "You stay in control.", "We never touch your money.").
+- `app/static/css/system.css` — one token, `--teal-band: #EAF7F5` (the trust band).
+- `css/home.css` 327 → 113 lines. `/methodology` (the only other `.home` page) renders pixel-identical before and after at 1440 and 390 (Playwright screenshot diff, no differing pixels).
 
 Deleted (only what no other page uses; `/methodology` keeps its rules)
 - From `css/home.css`: the mascot drop-in (moved), hero plan card, problem cards, steps, plan list, sample expander, trust, testimonial, two-tier pricing, FAQ, closing band, "Also for", hero video and walkthrough dialog rules.

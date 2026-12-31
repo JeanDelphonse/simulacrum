@@ -51,18 +51,19 @@ def main():
                 copies += io.open(os.path.join(root, f), encoding='utf-8').read().count('M146,46 C150,16 174,8 194,4')
     check('the logo and hero artwork lives in one file', copies == 1, copies)
 
-    section('The hero lift-off (docs/marketing/simisi_mascot_liftoff.html)')
-    home_css = io.open('app/static/css/home.css', encoding='utf-8').read()
-    check('a 10 s loop (owner, 2026-11-04; the demo ran 5 s)',
-          'animation:mbLift 10s' in home_css and 'animation:mbShadow 10s' in home_css)
-    check('the lift itself keeps the demo timing (stops halved to 5/15/22%)',
-          '  5%  {opacity:.22;' in home_css and '  15% {opacity:.22;' in home_css and '  22% {opacity:0;' in home_css)
-    check('the lifted copy peaks at .22 and the print sits at .07',
-          '{opacity:.22;transform:translateY(-14px)' in home_css and '.mascot-bg .print{opacity:.07;' in home_css)
-    check('never blocks clicks', '.mascot-bg{position:absolute;z-index:5;pointer-events:none;' in home_css)
+    section('The hero lift-off (css/mascot_bg.css; Home v2 brief: ~13%, every 5 s, stays faded)')
+    css = io.open('app/static/css/mascot_bg.css', encoding='utf-8').read()
+    check('a 5 s loop (Home v2 brief, 2026-12-30; was 10 s from 2026-11-04)',
+          'animation: mbLift 5s' in css and 'animation: mbShadow 5s' in css)
+    check('the lift keeps the demo timing (stops 10/30/44%)',
+          '  10%  { opacity: .13;' in css and '  30%  { opacity: .13;' in css and '  44%  { opacity: 0;' in css)
+    check('the print sits at .13 and the lifted copy never gets brighter',
+          '.mascot-bg .print { opacity: .13;' in css and 'opacity: .2' not in css.split('@keyframes mbLift')[1].split('}\n}')[0])
+    check('never blocks clicks', 'pointer-events: none' in css.split('.mascot-bg {')[1].split('}')[0])
     check('reduced motion shows only the print',
-          '@media(prefers-reduced-motion:reduce){.mascot-bg .lift,.mascot-bg .shadow{animation:none;opacity:0;}}' in home_css)
-    check('the logo blink stays off in the hero copy', '.mascot-bg .lm-eyes,.mascot-bg .lm-arm{animation:none;}' in home_css)
+          '@media (prefers-reduced-motion: reduce) { .mascot-bg .lift, .mascot-bg .shadow { animation: none; opacity: 0; } }' in css)
+    check('the logo blink stays off in the hero copy', '.mascot-bg .lm-eyes, .mascot-bg .lm-arm { animation: none; }' in css)
+    check('home.css no longer carries the lift-off', 'mbLift' not in io.open('app/static/css/home.css', encoding='utf-8').read())
 
     css = io.open('app/static/css/system.css', encoding='utf-8').read()
     check('system.css animates those hooks', '.lm-eyes {' in css and '.ss-logo:hover .lm-arm' in css)
@@ -85,16 +86,16 @@ def main():
         home = client.get('/').get_data(as_text=True)
         check('the retired walker is gone from the home page',
               'class="walker"' not in home and 'm-stop-1' not in home)
-        hero = home.split('<header class="hero has-mascot-bg" id="top">')[1] if 'has-mascot-bg' in home else ''
-        first = hero.split('<div class="wrap hero-top">')[0]
+        hero = home.split('<header class="hm-hero has-mascot-bg" id="top">')[1] if 'has-mascot-bg' in home else ''
+        first = hero.split('<div class="hm-wrap hm-hero-grid">')[0]
         check('the mascot is the first child of the hero, hidden from assistive tech',
               '<div class="mascot-bg" aria-hidden="true">' in first
               and first.count('<svg class="print"') == 1 and first.count('<svg class="lift"') == 1
               and '<span class="shadow"></span>' in first)
         check('…on the home page only', 'mascot-bg' not in client.get('/login').get_data(as_text=True)
               and 'mascot-bg' not in client.get('/careers').get_data(as_text=True))
-        check('the headline is the homepage rewrite\'s',
-              'Your next 24 months, mapped out before you live them.' in home)
+        check('the headline is Home v2\'s',
+              'Your next 21 days, mapped out before you live them.' in home)
 
     print('\n{} passed, {} failed'.format(len(PASS), len(FAIL)))
     if FAIL:

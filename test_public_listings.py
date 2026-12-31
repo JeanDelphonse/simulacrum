@@ -79,7 +79,7 @@ def main():
         client = app.test_client()
         home = client.get('/').get_data(as_text=True)
         # The rewritten home page (Dec 2026) lists no people; /explore does.
-        check('home page renders', 'Your next 24 months' in home)
+        check('home page renders', 'Your next 21 days' in home)
         check('home page does not show the deactivated user', 'Jay Deactivated' not in home)
         check('home page does not show the draft profile', 'Dee Draft' not in home)
         check('home page has no link to the deactivated profile', '/u/j-m"' not in home)

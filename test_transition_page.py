@@ -139,14 +139,14 @@ def main():
         check('the per-IP rate limit (admin setting) holds', res.status_code == 400
               and 'Too many' in res.get_json()['message'] and EnterpriseInquiry.query.count() == 2)
 
-        print('\n4. Homepage link (the Dec 2026 rewrite replaced the Enterprise card with the "Also for" strip)')
+        print('\n4. Homepage link (Home v2: the Who it\'s for strip)')
         home = client.get('/').get_data(as_text=True)
         pricing = home.split('id="pricing"')[1].split('</section>')[0]
-        also = home[home.find('id="alsoH"'):home.find('</aside>')]
-        check('"Also for": Employers and HR link to /transition-package',
-              'Employers and HR' in also and 'href="/transition-package"' in also)
+        aud = home[home.find('class="hm-aud"'):home.find('</nav>', home.find('class="hm-aud"'))]
+        check('Who it\'s for: "I run HR or outplacement" links to /transition-package',
+              'I run HR or outplacement' in aud and 'href="/transition-package"' in aud)
         check('the home pricing has two cards (bio page, full plan), no Enterprise card',
-              pricing.count('<div class="tier') == 2 and 'Bulk seat licensing' not in pricing)
+              len(re.findall(r'<div class="hm-tier[ "]', pricing)) == 2 and 'Bulk seat licensing' not in pricing)
 
         print('\n5. Sitemap and admin')
         check('the page is in the sitemap', 'https://simisi.io/transition-package' in client.get('/sitemap.xml').get_data(as_text=True))

@@ -199,9 +199,12 @@ def main():
         check('the home page no longer carries the startups strip', 'id="startups"' not in home
               and 'Startups on SimiSI' not in home and 'Tinyledger' not in home)
         import re as _re
-        secs = _re.findall(r'<section id="([\w-]+)"( class="tint")?>', home)
-        check('section backgrounds alternate, starting tinted after the hero',
-              all(bool(t) == (i % 2 == 0) for i, (_, t) in enumerate(secs)) and len(secs) >= 6, secs)
+        secs = _re.findall(r'<section class="hm-sec([^"]*)" id="([\w-]+)"', home)
+        bands = [(sid, cls.strip()) for cls, sid in secs]
+        check('home v2 section bands: case study grey, trust teal, FAQ grey, the rest white',
+              bands == [('problem', ''), ('how', 'hm-how'),
+                        ('model', 'hm-grey'), ('trust', 'hm-teal'), ('plan', ''), ('faq', 'hm-grey'),
+                        ('begin', 'hm-close')], bands)
         fpage = client.get('/founder').get_data(as_text=True)
         check('/founder shows "Startups on SimiSI" with a Browse all startups link',
               'id="startups"' in fpage and 'Startups on SimiSI' in fpage and 'href="/startups"' in fpage
