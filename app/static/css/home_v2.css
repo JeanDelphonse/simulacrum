@@ -99,9 +99,11 @@
 .hm-file i:nth-child(2) { width: 70%; }
 .hm-drop-arrow { position: absolute; top: 12px; left: 50%; width: 2px; height: 16px; background: var(--gold); }
 .hm-ill-bars { display: flex; align-items: flex-end; gap: 10px; padding: 14px 18px 30px; }
-.hm-ill-bars span { width: 30px; border-radius: 6px 6px 2px 2px; background: var(--layer-blue); }
-.hm-ill-bars span:nth-child(2) { background: var(--teal-accent); }
-.hm-ill-bars span:nth-child(3) { background: var(--gold); }
+.hm-ill-bars span { width: 26px; border-radius: 6px 6px 2px 2px; background: var(--l1); }   /* the five layers, L1 to L5 */
+.hm-ill-bars span:nth-child(2) { background: var(--l2); }
+.hm-ill-bars span:nth-child(3) { background: var(--l3); }
+.hm-ill-bars span:nth-child(4) { background: var(--l4); }
+.hm-ill-bars span:nth-child(5) { background: var(--l5); }
 .hm-ill-bars em { position: absolute; left: 18px; bottom: 8px; font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
 .hm-ill-draft { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; }
 .hm-draft-line { flex: 1; background: #fff; border: 1px solid var(--rule); border-radius: 10px; padding: 12px; display: grid; gap: 6px; }

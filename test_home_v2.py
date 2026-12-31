@@ -257,6 +257,9 @@ def main():
               set(re.findall(r'href="([^"]+)">Start with a free bio page</a>', page)) == {'/register'})
         check('walkthrough buttons open the dialog (one dialog, buttons in hero and closing)',
               page.count('data-walkthrough') >= 2 and page.count('<dialog') == 1)
+        how = page[page.find('id="how"'):page.find('</section>', page.find('id="how"'))]
+        ill = how[how.find('hm-ill-bars'):how.find('</div>', how.find('hm-ill-bars'))]
+        check('the step 2 illustration shows five bars, one per layer', ill.count('<span') == 5, ill)
         check('the methodology link is on the case study', 'href="/methodology"' in page[page.find('id="model"'):])
 
         print('\n7. Members')
