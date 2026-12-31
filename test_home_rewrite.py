@@ -99,8 +99,8 @@ def main():
         check('hero visual is the sample plan card labelled Example figures, three bars and a first step (no chart)',
               'class="hm-card"' in hero and 'Example figures' in hero and hero.count('class="hm-tl-bar') == 3
               and 'Your first step · confidence: moderate' in hero and '<svg id="svg"' not in page and 'id="legend"' not in page)
-        check('the faint mascot background stays in the hero', '<header class="hm-hero has-mascot-bg" id="top">' in page
-              and '<div class="mascot-bg" aria-hidden="true">' in hero)
+        check('the mascot stays in the hero (under the white page)', '<header class="hm-hero has-mascot-bg" id="top">' in page
+              and '<div class="mascot-stage" aria-hidden="true">' in hero and 'class="mascot-bg"' in hero)
         how = section(page, 'how')
         check('the onboarding video stays: 60s loop in How it works, full walkthrough in a dialog',
               'id="heroVideo"' in how and 'simisi_onboarding_60s.mp4' in how and 'id="fullVideoModal"' in page

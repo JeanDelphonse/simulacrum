@@ -10,7 +10,7 @@ test_home_rewrite.py and test_site_pricing.py.
   5. Settings drive the minutes figures.
   6. Every CTA and Who it's for card resolves; Founder card follows the gate.
   7. Members' links.
-  8. The faded mascot: decorative, never clickable, still under reduced motion.
+  8. The mascot under the white page: decorative, never clickable, still under reduced motion.
 
     python test_home_v2.py
 """
@@ -111,7 +111,20 @@ def main():
 
         print('\n2. Structure')
         check('exactly one <h1>', len(re.findall(r'<h1[\s>]', page)) == 1)
-        check('the H1 is the new headline', re.search(r'<h1>Your next 21 days, mapped out before you live them\.</h1>', page))
+        from app.services import home_page
+        h1 = re.search(r'<h1([^>]*)>(.*?)</h1>', page, re.S)
+        check('the H1 text content equals the stored headline (words wrapped for the mascot ride)',
+              h1 and text_of(h1.group(2)).strip() == home_page.HEADLINE
+              and 'aria-label="%s"' % home_page.HEADLINE in h1.group(1)
+              and h1.group(2).count('class="warp"') == len(home_page.HEADLINE.split()), h1.group(0)[:300] if h1 else None)
+        check('...each word carries its --k / --d from the map (e.g. "before" 1 / 1, "Your" 0.1 / -1)',
+              '<span class="warp" style="--k:1;--d:1">before</span>' in page
+              and '<span class="warp" style="--k:0.1;--d:-1">Your</span>' in page)
+        check('...a changed headline still renders word for word (unknown words get the default)',
+              [w['word'] for w in home_page.headline_words('A brand new line.')] == ['A', 'brand', 'new', 'line.']
+              and home_page.headline_words('Zebra')[0]['k'] == home_page.WARP_DEFAULT[0])
+        check('the subheadline rides too (warp, --k .3, --d 1), text unchanged',
+              '<p class="hm-lede warp" style="--k:.3;--d:1">Upload your resume. SimiSI shows what you could realistically earn' in page)
         ids = set(re.findall(r'\sid="([^"]+)"', page))
         anchors = set(re.findall(r'href="#([\w-]+)"', page))
         check('every in-page anchor has a target', anchors and anchors <= ids, sorted(anchors - ids))
@@ -273,18 +286,31 @@ def main():
         with client.session_transaction() as s:
             s.pop('_user_id', None)
 
-        print('\n8. The faded mascot')
+        print('\n8. The mascot under the white page')
         page = fresh()
         hero = page[page.find('id="top"'):page.find('class="hm-aud"')]
-        check('in the hero, aria-hidden, with the print and the lift copies',
-              '<div class="mascot-bg" aria-hidden="true">' in hero and hero.count('<svg') >= 2)
+        stage = hero[hero.find('<div class="mascot-stage"'):hero.find('<div class="hm-wrap hm-hero-grid">')]
+        check('sheet, mascot and veil in one aria-hidden stage, before the hero content',
+              stage.startswith('<div class="mascot-stage" aria-hidden="true">')
+              and stage.find('class="mascot-sheet"') < stage.find('class="mascot-bg"') < stage.find('class="mascot-veil"')
+              and stage.count('<svg') == 1)
         css = open(os.path.join(ROOT, 'app', 'static', 'css', 'mascot_bg.css'), encoding='utf-8').read()
-        check('pointer-events:none', re.search(r'\.mascot-bg\s*\{[^}]*pointer-events:\s*none', css))
-        check('the print sits at about 13% opacity', re.search(r'\.print\s*\{[^}]*opacity:\s*\.13', css))
-        check('a 5 s lift-off loop', re.search(r'animation:\s*mbLift\s+5s', css))
-        check('reduced motion: the lift stops, the print stays',
-              re.search(r'prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.lift', css)
-              and not re.search(r'prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.print', css))
+        v2 = open(os.path.join(ROOT, 'app', 'static', 'css', 'home_v2.css'), encoding='utf-8').read()
+        check('pointer-events:none on the stage and every layer',
+              re.search(r'\.mascot-stage\s*\{[^}]*pointer-events:\s*none', css)
+              and re.search(r'\.mascot-stage > \*\s*\{[^}]*pointer-events:\s*none', css))
+        check('layers at z-index 0, the hero content above at z-index 1',
+              re.search(r'\.mascot-stage\s*\{[^}]*z-index:\s*0', css)
+              and re.search(r'\.hm-hero-grid\s*\{[^}]*position: relative; z-index: 1;', v2))
+        check('one shared 5 s loop for emerge, sheet, veil and warp',
+              '--ml-loop: 5s;' in css and all('animation: ml-%s var(--ml-loop)' % k in css for k in ('emerge', 'sheet', 'veil', 'warp')))
+        check('peak at 78%: mascot .68, veil .55, sheet 1',
+              re.search(r'ml-emerge[^@]*78%\s*\{[^}]*opacity: \.68', css) and re.search(r'ml-veil[^@]*78%\s*\{ opacity: \.55', css)
+              and re.search(r'ml-sheet[^@]*78%\s*\{[^}]*opacity: 1;', css))
+        check('the mascot is whitened', 'filter: grayscale(1) contrast(.14) brightness(1.85)' in css)
+        check('reduced motion stops every layer and the words',
+              '@media (prefers-reduced-motion: reduce) {\n  .mascot-bg, .mascot-sheet, .mascot-veil, .has-mascot-bg .warp { animation: none; }' in css)
+        check('under 900px every --k is halved', re.search(r'max-width: 900px\)\s*\{[^}]*--ml-ks: \.5', css))
         check('the page loads mascot_bg.css and home_v2.css', 'css/mascot_bg.css' in page and 'css/home_v2.css' in page)
 
     print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))

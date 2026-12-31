@@ -51,17 +51,16 @@ def main():
                 copies += io.open(os.path.join(root, f), encoding='utf-8').read().count('M146,46 C150,16 174,8 194,4')
     check('the logo and hero artwork lives in one file', copies == 1, copies)
 
-    section('The hero lift-off (css/mascot_bg.css; Home v2 brief: ~13%, every 5 s, stays faded)')
+    section('The hero: Simi under the white page (css/mascot_bg.css; Home mascot update 2026-12-31)')
     css = io.open('app/static/css/mascot_bg.css', encoding='utf-8').read()
-    check('a 5 s loop (Home v2 brief, 2026-12-30; was 10 s from 2026-11-04)',
-          'animation: mbLift 5s' in css and 'animation: mbShadow 5s' in css)
-    check('the lift keeps the demo timing (stops 10/30/44%)',
-          '  10%  { opacity: .13;' in css and '  30%  { opacity: .13;' in css and '  44%  { opacity: 0;' in css)
-    check('the print sits at .13 and the lifted copy never gets brighter',
-          '.mascot-bg .print { opacity: .13;' in css and 'opacity: .2' not in css.split('@keyframes mbLift')[1].split('}\n}')[0])
-    check('never blocks clicks', 'pointer-events: none' in css.split('.mascot-bg {')[1].split('}')[0])
-    check('reduced motion shows only the print',
-          '@media (prefers-reduced-motion: reduce) { .mascot-bg .lift, .mascot-bg .shadow { animation: none; opacity: 0; } }' in css)
+    check('one 5 s loop shared by emerge, sheet, veil and warp',
+          '--ml-loop: 5s;' in css and all('animation: ml-%s var(--ml-loop)' % k in css for k in ('emerge', 'sheet', 'veil', 'warp')))
+    check('the old lift-off (13% print, lift copy) is gone', 'mbLift' not in css and '.print { opacity: .13' not in css)
+    check('flat until 60%, peak at 78%, settled by 90%',
+          all(css.count(x) == 4 for x in ('0%, 60%, 100% {', '  78%', '  90%')))
+    check('never blocks clicks', 'pointer-events: none' in css.split('.mascot-stage {')[1].split('}')[0])
+    check('reduced motion keeps everything still',
+          '.mascot-bg, .mascot-sheet, .mascot-veil, .has-mascot-bg .warp { animation: none; }' in css)
     check('the logo blink stays off in the hero copy', '.mascot-bg .lm-eyes, .mascot-bg .lm-arm { animation: none; }' in css)
     check('home.css no longer carries the lift-off', 'mbLift' not in io.open('app/static/css/home.css', encoding='utf-8').read())
 
@@ -88,10 +87,9 @@ def main():
               'class="walker"' not in home and 'm-stop-1' not in home)
         hero = home.split('<header class="hm-hero has-mascot-bg" id="top">')[1] if 'has-mascot-bg' in home else ''
         first = hero.split('<div class="hm-wrap hm-hero-grid">')[0]
-        check('the mascot is the first child of the hero, hidden from assistive tech',
-              '<div class="mascot-bg" aria-hidden="true">' in first
-              and first.count('<svg class="print"') == 1 and first.count('<svg class="lift"') == 1
-              and '<span class="shadow"></span>' in first)
+        check('the mascot stage is the first child of the hero, hidden from assistive tech',
+              '<div class="mascot-stage" aria-hidden="true">' in first and first.count('<svg class="print"') == 1
+              and 'class="mascot-sheet"' in first and 'class="mascot-veil"' in first)
         check('…on the home page only', 'mascot-bg' not in client.get('/login').get_data(as_text=True)
               and 'mascot-bg' not in client.get('/careers').get_data(as_text=True))
         check('the headline is Home v2\'s',
