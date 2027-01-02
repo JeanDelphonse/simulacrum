@@ -103,5 +103,6 @@ body { font-family: Inter, "DejaVu Sans", "Segoe UI", Arial, sans-serif; color: 
 <template id="mascot">{{ mascot_svg('m') }}</template>
 <script type="application/json" id="filmData">{{ film | tojson }}</script>
 <script src="{{ url_for('static', filename='js/run_film.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/nav-line-wave.js') }}" defer></script>
 </body>
 </html>
