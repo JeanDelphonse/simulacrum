@@ -16,7 +16,7 @@ from pathlib import Path
 
 TAG = ("<script src=\"{{ url_for('static', filename='js/nav-line-wave.js') }}\" "
        "defer></script>").encode()
-MARK = b"app/static/js/nav-line-wave.js"
+MARK = b"js/nav-line-wave.js"    # the text the tag contains, so a second --apply adds nothing
 SKIP = ["admin", "email", "emails", "mail", "pdf"]
 ONCE_PER_VISIT = False
 

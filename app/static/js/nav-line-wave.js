@@ -10,7 +10,7 @@
 (function () {
   "use strict";
 
-  var ONCE_PER_VISIT = true;                      // false = play on every page load
+  var ONCE_PER_VISIT = false;                     // true = play only once per visit
   var ROLL = 1500, CALM = 1700, FADE = 600;       // milliseconds
   var HEIGHT = 8;                                 // wave height in pixels
   // Each strand: color, wavelength (px), speed, starting offset, relative height, thickness
